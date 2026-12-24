@@ -606,7 +606,6 @@ const GLOW_OPEN = 0.45;
 const ASLANT = vec3(0.22, 0.6, 1.5);
 /** Frames a kept map may stand before it is drawn again though the hero has not moved on: a door, a thing taken. */
 const STILL_FOR = 600;
-const ALL_TAPS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('alltaps');
 /** Five points of a Vogel disk. */
 const DISK = Array.from({ length: 5 }, (_, i) => [Math.cos(i * 2.399963229728653) * Math.sqrt((i + 0.5) / 5), Math.sin(i * 2.399963229728653) * Math.sqrt((i + 0.5) / 5)]);
 const _c = new THREE.Vector3();
@@ -703,13 +702,9 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       const local = vec4(1).toVar('sunLocal');
       const phi = interleavedGradientNoise(screenCoordinate.xy).mul(Math.PI * 2);
       this.spin.assign(vec2(cos(phi), sin(phi)));
-      // A map is read only where it tells: not on a face turned from the sun, which has none of its light
-      // whatever stands before it, nor underground, nor where a nearer map has the whole say. (Every pixel
-      // read all of them, thirty taps.) What the branches use and others use too is worked out before them.
-      const faces = dot(normalWorld, SUN).greaterThan(0).and(skyVis.greaterThan(0)).toVar();
+      // (Every pixel reads every map. Branches round the reads, so that a map was read only where it told,
+      // gained nothing: at the ranch, full size, 9.33 ms of chip time a frame with them and 9.19 without.)
       const k = this.tiers.map((t, i) => (i === n - 1 ? inside(t.mat, false, 0.975) : inside(t.mat, !!t.beyond)).toVar());
-      // (?alltaps: every map read in every pixel, to measure the branches by)
-      const When = ALL_TAPS ? (_: any, f: () => void) => f() : If;
       const read = (i: number) => {
         const t = this.tiers[i]!;
         if (i === n - 1) {
@@ -717,23 +712,19 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
           // last texels into stripes across the far desert. It is good to its last few metres: let go of
           // sooner, a mesa's shadow stopped dead at the edge of the zone, short of the one baked for the
           // plain beyond.)
-          When(k[i].greaterThan(0), () => {
-            lit.assign(mix(vec4(1), vec4(t.node), k[i]));
-          });
+          lit.assign(mix(vec4(1), vec4(t.node), k[i]));
           return;
         }
-        When(k[i].lessThan(1), () => read(i + 1));
-        When(k[i].greaterThan(0), () => {
-          const near = vec4(t.node).toVar();
-          if (!t.beyond) {
-            lit.assign(mix(lit, near, k[i]));
-            return;
-          }
-          lit.assign(mix(lit, near.mul(vec4(t.beyond)), k[i]));
-          local.assign(mix(local, near, k[i]));
-        });
+        read(i + 1);
+        const near = vec4(t.node).toVar();
+        if (!t.beyond) {
+          lit.assign(mix(lit, near, k[i]));
+          return;
+        }
+        lit.assign(mix(lit, near.mul(vec4(t.beyond)), k[i]));
+        local.assign(mix(local, near, k[i]));
       };
-      When(faces, () => read(0));
+      read(0);
       // The evening glow. A place in a mesa's shadow is not lit evenly: the bright sky round the low
       // sun still shines on it from the sun's side, a broad soft key in rose. So where a far cliff
       // hides the sun a part of its light still comes, from the same quarter, and what stands close
