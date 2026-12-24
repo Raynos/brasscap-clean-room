@@ -8,6 +8,7 @@ import { bus } from '../core/events';
 import { input } from '../input';
 import { arena, DT, type Arena } from './arena.node';
 import { BESS_AT, CUT, DROPS, draw, FIRE, fireAt, gapAt, overDrop, PLACE } from './bess-logic';
+import { BessCut } from './bess-cut';
 import { BossStage } from './boss-stage';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
@@ -56,6 +57,7 @@ async function ride(from?: unknown): Promise<Ride> {
   tr.quiet = true;
   const stage: BossStage = (g.bossStage = new BossStage(a.game));
   const fight: TrainFight = (g.trainFight = new TrainFight(a.game));
+  fight.cut = new BessCut(a.game, fight.deckOf, () => fight.aboard);
   const pl = a.player;
   const step = () => {
     a.real += DT;
@@ -93,7 +95,7 @@ async function ride(from?: unknown): Promise<Ride> {
       }
       const b = R.bess();
       const now = {
-        cut: fight.cut.state, t: fight.cut.t, gap: fight.cut.gap, stage: stage.playing, on: tr.riding ? tr.vehicles.indexOf(tr.riding) : null, aboard: fight.aboard, mode: pl.mode, down: pl.grounded, dead: g.state.dead, speed: tr.speed,
+        cut: fight.cut!.state, t: fight.cut!.t, gap: fight.cut!.gap, stage: stage.playing, on: tr.riding ? tr.vehicles.indexOf(tr.riding) : null, aboard: fight.aboard, mode: pl.mode, down: pl.grounded, dead: g.state.dead, speed: tr.speed,
         bess: b && { hp: b.hp / b.maxHp, aggro: b.aggro, busy: b.busy, shut: b.invulnerable, mem: b.mem, least: b.least },
       };
       throw new Error(`not in ${most} s: ${ok}: ${JSON.stringify(now)}`);
@@ -129,8 +131,8 @@ function torn(r: Ride): void {
   r.until(() => r.bess().mem.phase === 2 && r.bess().frame !== null && r.bess().mem.perch === 1, 4);
   r.run(2);
   r.hurtTo(0);
-  r.until(() => r.fight.cut.state === 'turn', 4);
-  r.until(() => r.fight.cut.state === 'apart', 6);
+  r.until(() => r.fight.cut!.state === 'turn', 4);
+  r.until(() => r.fight.cut!.state === 'apart', 6);
 }
 
 const feet = (r: Ride, car: number) => r.tr.toLocal(r.tr.vehicles[car]!, r.a.player.pos, new THREE.Vector3());
@@ -151,14 +153,14 @@ describe('Bess tears the train in two', () => {
     const b = r.bess();
     expect(b.hp / b.maxHp).toBeCloseTo(BESS_AT.waits, 1);
     expect(r.heard).toContain('bess_turn');
-    expect(r.fight.cut.gap).toBeCloseTo(CUT.least, 0);
+    expect(r.fight.cut!.gap).toBeCloseTo(CUT.least, 0);
     expect(r.tr.toLocal(r.tr.vehicles[CAR.tender]!, b.wpos, new THREE.Vector3()).y).toBeCloseTo(2.75, 0);
     // thirty seconds of it, standing still: the gap opens and shuts, the cars behind go, and he is still on the roof
     let [least, most] = [99, 0];
     const top = r.tr.vehicles[CAR.boxcar1]!.model.decks[0]!.y;
     r.run(30, () => {
-      least = Math.min(least, r.fight.cut.gap);
-      most = Math.max(most, r.fight.cut.gap);
+      least = Math.min(least, r.fight.cut!.gap);
+      most = Math.max(most, r.fight.cut!.gap);
       expect(feet(r, CAR.boxcar1).y).toBeGreaterThan(top - 0.4);
     });
     expect(least).toBeLessThan(CUT.leap);
@@ -178,7 +180,7 @@ describe('Bess tears the train in two', () => {
     r.until(() => r.bess().mem.phase === 2 && r.bess().mem.perch === 1, 4);
     r.run(2);
     r.hurtTo(0);
-    const took = r.until(() => r.fight.cut.state === 'turn', 30, () => r.hurtTo(0));
+    const took = r.until(() => r.fight.cut!.state === 'turn', 30, () => r.hurtTo(0));
     expect(took).toBeGreaterThan(3);
     expect(r.bess().hp / r.bess().maxHp).toBeCloseTo(BESS_AT.waits, 1);
     r.run(PLACE.breaks);
@@ -201,13 +203,13 @@ describe('Bess tears the train in two', () => {
     const rope = r.a.g.rpg.interact.get('bess:rope');
     r.until(() => rope.enabled(), 5);
     rope.use();
-    r.until(() => r.fight.cut.state === 'won', 3);
+    r.until(() => r.fight.cut!.state === 'won', 3);
     r.run(0.4);
     expect(r.tr.riding).toBe(r.tr.vehicles[CAR.tender]);
     expect(feet(r, CAR.tender).y).toBeCloseTo(2.77, 1);
     r.run(9);
     expect(r.tr.vehicles[CAR.boxcar1]!.lag).toBeGreaterThan(60);
-    expect(r.fight.cut.done).toBe(true);
+    expect(r.fight.cut!.done).toBe(true);
     r.hurtTo(0);
     r.until(() => r.stage.playing?.phase === 'hold', 4);
     r.run(25);
@@ -221,7 +223,7 @@ describe('Bess tears the train in two', () => {
     r.run(0.5);
     expect(r.tr.riding).toBe(r.tr.vehicles[CAR.loco]);
     // and the train is whole again behind him
-    r.until(() => r.fight.cut.state === 'whole', 25);
+    r.until(() => r.fight.cut!.state === 'whole', 25);
     expect(r.tr.vehicles.every((v) => v.lag === 0)).toBe(true);
     expect(r.tr.riding).toBe(r.tr.vehicles[CAR.loco]);
   });
@@ -229,10 +231,10 @@ describe('Bess tears the train in two', () => {
   it('is won back at a run when the gap is small', () => {
     torn(r);
     r.stand(CAR.boxcar1, 1);
-    r.until(() => r.fight.cut.gap < 4.6 && r.fight.cut.t > 7, 12);
+    r.until(() => r.fight.cut!.gap < 4.6 && r.fight.cut!.t > 7, 12);
     r.a.g.cam.yaw = r.tr.vehicles[CAR.boxcar1]!.yaw;
     input.inject.move(0, 1);
-    r.until(() => r.fight.cut.state === 'won', 3);
+    r.until(() => r.fight.cut!.state === 'won', 3);
     input.inject.move(0, 0);
     r.run(0.5);
     expect(r.tr.riding).toBe(r.tr.vehicles[CAR.tender]);
@@ -240,12 +242,12 @@ describe('Bess tears the train in two', () => {
 
   it('a wide gap is not taken in stride', () => {
     torn(r);
-    r.until(() => r.fight.cut.gap > 9, 6);
+    r.until(() => r.fight.cut!.gap > 9, 6);
     r.stand(CAR.boxcar1, 3);
     r.a.g.cam.yaw = r.tr.vehicles[CAR.boxcar1]!.yaw;
     input.inject.move(0, 1);
     r.run(1.2);
-    expect(r.fight.cut.state).toBe('apart');
+    expect(r.fight.cut!.state).toBe('apart');
     expect(r.tr.riding).toBe(r.tr.vehicles[CAR.boxcar1]);
   });
 
@@ -267,10 +269,10 @@ describe('Bess tears the train in two', () => {
     r.tr.riding = null;
     r.run(4);
     expect(r.tr.riding).toBeNull();
-    expect(r.fight.cut.state).toBe('apart');
+    expect(r.fight.cut!.state).toBe('apart');
     expect(r.tr.speed).toBeLessThan(10);
     r.tr.hopAboard(r.tr.vehicles[CAR.tender]!);
-    r.until(() => r.fight.cut.state === 'won', 3);
+    r.until(() => r.fight.cut!.state === 'won', 3);
   });
 
   it('a death in the middle of it: the train is whole, she is as hurt as she was, and she does it again', () => {
@@ -281,7 +283,7 @@ describe('Bess tears the train in two', () => {
     r.a.g.state.damage(1e6, 'boss_bess');
     expect(r.a.g.state.dead).toBe(true);
     r.a.player.mode = 'dead';
-    r.until(() => r.fight.cut.state === 'whole', 40);
+    r.until(() => r.fight.cut!.state === 'whole', 40);
     expect(r.tr.vehicles.every((v) => v.lag === 0)).toBe(true);
     r.a.g.state.revive(1);
     r.a.player.mode = 'move';
@@ -289,15 +291,15 @@ describe('Bess tears the train in two', () => {
     r.stand(CAR.tender, -2);
     r.run(0.2);
     r.bess().setAggro(true);
-    r.until(() => r.fight.cut.state === 'apart', 12);
+    r.until(() => r.fight.cut!.state === 'apart', 12);
     expect(r.bess().hp / r.bess().maxHp).toBeCloseTo(hurt, 1);
   });
 
   it('broken off at the last blow, everything is given back', () => {
     torn(r);
-    r.fight.cut.done = true;
+    r.fight.cut!.done = true;
     r.stand(CAR.tender, -1);
-    r.until(() => r.fight.cut.state === 'won', 2);
+    r.until(() => r.fight.cut!.state === 'won', 2);
     r.run(1);
     r.hurtTo(0);
     r.until(() => r.stage.playing?.phase === 'hold', 4);
@@ -311,7 +313,7 @@ describe('Bess tears the train in two', () => {
     expect(r.stage.active).toBe(false);
     expect(r.a.player.mode).toBe('move');
     expect(r.a.g.state.sceneHeld).toBeFalsy();
-    r.until(() => r.fight.cut.state === 'whole', 30);
+    r.until(() => r.fight.cut!.state === 'whole', 30);
   });
 
   it('saved in either half, it loads as a whole train with her on it', async () => {
@@ -321,7 +323,7 @@ describe('Bess tears the train in two', () => {
     r = await ride(save);
     expect(r.tr.vehicles.every((v) => v.lag === 0)).toBe(true);
     expect(r.bess().hp).toBe(r.bess().maxHp);
-    expect(r.fight.cut.state).toBe('whole');
+    expect(r.fight.cut!.state).toBe('whole');
   });
 });
 

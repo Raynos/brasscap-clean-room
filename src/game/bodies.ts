@@ -115,12 +115,12 @@ export class BodyLens {
         if (!h || !h.root.visible || !h.root.parent || !near(a.pos.x, a.pos.z)) continue;
         this.row(h.root, one(h.material), a.pos, 1.85 * h.root.scale.y, 0.3);
       }
-      for (const f of rpg.town.folk) {
+      for (const f of (rpg.town?.folk ?? [])) {
         const h = f.human;
         if (!h || !f.out || !h.root.visible || !h.root.parent || !near(f.pos.x, f.pos.z)) continue;
         this.row(h.root, one(h.material), f.pos, 1.85 * h.root.scale.y, 0.3);
       }
-      for (const d of rpg.town.drifters) {
+      for (const d of (rpg.town?.drifters ?? [])) {
         const h = d.human;
         const root = d.root ?? h?.root;
         if (!h || !root || !d.shown || !root.visible || !root.parent || !near(d.pos.x, d.pos.z)) continue;

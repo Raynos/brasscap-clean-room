@@ -10,7 +10,7 @@ import { ownTalk, voiceOfLook } from '../../story/small-talk';
 import { idleOf } from '../data/npcs';
 import type { Game } from '../game';
 import type { NpcActor } from './npcs';
-import type { Drifter, TownLife } from './townlife';
+import type { Drifter } from './townlife';
 import { AmbientClock, answer, ChatLog, HEAR, moneyText, pickSpeaker, QUICK, replyDelay, type Channel } from './chat-logic';
 
 const rand = () => Math.random();
@@ -46,7 +46,6 @@ export class Chat {
   constructor(
     private readonly game: Game,
     private readonly people: () => readonly NpcActor[],
-    private readonly town: TownLife,
   ) {
     this.clock = new AmbientClock(rand, 0);
     // the ledger: money as it changes hands, loot as it is picked up
@@ -73,23 +72,26 @@ export class Chat {
       if (!a.built || !a.free || a.talking || a.dist >= HEAR) continue;
       out.push({ name: a.def.name, lines: idleOf(a.def, this.game.rpg.quests.past), dist: a.dist, say: (text) => a.say(text), voice: a.def.id });
     }
-    for (const d of this.town.drifters) {
+    // (a first ride sets out before there is a street, or anybody in it)
+    const { town } = this.game.rpg;
+    if (!town) return out;
+    for (const d of town.drifters) {
       if (!d.shown || d.dist >= HEAR) continue;
-      out.push({ name: d.def.name, lines: d.def.idle, dist: d.dist, say: (text) => this.town.sayFor(d as Drifter, text), voice: voiceOfLook(d.def.look), bound: d.def.bound });
+      out.push({ name: d.def.name, lines: d.def.idle, dist: d.dist, say: (text) => town.sayFor(d as Drifter, text), voice: voiceOfLook(d.def.look), bound: d.def.bound });
     }
     const p = this.game.player.pos;
-    for (const f of this.town.folk) {
+    for (const f of town.folk) {
       // (a child has nobody's recorded voice, and what these say is said on Main Street)
       if (!f.out || f.part?.child || (f.part?.place ?? 'street') !== 'street') continue;
       const dist = Math.hypot(f.pos.x - p.x, f.pos.z - p.z);
       if (dist >= HEAR) continue;
       const own = f.part && ownTalk(f.part.id, this.game.world.dresser.stages.street);
       if (own && !this.game.extras.talk.said(own.text)) {
-        out.push({ name: own.name, lines: [own.text], dist, own: true, voice: voiceOfLook(f.look), say: text => this.town.sayInStreet(f, text) });
+        out.push({ name: own.name, lines: [own.text], dist, own: true, voice: voiceOfLook(f.look), say: text => town.sayInStreet(f, text) });
         continue;
       }
       out.push({ name: f.look.includes('woman') ? 'A townswoman' : f.look === 'miner' ? 'A miner' : 'A townsman',
-        lines: this.game.extras.talk.lines, dist, street: true, voice: voiceOfLook(f.look), say: text => this.town.sayInStreet(f, text) });
+        lines: this.game.extras.talk.lines, dist, street: true, voice: voiceOfLook(f.look), say: text => town.sayInStreet(f, text) });
     }
     return out;
   }
@@ -102,8 +104,8 @@ export class Chat {
       // (whoever has something of their own to say goes first, half the time: there are few of them in a crowd)
       const v = (rand() < 0.5 && pickSpeaker(near.filter((n) => n.own), rand)) || pickSpeaker(near, rand);
       if (v) {
-        const talk = this.game.extras.talk;
-        const text = v.street ? talk.street(this.game.train, rand, v.voice) : talk.say(v.lines, rand, v.voice);
+        const talk = this.game.extras?.talk;
+        const text = !talk ? undefined : v.street ? talk.street(this.game.train, rand, v.voice) : talk.say(v.lines, rand, v.voice);
         if (text) {
           v.say(text);
           this.add({ who: v.name, text, channel: 'say', forYou: false });

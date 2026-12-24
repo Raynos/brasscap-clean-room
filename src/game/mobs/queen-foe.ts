@@ -3,6 +3,7 @@
 // stands and, under the rock, lays her along the train.
 import * as THREE from 'three';
 import { silverBead } from '../../chars/queenSilver';
+import { SWEEP } from './sweep';
 import { BITE_PITCH, QUEEN_SIZE, QueenBody, jawAgainst, restingPose, type QueenPose } from '../../chars/queenBody';
 import { BY_TAIL, type QueenMove } from '../../chars/queenMoves';
 import { castsDynamic } from '../../render/shadows';
@@ -26,9 +27,6 @@ const DEEP = 16;
 /** How wide she opens for each of the others. */
 const JAW: Record<QueenMove, number> = { spit: 0.42, slam: 0, sweep: 0, coil: 0, breath: 1.15, below: 0.18 };
 const GAPE = { open: 1.1, bore: 0.72 } as const;
-
-/** Seconds her tail takes from one side to the other: it is over the mark when the warning is up. */
-export const SWEEP = 0.62;
 
 /** How far through its blow a move is, `t` seconds in: every one of them is there at `windup`. */
 export function actAt(move: QueenMove, t: number, windup: number): number {

@@ -2,7 +2,7 @@
 // whether it is driving a tin-plated outlaw, a coyote or a wyrm.
 import * as THREE from 'three';
 import { disposeTree } from '../../render/dispose';
-import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
+import type { Creature, CreatureAct, Wyrm } from '../../chars/creatures';
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
 import { nextFall, type Impact } from '../../chars/impact';
 import { FallGround } from '../../chars/fallGround';
@@ -24,7 +24,7 @@ import type { EnemyDef, WeaponClass } from '../defs';
 import { askew, contactOf, HIT_AT, reactionOf } from '../blows-logic';
 import { riderPost } from '../horse-logic';
 import { forwardSeat } from '../../chars/gait';
-import { QueenFoe } from './queen-foe';
+import { wild } from './wild';
 import type { Attack } from './types';
 
 export interface Body {
@@ -456,6 +456,8 @@ export class CreatureBody implements Body {
   readonly materials: THREE.ShaderMaterial[];
   readonly armored = false;
   readonly c: Creature;
+  /** The same, if it is one of those that go under the ground. */
+  readonly wyrm: Wyrm | null;
   private fallback: CreatureAct;
   /** Knocked over: how far it is tipped (about its length, and nose down), where to, and the speed it is going. */
   private tip = [0, 0];
@@ -465,18 +467,20 @@ export class CreatureBody implements Body {
 
   constructor(def: EnemyDef, seed: number) {
     // a rare or a named beast has a body of its own if chars/creatures.ts knows its id
-    const c = buildCreature(def.id, seed) ?? buildCreature(def.look, seed) ?? buildCreature('coyote', seed)!;
+    const { creature, wyrm } = wild(def.id);
+    const c = creature(def.id, seed) ?? creature(def.look, seed) ?? creature('coyote', seed)!;
     this.c = c;
+    this.wyrm = wyrm(c);
     this.root = c.root;
     c.root.scale.setScalar(def.scale);
     this.height = c.height * def.scale;
     this.radius = c.radius * def.scale;
     this.materials = [c.material];
     this.fallback = def.rig === 'crawler' ? 'claw' : 'bite';
-    this.walks = def.rig !== 'serpent' && !(c instanceof Wyrm);
+    this.walks = def.rig !== 'serpent' && !this.wyrm;
     castsDynamic(this.root);
     // (wyrms and what flies have ways of their own)
-    this.bites = c instanceof Wyrm || def.rig === 'flyer' ? 0 : (BITES[def.id] ?? BITES[def.brain] ?? 0) * def.scale;
+    this.bites = this.wyrm || def.rig === 'flyer' ? 0 : (BITES[def.id] ?? BITES[def.brain] ?? 0) * def.scale;
     if (this.bites) {
       c.root.updateMatrixWorld(true);
       c.head(_h);
@@ -524,12 +528,12 @@ export class CreatureBody implements Body {
   }
 
   warnEruption(at: THREE.Vector3, seconds: number): void {
-    if (this.c instanceof Wyrm) this.c.canyon?.warn(at, seconds);
+    this.wyrm?.canyon?.warn(at, seconds);
   }
 
   flinch(strength: number, from = 0): void {
     this.c.flinch(Math.min(1, strength * 1.6));
-    if (this.c instanceof Wyrm && this.c.canyon) this.c.canyon.side = Math.sin(from);
+    if (this.wyrm?.canyon) this.wyrm.canyon.side = Math.sin(from);
     // rocked away from it: over onto the far side, or back on its haunches
     if (this.walks && !this.over) {
       const k = Math.min(1, strength * 1.4) * 3.4;
@@ -541,7 +545,7 @@ export class CreatureBody implements Body {
 
   stagger(from = 0): void {
     this.c.flinch(1.6);
-    if (this.c instanceof Wyrm && this.c.canyon) this.c.canyon.side = Math.sin(from);
+    if (this.wyrm?.canyon) this.wyrm.canyon.side = Math.sin(from);
     if (this.walks && !this.over) this.tipV[0]! += Math.sin(from) * 4;
   }
 
@@ -559,7 +563,7 @@ export class CreatureBody implements Body {
   }
 
   update(dt: number, distance = Infinity): void {
-    if (this.c instanceof Wyrm && this.c.canyon) this.c.canyon.distance = distance;
+    if (this.wyrm?.canyon) this.wyrm.canyon.distance = distance;
     if (this.walks) {
       const h = Math.min(dt, 1 / 30);
       const to = this.over * 1.35;
@@ -573,7 +577,7 @@ export class CreatureBody implements Body {
         this.root.rotation.x = this.tip[1]!;
       }
     }
-    if (this.c instanceof Wyrm) this.c.lean = 0.5;
+    if (this.wyrm) this.wyrm.lean = 0.5;
     this.c.update(dt);
   }
 
@@ -814,8 +818,8 @@ export class RiderBody implements Body {
 export function buildBody(def: EnemyDef, seed: number, ground?: RunGround): Body {
   if (def.brain === 'rider') return new RiderBody(def, seed, ground);
   if (def.rig === 'humanoid') return new HumanBody(def, seed);
-  if (def.id === 'boss_silver_queen') return new QueenFoe();
+  if (def.id === 'boss_silver_queen') return wild(def.id).queen();
   const body = new CreatureBody(def, seed);
-  if (body.c instanceof Wyrm && body.c.canyon) body.c.canyon.floor = ground;
+  if (body.wyrm?.canyon) body.wyrm.canyon.floor = ground;
   return body;
 }

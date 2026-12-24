@@ -1,4 +1,5 @@
 // Small beasts bite from where a drifter on a phone, looking level, sees their heads.
+import './wild-all';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { input } from '../../input';

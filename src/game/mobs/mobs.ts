@@ -18,6 +18,7 @@ import type { EnemyDef } from '../defs';
 import type { Game, System } from '../game';
 import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemyLoot } from '../rules';
 import { brainFor } from './brains';
+import { wildHere } from './wild';
 import { Mob, type MobFrame, type MobHost } from './mob';
 import type { Body } from './body';
 import { keptNow, onKept } from './kept-ground';
@@ -280,6 +281,8 @@ export class Mobs implements System, MobHost {
   spawn(defId: string, x: number, y: number, z: number, yaw = 0, o: { camp?: string; frame?: MobFrame; level?: number; rare?: boolean; body?: Body } = {}): Mob | null {
     let def: EnemyDef | undefined = getEnemy(defId);
     if (!def) return null;
+    // (a first ride sets out before there is a beast to be met: wild.ts. Whoever lives by the line is asked for again)
+    if (!wildHere() && !o.body && def.rig !== 'humanoid' && def.brain !== 'rider') return null;
     if (o.rare !== false && !def.boss && !def.elite && !def.rareOf) {
       // now and then, the mean one
       for (const r of raresOf(def.id)) if (this.rng.chance(r.rareChance ?? 0.06)) def = r;

@@ -51,7 +51,7 @@ import {
   type MarkerLook,
 } from './logic';
 import { NpcActors, type NpcActor } from './npcs';
-import { TownLife } from './townlife';
+import type { TownLife } from './townlife';
 import { Chat } from './chat';
 import { Daily } from './daily';
 import { RpgProps } from './props';
@@ -89,7 +89,7 @@ export class Rpg implements System {
   readonly interact = new Interactions();
   readonly npcs: NpcActors;
   /** Townsfolk on Main Street and drifters on the roads. */
-  readonly town: TownLife;
+  town!: TownLife;
   /** Talk near the drifter, answers to their quick replies, and the loot and money ledger. */
   readonly chat: Chat;
   /** Today's posters and the dungeons' daily rules. */
@@ -176,7 +176,7 @@ export class Rpg implements System {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
     this.panels = new Panels({
-      payroll: () => g.extras.payroll,
+      payroll: () => g.extras?.payroll,
       requestSave: () => this.autosave?.request(),
       root: g.hud.panels,
       state: st,
@@ -220,8 +220,7 @@ export class Rpg implements System {
     this.tags = new Tags(g.hud.root, g.hud.root.querySelector(':scope > .plate'));
     this.npcs = new NpcActors(g);
     this.npcs.placeAll((id) => this.quests.stateOf(id));
-    this.town = new TownLife(g, this.tags);
-    this.chat = new Chat(g, () => this.npcs.list, this.town);
+    this.chat = new Chat(g, () => this.npcs.list);
     this.daily = new Daily(g);
     // waypoints to a person point at where they stand, not at their place's POI
     this.quests.npcAt = (id) => this.npcs.get(id)?.pos;
@@ -379,6 +378,11 @@ export class Rpg implements System {
     (a) => this.quests.maySay(a.def.id),
   );
 
+  /** The people of the street and the roads are there (country-systems.ts). */
+  settle(make: (tags: Tags) => TownLife): void {
+    this.town = make(this.tags);
+  }
+
   update(dt: number): void {
     const g = this.game;
     const pl = g.player;
@@ -387,7 +391,7 @@ export class Rpg implements System {
     this.npcs.update(dt);
     this.down(dt);
     this.holdTalk();
-    this.town.update(dt);
+    this.town?.update(dt); // (a first ride sets out without them)
     this.chat.update(dt);
     this.props.update(dt);
     if (this.dyingT >= 0) {

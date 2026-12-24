@@ -1,3 +1,4 @@
+import './wild-all';
 import { Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { arena } from '../arena.node';

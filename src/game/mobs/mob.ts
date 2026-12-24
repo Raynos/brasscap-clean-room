@@ -21,7 +21,7 @@ import { armourFactor, plateOf } from './foe-logic';
 import { behind, SHUT } from '../crowe-logic';
 import { RISE } from './body';
 import { BLADE_UP, CLEAR, DROP_AFTER, DROP_NEAR, FEEL_EVERY, RISE_REACH, bladeReaches, clearSpot, fairAttack, flyHeight } from './fair-logic';
-import { SWEEP } from './queen-foe';
+import { SWEEP } from './sweep';
 import { tailCrosses } from '../../chars/queenMoves';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
 

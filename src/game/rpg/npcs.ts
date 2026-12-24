@@ -650,7 +650,7 @@ export class NpcActors {
       a.fight = fighting && a.dist < FIGHT_RANGE;
       if (a.tickBark(t) && !fighting && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
         const idle = idleOf(a.def, g.rpg.quests.past);
-        const line = g.extras.talk.say(idle, Math.random, a.def.id);
+        const line = g.extras?.talk.say(idle, Math.random, a.def.id);
         if (line) a.say(line);
         a.resetBark();
         if (line) this.barkGap = 9;

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { input } from '../input';
 import { Physics, RAPIER } from '../physics/physics';
+import './mobs/wild-all';
 import type { Combat } from './combat';
 import type { Game } from './game';
 import type { Mob } from './mobs/mob';

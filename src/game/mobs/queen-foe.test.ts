@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { QUEEN_SIZE } from '../../chars/queenBody';
 import { BORE, boreRoom, boreRound } from '../queen-logic';
 import { QUEEN_MOVES } from '../../chars/queenMoves';
-import { LUNGE, QueenFoe, SWEEP, actAt, biteAt } from './queen-foe';
+import { LUNGE, QueenFoe, actAt, biteAt } from './queen-foe';
+import { SWEEP } from './sweep';
 import type { Attack } from './types';
 
 const BITE: Attack = { kind: 'aoe', anim: 'bite', windup: 1.5, recover: 2.2, radius: 2.3, mult: 1.6, at: 'player' };

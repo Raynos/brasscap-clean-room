@@ -1,3 +1,4 @@
+import './mobs/wild-all';
 import { PerspectiveCamera, Raycaster, Sphere, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { arena } from './arena.node';

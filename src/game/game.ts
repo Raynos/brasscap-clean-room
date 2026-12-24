@@ -35,7 +35,7 @@ import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
 import { kitIds, progress, tonicOf, wellGeared } from './data/kit';
 import { SPAWNS } from './data/spawns';
-import { Extras } from './extras';
+import type { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
 import { Horse } from './horse';
 import { TownDog } from './townDog';
@@ -528,8 +528,7 @@ export class Game {
     const gauge = new Gauge(g.train);
     g.cam.keepOff = gauge.room;
     g.systems.push({ update: (dt) => gauge.update(dt, g.player.pos) });
-    g.extras = new Extras(g);
-    g.systems.push(g.extras, g.townStage);
+    g.systems.push(g.townStage);
     g.bossStage = new BossStage(g);
     g.trainFight = new TrainFight(g);
     g.systems.push(g.trainFight);

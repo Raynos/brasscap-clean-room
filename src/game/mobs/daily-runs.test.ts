@@ -2,6 +2,7 @@
 // foes stand again today, and what each day's rule does to the foes inside.
 // Each rule is put on a real Mob (the class the game fights) and its blows
 // are weighed with the game's own hit formula.
+import './wild-all';
 import { describe, expect, it } from 'vitest';
 import { getEnemy } from '../data';
 import { DUNGEON_SPAWNS } from '../data/dungeon-spawns';

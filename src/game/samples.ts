@@ -5,7 +5,6 @@
 //
 // Each is made by whatever makes the real one, so that they are of a kind. None is ever shown.
 import * as THREE from 'three';
-import { buildCreature } from '../chars/creatures';
 import { bus } from '../core/events';
 import { firsts } from '../render/firsts';
 import { castsDynamic } from '../render/shadows';
@@ -24,6 +23,7 @@ import { Sump } from '../story/props/sump';
 import { Steam } from '../story/props/steam';
 import { eyeCross } from './combat';
 import type { Game } from './game';
+import { wild, wildHere } from './mobs/wild';
 
 /** The first after the first picture, and then one at a time, ms. */
 const FIRST = 400;
@@ -162,14 +162,19 @@ function* early(g: Game): Generator<THREE.Object3D | null> {
   yield new THREE.InstancedMesh(s, makeLit({}), 1);
   yield new THREE.InstancedMesh(s, new THREE.MeshBasicMaterial({ vertexColors: true }), 1); // (tongues of fire: fires.ts)
   if (g.cam.plants) yield* g.cam.plants.samples();
-  // (the one foe with a hide of his own)
-  yield buildCreature('boss_old_thunder')!.root;
   // (one of a gang and a townsman, whenever their files are in)
   const late = new Set([
     () => (foeReady('tin_gunhand') ? foeFor('tin_gunhand', {} as HumanLook, 1)?.root : undefined),
     () => g.rpg.npcs.list.find((n) => n.human && 'file' in n.human)?.human?.root,
   ]);
-  while (late.size) {
+  // (and the beasts, whose code a first ride waits for: the one foe with a hide of his own among them)
+  let beasts = false;
+  while (late.size || !beasts) {
+    if (!beasts && wildHere()) {
+      beasts = true;
+      yield wild('samples').creature('boss_old_thunder', 1)!.root;
+      if (!g.gfx.scene.getObjectByName('sample beast')) yield* beast();
+    }
     for (const of of late) {
       const root = of();
       if (!root) continue;
@@ -179,6 +184,19 @@ function* early(g: Game): Generator<THREE.Object3D | null> {
     }
     yield null;
   }
+}
+
+/** A beast, and a body made in code, which is seen from outside only: the same words, but a program to itself. Each also as it fades. */
+function* beast(): Generator<THREE.Object3D> {
+  const { root } = wild('samples').creature('coyote', 1)!;
+  root.name = 'sample beast';
+  yield root;
+  yield together(thin(root));
+  const skin = root.getObjectsByProperty('isSkinnedMesh', true)[0] as THREE.SkinnedMesh;
+  const coded = new THREE.SkinnedMesh(skin.geometry, makeLit({ wrap: 0.22, rim: 0.55 }));
+  coded.bind(skin.skeleton, skin.bindMatrix);
+  yield coded;
+  yield together(thin(coded));
 }
 
 const bare = (): THREE.BufferGeometry => new THREE.BoxGeometry(0.1, 0.1, 0.1);
@@ -296,13 +314,8 @@ export function layFirst(g: Game): THREE.Group {
     lot.add(hands, together(bothWays(hands)), together(drifter(g)));
     const men = together(gunman(g));
     lot.add(men, together(thin(men)));
-    const beast = buildCreature('coyote')!.root;
-    lot.add(beast, together(thin(beast)));
-    // (and a body made in code, which is seen from outside only: the same words, but a program to itself)
-    const skin = beast.getObjectsByProperty('isSkinnedMesh', true)[0] as THREE.SkinnedMesh;
-    const coded = new THREE.SkinnedMesh(skin.geometry, makeLit({ wrap: 0.22, rim: 0.55 }));
-    coded.bind(skin.skeleton, skin.bindMatrix);
-    lot.add(coded, together(thin(coded)));
+    // (on a first ride they come after it, with the country)
+    if (wildHere()) lot.add(...beast());
   } catch (e) {
     console.warn('samples:', e);
   }

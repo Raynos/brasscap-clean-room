@@ -4,6 +4,7 @@
 // body was lifted into it; and sliding along one face it went into the next.
 // Either way it stood in the rock from then on (the report: "their entire body
 // merges into the mesa and they stay stuck").
+import './wild-all';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
