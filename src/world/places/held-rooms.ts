@@ -16,6 +16,7 @@ import { newel } from './porch';
 import { HOTEL } from './held-looks';
 import { lining, mark, piece, pillar, type RoomCtx, type RoomDef } from './rooms';
 import { basin, bedding, boots, crumpled, foldedBlanket, groundBed, rocker, telegram, towel, trunk } from './used';
+import { brassBed, rug } from '../props/furnishings';
 
 /** The upper floor of a two-storey house: the balcony's too (frontier.ts BALCONY_Y). */
 const G = 3.75;
@@ -237,30 +238,6 @@ function settee(m: MeshBuilder, w: number, cloth: Col, wood: Col = 0x4c2618): vo
   }
 }
 
-/** A brass bedstead with a proper bed in it, along x, its head at -x; `made`: turned down for tonight, or a bare tick. */
-export function brassBed(m: MeshBuilder, L: number, w: number, made: boolean, quilt: Col): void {
-  for (const [x, h] of [[-L / 2, 1.28], [L / 2, 0.86]] as const) {
-    for (const z of [-w / 2, w / 2]) {
-      m.push().translate(x, 0, z);
-      turned(m, [[0.03, 0], [0.024, 0.05], [0.024, h], [0.045, h + 0.03], [0.05, h + 0.07], [0.02, h + 0.11]], 9, BRASS, 0.85, false, 3);
-      m.pop();
-    }
-    for (const y of [h, h * 0.62]) wire(m, [x, y, -w / 2], [x, y, w / 2], 0.018, BRASS, 0.85);
-    const n = Math.round(w / 0.17);
-    for (let i = 1; i < n; i++) wire(m, [x, h * 0.62, -w / 2 + (w * i) / n], [x, h, -w / 2 + (w * i) / n], 0.009, shade(BRASS, 1.1), 0.85);
-  }
-  for (const z of [-w / 2 + 0.02, w / 2 - 0.02]) slab(m, 0, 0.36, z, L, 0.12, 0.035, 0x3a2418, 'xXyYzZ', 0.2);
-  slab(m, 0, 0.4, 0, L - 0.04, 0.04, w - 0.05, 0x5a4a38, 'yY');
-  m.push().translate(0, 0.42, 0);
-  bedding(m, L - 0.06, w - 0.06, 31, quilt, made);
-  if (made) {
-    // a sheet turned down over the quilt, and the second pillow
-    slab(m, -L / 2 + 0.56, 0.155, 0, 0.26, 0.014, w - 0.02, 0xe6dcc6, 'xXYzZ');
-    for (const z of [-0.36, 0.36]) m.blob(-L / 2 + 0.24, 0.2, z * (w / 1.5), 0.17, 0.075, 0.3, 9, 4, 0xe8dfcb, 0.02);
-  }
-  m.pop();
-}
-
 /** A slipper bath along x, its high end at -x: enamelled tin on a wooden cradle; `full`: hot. */
 function slipperBath(m: MeshBuilder, col: Col, full: boolean): void {
   const n = 18;
@@ -314,22 +291,6 @@ function screen(m: MeshBuilder, leaf: number, h: number, cloth: Col): void {
     x += Math.cos(a) * leaf;
     z -= Math.sin(a) * leaf;
   }
-}
-
-/** A runner or a rug on the boards: a border and a row of lozenges; along z, `w` by `l`. */
-export function rug(m: MeshBuilder, x: number, y: number, z: number, w: number, l: number, col: Col, ink: Col): void {
-  put(m, x, y + 0.006, z, 0, () => {
-    const q = (a: number, b: number, e: number, f: number, up: number, k: Col): void => quad(m, [a, up, f], [b, up, f], [b, up, e], [a, up, e], k);
-    q(-w / 2, w / 2, -l / 2, l / 2, 0, shade(col, 0.7));
-    q(-w / 2 + 0.08, w / 2 - 0.08, -l / 2 + 0.08, l / 2 - 0.08, 0.002, ink);
-    q(-w / 2 + 0.12, w / 2 - 0.12, -l / 2 + 0.12, l / 2 - 0.12, 0.004, col);
-    const n = Math.max(1, Math.round((l - 0.4) / 0.6));
-    for (let i = 0; i < n; i++) {
-      const c = -l / 2 + 0.2 + ((l - 0.4) * (i + 0.5)) / n;
-      const r = Math.min(0.24, w * 0.24);
-      quad(m, [-r, 0.006, c], [0, 0.006, c + r], [r, 0.006, c], [0, 0.006, c - r], i % 2 ? ink : shade(ink, 0.8));
-    }
-  });
 }
 
 /** A long line of small flags under the ceiling from a to b, for a full house. */

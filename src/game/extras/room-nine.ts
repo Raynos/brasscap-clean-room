@@ -3,9 +3,7 @@
 // taken off whoever was brought in. All in the house's own frame: x to the right of who comes in, z into the street.
 import { shade, type Col, type MeshBuilder } from '../../chars/build';
 import { lettered } from '../../chars/strokes';
-import { boots, trunk } from '../../world/places/used';
-import { chair, coat, hat, oilLamp, roundTable } from '../../world/places/furniture';
-import { brassBed, rug } from '../../world/places/held-rooms';
+import { boots, brassBed, chair, coat, hat, oilLamp, roundTable, rug, trunk } from '../../world/props/furnishings';
 import { face, slab, turned, wire, type V3 } from '../../world/props/joinery';
 import type { Solid } from '../data/want-spots';
 
