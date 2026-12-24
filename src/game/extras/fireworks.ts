@@ -83,8 +83,8 @@ export class Fireworks {
 
   private burst(r: Rocket): void {
     const g = this.g, c = COLOURS[r.col]!, k = r.big ? 1.6 : 1;
-    g.vfx.burst(r.to, { shape: 'spark', n: r.big ? 90 : 46, speed: [9 * k, 13 * k], life: [1.1, 1.9], size: [0.9, 1.6], color: c, vary: 0.3, add: true, gravity: 3.2, drag: 1.1 });
-    g.vfx.burst(r.to, { shape: 'spark', n: 16, speed: [3 * k, 6 * k], life: [1.4, 2.4], size: [0.7, 1.2], color: COLOURS[(r.col + 1) % COLOURS.length]!, add: true, gravity: 2.4, drag: 0.8 });
+    g.vfx.burst(r.to, { shape: 'spark', n: r.big ? 90 : 64, speed: [13 * k, 18 * k], life: [1.3, 2.2], size: [1.5, 2.6], color: c, vary: 0.3, add: true, gravity: 3.2, drag: 1.1 });
+    g.vfx.burst(r.to, { shape: 'spark', n: 16, speed: [4 * k, 8 * k], life: [1.4, 2.4], size: [1.1, 1.9], color: COLOURS[(r.col + 1) % COLOURS.length]!, add: true, gravity: 2.4, drag: 0.8 });
     g.vfx.star(r.to, { n: 8, r: 3.2 * k, w: 0.3, life: 0.14, c0: [8, 7, 5], c1: c, add: true });
     g.sound.cue('explosion_far', r.to, r.big ? 1 : 0.6);
   }
