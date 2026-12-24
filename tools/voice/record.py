@@ -30,10 +30,10 @@ RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 3}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 104))
+QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 105))
 # what is recorded first: the ending's new lines (99); the story, and the new lines of the first minutes (103) with it; then the rooms off Main Street, the Assay Office (97) after the rest, what is said over things bought (100) and along the road (102); then small talk
 def turn(n):
-    return -1 if n == 99 else 0 if n < 71 or n == 103 else 1 if n in (95, 96, 98) else 2 if n == 97 else 3 if n in (100, 102) else 9
+    return -1 if n == 99 else 0 if n < 71 or n == 103 else 1 if n in (95, 96, 98) else 2 if n == 97 else 3 if n in (100, 102) else 4 if n == 104 else 9
 
 
 # those without whom the names at the Halt would be half read: whole, and before anybody else, their main quests first
@@ -66,7 +66,7 @@ OTHER_VOICE = {"drama-20/99_11"}
 # (how a line is spelled for the model, where it stumbles over the script's own spelling)
 SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time."}
 # said so much faster in the cut, at the same pitch: every take was a little longer than its shot
-TEMPO = {"12.10": 1.06, "12.42": 0.97, "12.45": 0.93, "9.10": 1.15, "13.05": 1.08, "99.30": 1.05}
+TEMPO = {"8.10": 1.12, "12.10": 1.06, "12.42": 0.97, "12.45": 0.93, "9.10": 1.15, "13.05": 1.08, "99.30": 1.05}
 # (Ada reads eight more names just as she reads the others; and a teacher calls six in a coach that hangs in the air)
 HOW |= {f"99.{n}": "low, even, slow, reading a name" for n in range(40, 47)} | {"99.47": "low, even, slow, softer, reading a name"}
 HOW |= {"99.23": "frightened, holding himself steady for the others, firm"} | {f"99.{n}": "calling out a name, frightened, holding himself steady" for n in range(24, 30)}
@@ -146,6 +146,13 @@ def page():
         print(f"voice-{w}-in.mp3 {pick['take']}, voice-{w}-other.mp3 {other.relative_to(OUT)}: line {i}")
 
 
+def old_voices():
+    """The lines the game still says in the other model's voice, by who says them (HEAD's cast)."""
+    was = json.loads(subprocess.run(["git", "show", "HEAD:tools/voice/cast.json"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+    had = json.loads((ROOT / "src/story/voiced.json").read_text())
+    return {l["file"]: l["voice"] for l in script() if l["file"] in had and l["voice"] in was and not was[l["voice"]].get("fish")}
+
+
 def jobs(kind, rnd="1", *who):
     # jobs vox 6 rosa wen: only theirs; jobs vox 5 -rosa -wen: everybody else's
     nums = [range(int(w.split(":")[0]), int(w.split(":")[1]) + 1) for w in who if ":" in w]
@@ -163,6 +170,9 @@ def jobs(kind, rnd="1", *who):
         q = int(l["id"].split(".")[0])
         at[l["voice"]] = min(at.get(l["voice"], 99), q)
     met = lambda who: at[who]
+    # (before anything new: what still stands between somebody and one voice, whoever needs least first)
+    old = {k: v for k, v in old_voices().items() if k not in good}
+    left = {v: list(old.values()).count(v) for v in old.values()}
     for l in script():
         if l["file"] in good or l["voice"] in out or (only and l["voice"] not in only) or (nums and not any(int(l["id"].split(".")[0]) in r for r in nums)):
             continue
@@ -171,7 +181,7 @@ def jobs(kind, rnd="1", *who):
         # a direction is how, not what: the business after a semicolon stays off the page
         mood = re.split(r"[;:]", l["mood"])[0].strip()
         n, v = int(l["id"].split(".")[0]), l["voice"]
-        first[l["file"]] = (-2, FIRST.index(v), "", not (n < 15 or n > 70)) if v in FIRST else (turn(n), met(v), v, False)
+        first[l["file"]] = (-2, FIRST.index(v), "", not (n < 15 or n > 70)) if v in FIRST else (-1.5, left[v], v, False) if l["file"] in old else (turn(n), met(v), v, False)
         rows.append({**r, "text": l["text"], "instruct": HOW.get(l["id"], mood)} if kind == "vox" else {**r, "text": f"[{HOW.get(l['id'], mood)}] {SPELL.get(l['id'], l['text'])}", "ref_text": warm})
     if kind == "drama":
         # (hours of it: a part at a time, so that others get their turn at the model between)
@@ -398,14 +408,13 @@ def loudness(mp3):
 
 
 def whole():
-    """Who can be cut for the game: all their lines have a good take, or they had none with the other model in the game before (HEAD's cast).
-    Nobody speaks with two voices. And who is not there yet, with how many lines to go."""
-    was = json.loads(subprocess.run(["git", "show", "HEAD:tools/voice/cast.json"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
-    picks, left = json.loads((OUT / "drama.json").read_text()), {}
+    """Who can be cut for the game: every line the game says in their old voice has a good take, or they had no other voice there.
+    Nobody speaks with two voices; a line nobody has recorded yet stays words. And who is not there yet, with how many lines to go."""
+    picks, left, old = json.loads((OUT / "drama.json").read_text()), {}, old_voices()
     for l in script():
         k = picks.get(l["file"])
-        left[l["voice"]] = left.get(l["voice"], 0) + (0 if k and k["ok"] and k["text"] == l["text"] else 1)
-    ok = {w for w, n in left.items() if not n or w not in was or was[w].get("fish")}
+        left[l["voice"]] = left.get(l["voice"], 0) + (1 if l["file"] in old and not (k and k["ok"] and k["text"] == l["text"]) else 0)
+    ok = {w for w, n in left.items() if not n}
     return ok, {w: n for w, n in left.items() if n}
 
 

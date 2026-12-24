@@ -6,6 +6,7 @@ import { LAYER_SHADOW_MOVE } from '../../render/shadows';
 import type { HumanLook, Humanoid } from '../humanoid';
 import { Rig } from '../rig';
 import { B, BONES } from '../skeleton';
+import { breather } from '../../world/round-normals';
 import { floats, unpack, view, type PieceInfo, type Run } from './file';
 import type { WeaponModel } from '../weapons';
 import { FOE_STEP, PATIENCE, share, type Rank, type Seat } from './foeRank';
@@ -130,16 +131,32 @@ export class Gang {
   private readonly pools: Record<Pooled, Pool>;
   private readonly cut = new Map<string, Record<Pooled, THREE.BufferGeometry>>();
 
-  constructor(readonly info: GangInfo, private readonly data: ArrayBuffer) {
-    this.pools = { mid: new Pool(info, data, 'mid'), far: new Pool(info, data, 'far') };
+  constructor(readonly info: GangInfo, private readonly data: ArrayBuffer, pools?: Record<Pooled, Pool>) {
+    this.pools = pools ?? { mid: new Pool(info, data, 'mid'), far: new Pool(info, data, 'far') };
+  }
+
+  /** The same, with frames let through between: the first gangs come while he plays. */
+  static async bring(raw: ArrayBuffer): Promise<Gang> {
+    const breathe = breather(4);
+    const { info: any, data } = await unpack(raw, undefined, breathe);
+    const info = any as unknown as GangInfo;
+    const mid = new Pool(info, data, 'mid');
+    await breathe();
+    const far = new Pool(info, data, 'far');
+    await breathe();
+    return new Gang(info, data, { mid, far });
   }
 
   async complete(raw: ArrayBuffer): Promise<void> {
-    const { info } = await unpack(raw, this.data);
+    const breathe = breather(4);
+    const { info } = await unpack(raw, this.data, breathe);
     const rest = info as unknown as GangInfo;
     if (rest.name !== this.info.name || !rest.gang) throw Error('Unexpected gang');
     delete this.info.early;
-    for (const level of ['mid', 'far'] as const) this.pools[level].fill(this.info, this.data, level);
+    for (const level of ['mid', 'far'] as const) {
+      this.pools[level].fill(this.info, this.data, level);
+      await breathe();
+    }
     Object.assign(this.info.foes, rest.foes);
   }
 
@@ -436,7 +453,7 @@ export function loadGang(name: string, dir = people): Promise<Gang> {
     if (early?.info.early) {
       p = finishGang(early, base);
     } else {
-      p = readGang(base + '.gang').then(g => {
+      p = gangBytes(base + '.gang').then(Gang.bring).then(g => {
         here.set(name, g);
         return g;
       });

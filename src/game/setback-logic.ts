@@ -16,6 +16,12 @@ export const SETBACK = {
   /** The way he came: a spot every so many metres, and so many of them. */
   step: 0.7,
   keep: 24,
+  /** Come down more than this at once, or down a wall of it, he cannot get back up: that was a fall, metres (he jumps 1.4). */
+  fell: 1.5,
+  /** Steeper than this is a wall: he slides down it, and does not walk up. Down for along. */
+  wall: 1.2,
+  /** This far from where he fell from, that fall is behind him, metres. */
+  past: 40,
   /** What it takes of his full health. Never the last of it. */
   share: 0.25,
   /** Black before he is moved, and before it lifts once he is; and flat on his back and up again. Seconds. */
@@ -42,12 +48,22 @@ export function price(hp: number, max: number): number {
 /** Where he last stood firm, and the way he came. */
 export class Footing {
   at: At | null = null;
-  private readonly way: At[] = [];
+  private way: At[] = [];
   private t = 0;
+  /**
+   * Where he first fell from, and the way he had come there: on a ledge he only fell to, that is where a second fall
+   * goes back to. Put back on the ledge he could do nothing but go over again (Perdition's bench, 100 m up).
+   */
+  private above: { at: At; way: At[] } | null = null;
+  /** Down a wall just now: so far, and since which spot. */
+  private slid = 0;
+  private top = 0;
 
   /** Put somewhere (a ride, a post, a load): that is where he stands, and he came from nowhere. */
   set(p: At): void {
-    this.way.length = 0;
+    this.way = [];
+    this.above = null;
+    this.slid = 0;
     this.t = 0;
     this.at = { x: p.x, y: p.y, z: p.z };
     this.way.push(this.at);
@@ -64,16 +80,40 @@ export class Footing {
     this.at = { x: p.x, y: p.y, z: p.z };
     const l = this.way.at(-1);
     if (l && Math.hypot(p.x - l.x, p.y - l.y, p.z - l.z) < SETBACK.step) return;
+    if (l) this.down(l, this.at);
     this.way.push(this.at);
-    if (this.way.length > SETBACK.keep) this.way.shift();
+    if (this.way.length > SETBACK.keep) this.way.shift(), this.top--;
+  }
+
+  /** One spot on from `l`: has he come down where there is no way back up? And is an old fall behind him? */
+  private down(l: At, p: At): void {
+    const a = this.above;
+    if (a && (p.y > a.at.y - SETBACK.fell || Math.hypot(p.x - a.at.x, p.z - a.at.z) > SETBACK.past)) this.above = null;
+    const dy = l.y - p.y;
+    if (dy <= Math.hypot(p.x - l.x, p.z - l.z) * SETBACK.wall && dy <= SETBACK.fell) {
+      this.slid = 0;
+      return;
+    }
+    if (this.slid === 0) this.top = this.way.length - 1;
+    this.slid += dy;
+    // (the first of them: from ledge to ledge, he goes back to the top)
+    if (this.slid <= SETBACK.fell || this.above || this.top < 0) return;
+    const way = this.way.slice(0, this.top + 1);
+    this.above = { at: way.at(-1)!, way };
+  }
+
+  /** The spot he is set back from: the edge he went over, or the one he first fell from. */
+  get edge(): At | null {
+    return this.above?.at ?? this.at;
   }
 
   /** Back along the way he came to the first spot far enough in that `ok` likes. */
   back(ok: (p: At) => boolean): At | null {
-    const a = this.at;
+    const a = this.edge;
     if (!a) return null;
-    for (let i = this.way.length - 1; i >= 0; i--) {
-      const p = this.way[i]!;
+    const way = this.above?.way ?? this.way;
+    for (let i = way.length - 1; i >= 0; i--) {
+      const p = way[i]!;
       if (Math.hypot(p.x - a.x, p.z - a.z) >= SETBACK.from && ok(p)) return p;
     }
     return null;
