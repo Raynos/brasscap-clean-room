@@ -1,5 +1,5 @@
 import type { Terrain } from './terrain';
-import { survey } from './assemble';
+import { survey } from './fields';
 import type { Placement } from './placement';
 
 /** Quit before assembling so the worker's temporary builders can be reclaimed.

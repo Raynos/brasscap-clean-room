@@ -625,7 +625,7 @@ export class Game {
     load.done('systems');
     performance.mark('boot:systems');
     // (the worker failed or was refused: the same is worked out here, and it holds the game up)
-    const arriving = g.late?.arrive(placement!.then(async (p) => (await surveyed, p) ?? (await import('../world/placement')).construct((await import('../world/assemble')).survey(g.terrain), () => {})));
+    const arriving = g.late?.arrive(placement!.then(async (p) => (await surveyed, p) ?? (await import('../world/placement')).construct((await import('../world/fields')).survey(g.terrain), () => {})));
     void arriving?.catch((e) => {
       console.error(e);
       g.stop('terrain', true);

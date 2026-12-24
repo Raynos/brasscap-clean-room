@@ -8,17 +8,12 @@ import { BUILT_PLANTS } from './lens-logic';
 import type { Placement } from './placement';
 import { ROOM_BOXES } from './room-view';
 import { ROOM_MARKS, WORK_SPOTS, type SpotPlace } from './places/spots';
-import { packShapes, PIECES } from './props/packs';
+import { PIECES } from './props/packs';
 import { trackKinds } from './rail';
-import { smallBase } from './small';
 import { atOnce, type Slices } from './slices';
 import { standingSolids } from './solids';
 import type { Terrain } from './terrain';
 import { finishingWorld, type World } from './world-view';
-
-export function survey(terrain: Terrain) {
-  return { fields: terrain.fields(), packs: packShapes(), per: smallBase.per };
-}
 
 /** Called once, only after the worker has delivered the complete placement. */
 export function assemble(p: Placement, terrain: Terrain, physics: StaticSolids, progress: (f: number) => void): World {

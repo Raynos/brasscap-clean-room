@@ -12,7 +12,7 @@ import { ROOM_MARKS, WORK_SPOTS } from './places/spots';
 import { giveShapes } from './props/packs';
 import { RAILS } from './rails-data';
 import { PrintPage } from './props/prints';
-import type { survey } from './assemble';
+import type { survey } from './fields';
 import { smallBase } from './small';
 import { Terrain } from './terrain';
 import { placeWorld } from './world';
@@ -37,7 +37,8 @@ class Signs extends PrintPage {
 }
 
 export { Solids } from './solids';
-export { survey, assemble } from './assemble';
+export { assemble } from './assemble';
+export { survey } from './fields';
 
 export function construct(input: ReturnType<typeof survey>, progress: (f: number) => void) {
   for (const [name, raw] of input.packs) giveShapes(name, raw);

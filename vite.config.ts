@@ -31,6 +31,12 @@ export default defineConfig({
         if (chunk.type !== 'chunk' || !chunk.moduleIds.some(id => id.endsWith('/src/game/game.ts'))) continue;
         const builders = chunk.moduleIds.filter(id => id.includes('/src/world/places/') && !id.endsWith('/spots.ts'));
         if (builders.length) this.error('Placement builders in game code: ' + builders.join(', '));
+        // What a first ride sets out without (docs/v3/build/opening-load.md): one import in the wrong file brings a whole tree back.
+        const first = new Set([chunk.fileName]);
+        for (const f of first) for (const i of (bundle[f] as typeof chunk).imports) first.add(i);
+        const late = ['src/world/props/prints.ts', 'src/world/assemble.ts', 'src/game/extras/index.ts', 'src/game/rpg/townlife.ts', 'src/game/bess-cut.ts', 'src/game/mobs/wild-all.ts', 'src/chars/creatures.ts', 'src/story/sets/rest.ts'];
+        const back = [...first].flatMap(f => (bundle[f] as typeof chunk).moduleIds).filter(id => late.some(l => id.endsWith('/' + l)));
+        if (back.length) this.error('The first ride waits for what it does not meet: ' + back.join(', '));
       }
     },
   }],
