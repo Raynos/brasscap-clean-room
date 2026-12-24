@@ -475,6 +475,7 @@ export class Story implements System, Stage {
     }
     if (s.left > 0 && this.set && !samples!.show(this.set.up, WORK)) return null;
     // (the first pictures of a place are the dearest: with its clock stopped, and still behind black)
+    this.set?.all(s.frames === 1);
     if (s.frames-- > 0) return 0;
     this.soon = null;
     this.page.black(0, 0.25);

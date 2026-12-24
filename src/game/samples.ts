@@ -285,7 +285,7 @@ export const NEEDS: Readonly<Record<string, readonly [quest: string, from: numbe
   knock: ['mq10', 1, 2, HANDS],
   scales: ['mq11', 5, 5, [...LAMP, 'sump', 'drops']],
   crowe: ['mq12', 7, 7, ['flesh', 'glass', 'metal', 'pane', 'steam']],
-  wakes: ['mq12', 10, 10, ['iris', 'lid0', 'lid1', 'eye', 'silver', ...LAMP, ...HANDS, 'glaze']],
+  wakes: ['mq12', 10, 10, ['iris', 'lid0', 'lid1', 'eye', 'silver', ...LAMP, ...HANDS, 'glaze', 'body']],
   aboard: ['mq13', 2, 2, [...LAMP, 'passenger']],
   rises: ['mq13', 4, 4, ['surge', 'foam', 'windows']],
   falls: ['mq13', 5, 5, ['surge', 'foam', 'windows']],
