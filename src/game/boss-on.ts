@@ -11,4 +11,6 @@ export const BOSS_ON = {
   hobb: all,
   /** The ring of fire (lou-ring.ts). */
   lou: all,
+  /** She is seen whole by the river, and takes the coach (queen-sight.ts, queen-lift.ts). */
+  queen: true,
 };

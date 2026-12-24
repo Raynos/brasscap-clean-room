@@ -22,11 +22,13 @@ import type { Mob, MobFrame } from './mobs/mob';
 import { QueenFoe } from './mobs/queen-foe';
 import { QueenBrass } from './queen-brass';
 import { QueenMarks } from './queen-marks';
+import { BOSS_ON } from './boss-on';
+import { LIFT, QueenLift } from './queen-lift';
 import { QueenSight, SIGHT } from './queen-sight';
 import { introFlag } from './boss-stage';
 import { lights, type PointLight } from '../render/lit';
 import type { Vehicle } from './train';
-import { BORE, BRASS, HUNT, QUEEN, boreRoom, boreRound, healthFor, inSpan, phaseFor, shoveClear, spans, standSpeed, type Span } from './queen-logic';
+import { BORE, BRASS, HUNT, QUEEN, boreRoom, boreRound, QUEEN_LAST, ahead, healthFor, inSpan, phaseFor, shoveClear, spans, standSpeed, type Span } from './queen-logic';
 
 /** Set when the main quest's last chapter is taken (mq13 onAccept, a recorded script). */
 const HUNT_FLAG = 'script:queen:hunt';
@@ -69,7 +71,7 @@ export class QueenHunt implements System {
   private stood = false;
   /** Sato has brought the train to rest on the span. The scene uses the
    * hunt's decision, including a stop after a fall and a change of side. */
-  get atStand(): boolean { return this.stood && !!this.mob && !this.mob.dead; }
+  get atStand(): boolean { return !BOSS_ON.queen && this.stood && !!this.mob && !this.mob.dead; }
   /** Under the rock: how far behind the drifter her head is, m; and whether she is going. */
   private gap: number = BORE.far;
   private going = false;
@@ -80,6 +82,9 @@ export class QueenHunt implements System {
   /** What she can be called with, and how often she had been when last looked at. */
   private brass: QueenBrass;
   private sight: QueenSight | null = null;
+  /** The coach in her coils (queen-lift.ts); and it has been fought for, and is down. */
+  readonly lift: QueenLift;
+  private lifted = false;
   /** The place for the first sight of her went by and it could not be played: the hunt goes on without. */
   private missed = false;
   private rung = 0;
@@ -102,7 +107,8 @@ export class QueenHunt implements System {
   constructor(g: Game) {
     this.g = g;
     this.brass = new QueenBrass(g);
-    g.bossStage?.intro(this.sight = new QueenSight(g));
+    this.lift = new QueenLift(g);
+    if (BOSS_ON.queen) g.bossStage?.intro((this.sight = new QueenSight(g)));
     this.frame = { node: this.node, y: 0, minX: -1, maxX: 1, minZ: -1, maxZ: 1, vel: this.vel };
     g.gfx.scene.add(this.node);
     this.glow = lights.add(new THREE.Vector3(0, -9999, 0), 0xb8c8ff, 24, { priority: 3, moves: true });
@@ -117,6 +123,7 @@ export class QueenHunt implements System {
     bus.on('enemy:killed', ({ defId }) => {
       if (defId !== QUEEN) return;
       this.fellT = HUNT.after;
+      this.lift.letDown();
       this.hp = -1;
       g.cam.shake(0.9);
       g.hitstop(0.22);
@@ -263,6 +270,8 @@ export class QueenHunt implements System {
     g.train.hold('queen', null);
     this.stood = false;
     this.stand();
+    this.lift.end();
+    this.lifted = false;
     this.brass.hang(false);
     this.marks.clear();
     this.job(null);
@@ -331,7 +340,7 @@ export class QueenHunt implements System {
     for (const v of tr.vehicles) {
       const d = v.pos.distanceTo(pl.pos);
       // (the boxcars and the coach: a whole roof with nothing in the way)
-      if (d < best && v.model.decks[0]!.y > 3.9 && v.model.kind !== 'loco' && v.model.kind !== 'caboose') {
+      if (d < best && v.model.decks[0]!.y > 3.9 && v.model.kind !== 'loco' && v.model.kind !== 'caboose' && v.aloft.up === 0) {
         best = d;
         on = v;
       }
@@ -358,7 +367,9 @@ export class QueenHunt implements System {
     if (this.fellT >= 0) {
       this.fellT -= dt;
       tr.hold('queen', this.fellT > 0 ? 0 : null);
+      if (this.mob) this.lift.update(dt, this.mob);
       if (this.fellT <= 0) {
+        this.lift.end();
         this.fellT = -1;
         this.mob = null;
         this.brass.hang(false);
@@ -412,12 +423,13 @@ export class QueenHunt implements System {
     // ---- Sato's hand on the regulator
     if (last) {
       // run for the trestle, and stand on the middle of it
-      const st = standSpeed(s, this.trestles, L, HUNT.run, this.stop);
+      const st = BOSS_ON.queen ? this.toLift(m, L) : standSpeed(s, this.trestles, L, HUNT.run, this.stop);
       tr.hold('queen', st.speed);
       if (st.on && tr.speed < 0.6 && !this.stood) {
         this.stood = true;
         this.say('stand', '13.13');
       }
+      this.fightFor(m, dt);
     } else tr.hold('queen', inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
 
     // ---- her side of the line: she crosses only under the ground
@@ -451,9 +463,11 @@ export class QueenHunt implements System {
     this.landed(m, car);
     this.others(m);
     this.measure(m, car);
+    if (this.lift.state !== 'off') m.mem.carHalf = 0;
     this.call(m);
     // (standing on the trestle too: with the errand written over it nobody was told to jump her tail)
-    if (this.stood && !m.busy && !this.brass.called() && !(m.burrowed && (m.mem.phase ?? 1) >= 4)) this.job('Finish her while she is out of the river');
+    if (this.lift.state === 'held') this.job(this.lift.target ? 'Shoot her where she is torn open' : 'She is slipping. Keep your feet');
+    else if (this.stood && !m.busy && !this.brass.called() && !(m.burrowed && (m.mem.phase ?? 1) >= 4)) this.job('Finish her while she is out of the river');
     else if (m.burrowed && (m.mem.phase ?? 1) >= 4) this.job('She is going round the train. Turn about');
     else this.job(m.burrowed ? null : this.todo(m, m.body instanceof QueenFoe ? m.body.lunge : 0));
     if (m.body instanceof QueenFoe) m.body.wall = Math.abs(this.lat) - 1.47;
@@ -499,6 +513,7 @@ export class QueenHunt implements System {
   private unseen(m: Mob, dt: number): boolean {
     const g = this.g;
     const tr = g.train;
+    m.unseen = false;
     const now = g.bossStage?.playing;
     const playing = now?.boss === QUEEN && now.phase === 'intro';
     if (!playing) {
@@ -510,6 +525,8 @@ export class QueenHunt implements System {
         m.mem.cd = m.time + 1.6;
         m.burrow(false);
         if (m.body instanceof QueenFoe) m.body.p.raised = 1;
+        // (and they are looking at her)
+        g.cam.director.cutTo((tr.riding ?? tr.vehicles[0]!).yaw - 1.25, -0.12);
         return false;
       }
       if (!this.sight || this.missed || g.state.getFlag(introFlag(QUEEN))) return false;
@@ -517,6 +534,7 @@ export class QueenHunt implements System {
       if (tr.s > SIGHT.latest + 4 && tr.s < SIGHT.latest + 60) this.missed = true;
     }
     this.shown = playing;
+    m.unseen = true;
     const d = SIGHT.from - tr.s;
     tr.hold('queen', playing || d <= 0 ? SIGHT.speed : Math.min(HUNT.run, Math.sqrt(SIGHT.speed ** 2 + 2 * HUNT.brake * 0.8 * d)));
     m.mem.blocked = 1;
@@ -530,6 +548,31 @@ export class QueenHunt implements System {
     return true;
   }
   private shown = false;
+
+  /** Sato's hand for the last of it: to the second trestle, with the coach over the middle of the river. */
+  private toLift(m: Mob, L: number): { speed: number; on: boolean } {
+    const { lift, stop } = this;
+    const d0 = ahead(this.g.train.s, lift.stopAt, L);
+    const d = d0 > L - 6 ? 0 : d0;
+    stop.on = d < 0.8;
+    stop.speed = stop.on ? 0 : Math.min(HUNT.run, Math.sqrt(2 * HUNT.brake * 0.8 * d) + 0.6);
+    if (!this.lifted && lift.state === 'off' && d < LIFT.seen) this.g.bossStage.play(m, lift.turn);
+    return stop;
+  }
+
+  /** The coach is in the air: her head keeps to the other side of the train, and she is not beaten before it is down. */
+  private fightFor(m: Mob, dt: number): void {
+    const { lift } = this;
+    if (lift.state === 'off') return;
+    if (lift.state !== 'turn') this.lifted = true;
+    m.mem.side = -LIFT.side;
+    m.least = Math.max(m.least, Math.ceil(QUEEN_LAST * m.maxHp));
+    lift.update(dt, m);
+    if (lift.state === 'held' && lift.grips === 0) {
+      lift.letDown();
+      m.least = 0;
+    }
+  }
 
   /**
    * In the tunnel she is with you: out of the dark behind, over the cars, her

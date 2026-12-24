@@ -19,6 +19,8 @@ const tag = opt('tag', '');
 const PARTS = {
   board: { step: 1, count: 0, secs: 48 },
   hunt: { step: 3, count: 0, s: 20, secs: 75 },
+  sight: { step: 3, count: 0, s: 400, secs: 21 },
+  lift: { step: 4, count: 0, s: 340, secs: 36 },
   bore: { step: 3, count: 1, s: 520, secs: 50 },
   stand: { step: 4, count: 0, s: 230, secs: 60 },
   count: { step: 5, count: 0, secs: 100 },

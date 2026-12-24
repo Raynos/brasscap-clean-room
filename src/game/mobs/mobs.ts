@@ -1569,7 +1569,7 @@ export class Mobs implements System, MobHost {
     let b: Mob | null = null;
     let bd = 70 * 70;
     for (const m of this.list) {
-      if (!m.def.boss || m.dead || !m.aggro) continue;
+      if (!m.def.boss || m.dead || !m.aggro || m.unseen) continue;
       const d = m.wpos.distanceToSquared(pp);
       if (d < bd) {
         bd = d;

@@ -44,6 +44,8 @@ export interface Vehicle {
   /** Metres it has fallen behind that place, and how fast (Boiler Bess tears the train in two: bess-cut.ts). */
   lag: number;
   lagV: number;
+  /** Off the rails, in the Queen's coils (queen-lift.ts): metres up and out to the left of its place, and turned and rolled, radians. */
+  aloft: { up: number; out: number; turn: number; roll: number };
   /** Where the colliders are now, and where they were a frame ago. */
   pos: THREE.Vector3;
   yaw: number;
@@ -184,6 +186,7 @@ export class Train implements System {
         off: behind + front,
         lag: 0,
         lagV: 0,
+        aloft: { up: 0, out: 0, turn: 0, roll: 0 },
         pos: new THREE.Vector3(),
         yaw: 0,
         ppos: new THREE.Vector3(),
@@ -370,6 +373,7 @@ export class Train implements System {
       v.body.setRotation(this.quat(v.yaw), true);
       v.node.position.copy(v.pos);
       v.node.rotation.y = v.yaw;
+      v.node.rotation.z = v.aloft.roll;
     }
     if (on) {
       this.toWorld(on, _d, _w);
@@ -514,6 +518,12 @@ export class Train implements System {
     const l = Math.hypot(dx, dz) || 1;
     v.tyaw = Math.atan2(dx, dz);
     v.tpos.set(_p[0] - (dx / l) * v.za, (_p[1] + _q[1]) / 2, _p[2] - (dz / l) * v.za);
+    const a = v.aloft;
+    if (a.up === 0 && a.out === 0) return;
+    v.tpos.x += (dz / l) * a.out;
+    v.tpos.z -= (dx / l) * a.out;
+    v.tpos.y += a.up;
+    v.tyaw += a.turn;
   }
 
   toLocal(v: Vehicle, w: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
@@ -611,7 +621,7 @@ export class Train implements System {
     const next = this.vehicles[this.vehicles.indexOf(v) - dir];
     if (!next || !next.model.decks.length) return false;
     // (torn apart: a stride takes so much of a gap and no more)
-    if (Math.abs(next.lag - v.lag) > CUT.leap) return false;
+    if (Math.abs(next.lag - v.lag) > CUT.leap || Math.abs(next.aloft.up - v.aloft.up) > 1) return false;
     // roof to roof where there is one at about this height, else whatever the near end offers
     const ds = next.model.decks;
     let to = ds[0]!;
@@ -773,6 +783,7 @@ export class Train implements System {
       v.yaw = v.tyaw;
       v.node.position.copy(v.pos);
       v.node.rotation.y = v.yaw;
+      v.node.rotation.z = v.aloft.roll;
     }
     if (was && pl.mode !== 'dead') {
       const dyaw = Math.atan2(Math.sin(was.yaw - was.pyaw), Math.cos(was.yaw - was.pyaw));

@@ -21,14 +21,14 @@ import { QUEEN } from './queen-logic';
 
 export const SIGHT = {
   /** The head of the train here when it begins, m along the line; and how fast it goes then, m/s. */
-  from: 425,
+  from: 413,
   speed: 6,
   /** Not begun later than this: the tunnel is at 532. */
-  latest: 438,
+  latest: 426,
   /** How much bigger than in the fight. */
   size: 1.5,
   /** Where her road leaves the river, m along the line, and how long the climb is. */
-  out: 392,
+  out: 380,
   climb: 26,
   /** How far off the rails (to the right, where the river is) she swims, and runs. */
   swims: -25,
@@ -39,8 +39,10 @@ export const SIGHT = {
   hit: 10,
   long: 14,
   /** Her head is this far along the line when it breaks the water, and beside the engine at the hit. */
-  first: 392,
-  last: 487,
+  first: 380,
+  last: 475,
+  /** The lens of the poster stands by the line here, and the train comes on. */
+  poster: 512,
 } as const;
 
 const ease = THREE.MathUtils.smoothstep;
@@ -62,7 +64,8 @@ export function road(s: number, out = { lat: 0, y: 0 }): { lat: number; y: numbe
   const up = ease(s, SIGHT.out - climb * 0.35, SIGHT.out + climb * 0.65);
   const wave = 0.5 - 0.5 * Math.cos(((s - SIGHT.out - 6) / 27) * Math.PI * 2);
   out.lat = mix(swims, runs, up) + 1.3 * Math.sin(s / 7.5) * up;
-  out.y = mix(RIVER_Y - 5.5, RAIL_Y + 0.6 + 7.4 * wave, up);
+  // (swimming, her back is just out of the water)
+  out.y = mix(RIVER_Y - 3.9 + 0.9 * Math.sin(s / 4.2), RAIL_Y + 0.6 + 7.4 * wave, up);
   return out;
 }
 
@@ -95,6 +98,7 @@ export class QueenSight implements Intro {
     this.wake = 0;
     const foe = m.body;
     if (foe instanceof QueenFoe) foe.root.scale.setScalar(SIGHT.size);
+    this.g.combat.lend('bare');
     bus.emit('music:hit', { id: 'queen_turn' });
   }
 
@@ -117,7 +121,7 @@ export class QueenSight implements Intro {
     const { mesh } = foe.body;
     const S = SIGHT;
     // ---- she
-    mesh.visible = t > S.breaks - 0.5;
+    mesh.visible = true;
     if (mesh.visible) {
       // at the end her neck stands up beside the engine, and she looks along the train
       const rear = ease(t, S.hit - 1.6, S.hit + 0.6);
@@ -125,7 +129,7 @@ export class QueenSight implements Intro {
         const s = head - d;
         const at = road(s, this.r);
         const up = rear * (1 - ease(d, 2, 34));
-        return this.by(s + 7 * up, at.lat + 1.5 * up, at.y + 12.5 * up * up + 2 * (1 - rear) * (1 - ease(d, 0, 12)), out);
+        return this.by(s + 7 * up, at.lat + 1.5 * up, at.y + 9.5 * up * up + 2 * (1 - rear) * (1 - ease(d, 0, 12)), out);
       }, S.size, this.at);
       mesh.updateWorldMatrix(true, false);
       for (const p of this.at) mesh.worldToLocal(p);
@@ -139,10 +143,13 @@ export class QueenSight implements Intro {
     this.wake -= dt;
     if (this.wake <= 0) {
       this.wake = 0.05;
-      if (t < S.breaks + 0.8) {
-        // the swell, from the last car to the first, before anything is seen
-        const s = mix(g.train.s - 84, S.first, ease(t, 0.2, S.breaks));
-        for (let i = 0; i < 3; i++) g.vfx.queenWake(this.by(s - i * 2.5, S.swims + (i - 1) * 2.4, RIVER_Y, this.v), true, 1);
+      // the wash of her back, from the last car on, before anything else of her is seen
+      if (t < S.breaks + 1) {
+        for (let i = 0; i < 3; i++) {
+          this.by(head - 1 - Math.random() * 26, S.swims + (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random()), RIVER_Y, this.v);
+          g.vfx.ring(this.v, 0.8, 4.5, 0.9, [1.25, 1.63, 1.84]);
+          g.vfx.burst(this.v, { shape: 'drop', n: 5, speed: [2, 6], up: 3, spread: 1.2, life: [0.4, 0.9], size: [0.2, 0.5], color: [1.2, 1.7, 1.9], gravity: 12, alpha: 0.85 });
+        }
       }
       if (mesh.visible && foe.body.wakeAt(this.v, RIVER_Y, t * 19)) g.vfx.queenWake(this.v, true, 1, undefined, foe.body.breach);
       if (t > S.breaks + 0.6) {
@@ -184,13 +191,14 @@ export class QueenSight implements Intro {
     } else {
       // from before the engine: the train on one side of the picture, all of her on the other
       const u = (t - S.hit) / (S.long - S.hit);
-      this.by(s + 19 + u * 2, -3.6, RAIL_Y + 2.4, this.from);
-      this.by(s - 20, -7.5, RAIL_Y + 8.5, this.to);
-      stage.look(this.from, this.to, 52, 76, cut);
+      this.by(S.poster, -5.5, RAIL_Y + 1.8 - 0.3 * u, this.from);
+      this.by(s - 4, -6, RAIL_Y + 7.6 + u, this.to);
+      stage.look(this.from, this.to, 50, 74, cut);
     }
   }
 
   over(m: Mob): void {
+    this.g.combat.lend(null);
     const foe = m.body;
     if (!(foe instanceof QueenFoe)) return;
     foe.p.laid = null;
