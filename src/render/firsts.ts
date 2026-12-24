@@ -402,22 +402,27 @@ export function spread(renderer: any): Firsts {
     eye.setFromMatrixPosition(picture.camera.matrixWorld);
     const moved = asked > 0 || (gone && !(from.distanceToSquared(eye) < STEP * STEP));
     if (gone && !walk.length && !near.length && !moved) return 0;
-    // (what a scene to come needs: one in each frame with time to spare, and one every so often without)
-    const chance = ms > 0 || turn >= numbers.sceneEvery;
-    // (walking, something new comes near in most frames)
-    if (chance && !sorted) order();
-    const due = chance && gone && !walk.length && near.length > 0 && near[0]!.d === LATER;
+    // What a scene to come needs: one in each frame with time to spare, and one every so often without.
+    // Its turn come, it waits for nothing but a body: walking, something new comes near in most frames.
+    const waited = turn >= numbers.sceneEvery && near.some((n) => n.d === LATER);
+    const isDue = (): boolean => {
+      if (!(ms > 0 || waited) || !gone || walk.length || !near.length) return false;
+      if (!sorted) order();
+      return near[0]!.d === LATER;
+    };
+    let due = isDue();
     const late = !due && sorted && near.length > 0 && near[near.length - 1]!.d === LATER;
     if (late && !walk.length && !moved) return 0;
     // (a frame that had new things of its own has done its share)
-    if (calls > (hurry ? 12 : 1) || (spent > 1 && renderer._nodes.nodeFrame.frameId === frame)) return 0;
+    if (calls > (hurry ? 12 : waited ? 3 : 1) || (spent > 1 && !waited && renderer._nodes.nodeFrame.frameId === frame)) return 0;
     const t0 = performance.now();
     const known = knownIn(picture.context);
     if (!gone && !walk.length) walk.push(picture.scene);
     // (what has just come first: a body goes before all that stands about)
     if (walk.length) {
       look(known, t0 + ms);
-      return performance.now() - t0;
+      due = waited && isDue();
+      if (!due) return performance.now() - t0;
     }
     if (moved && !due && !(near.length && near[near.length - 1]!.d <= KIND)) {
       survey(known, t0 + ms);
@@ -425,7 +430,7 @@ export function spread(renderer: any): Firsts {
     }
     if (!sorted) order();
     if (!due && near.length && (near[near.length - 1]!.d === LATER || (idle && near[near.length - 1]!.d === ASIDE))) return 0;
-    if (due) turn = 0;
+    if (due && near[near.length - 1]!.d > KIND) turn = 0;
     const some: any[] = [];
     let own: string | undefined;
     const n = Math.min(24, Math.max(1, Math.floor(ms / each)));
