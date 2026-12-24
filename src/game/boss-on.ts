@@ -16,5 +16,5 @@ export const BOSS_ON = {
   /** The ring of fire (lou-ring.ts). */
   lou: true,
   /** He shuts his own valve, and the silver comes down (crowe-boil.ts). */
-  crowe: all,
+  crowe: true,
 };
