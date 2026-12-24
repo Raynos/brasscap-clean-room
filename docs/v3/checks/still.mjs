@@ -1,7 +1,7 @@
 // Is what is drawn the short way (src/render/still.ts) drawn right? The game is played with it on and stopped at one
 // instant after another; there the same frame is drawn with it off, on and off again, and the three are laid
 // over each other. On against off must differ no more than off against off.
-// --switch=places turns the scene's own walk (src/render/places.ts, standing.ts) on and off instead.
+// --switch=places turns the scene's own walk (src/render/places.ts, standing.ts) on and off instead, --switch=both the two at once.
 //   JUDGE_PORT=5346 node docs/v3/checks/still.mjs [--dist=dist] [--part=hands|many|lens|town|opening] [--only=moved,hidden,..]
 // (hands: things changed by hand on one still frame, without the anti-aliasing, so that a dot out of place shows; --traa keeps it;
 //  many: the same for what is drawn many at once, src/render/bunch.ts;
@@ -17,7 +17,7 @@ process.env.JUDGE_URL ??= `http://127.0.0.1:${PORT}/`;
 const { HERE, SCREENS, launch, load } = await import('./lib/chrome.mjs');
 
 const opt = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
-const SWITCH = opt('switch', 'still') === 'places' ? '__places' : '__still';
+const SWITCH = { still: '__still', places: '__places', both: '__still.on = __places' }[opt('switch', 'still')];
 const PART = opt('part', 'town');
 const byHand = PART === 'hands' || PART === 'many' || PART === 'lens';
 const OUT = join(HERE, '../../../..', '.shots/checks/still');

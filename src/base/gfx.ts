@@ -140,7 +140,7 @@ export class BaseGfx {
     const tier = (this.tier = pickTier());
     const { scene, camera } = this;
     if (q.get('places') !== '0') {
-      keepPlaces(scene);
+      keepPlaces(scene, renderer);
       shortLists(renderer, scene);
       (window as any).__places = walks; // (for checks: docs/v3/checks/script.mjs --ab)
     }

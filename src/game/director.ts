@@ -343,6 +343,8 @@ export class Director {
     const v = Math.tan((fov * Math.PI) / 360);
     const h = v * this.camera.aspect;
     let n = 0;
+    if (tall !== this.fan.tall) this.fan.near = NaN;
+    this.fan.tall = tall;
     for (const q of rays) {
       _d.copy(_f).addScaledVector(_r, q.x * h).addScaledVector(_u, q.y * v).normalize().toArray(this.dirs, n * 3);
       n++;
@@ -351,29 +353,17 @@ export class Director {
     let most: number = JUDGE.soon;
     for (let k = 0; k < points.length; k++) most = Math.max(most, Math.hypot(points[k]!.x - eye.x, points[k]!.y - eye.y, points[k]!.z - eye.z) + 0.2);
     this.drawn?.hold(eye, most);
-    if (this.drawn) this.drawn.cast(eye, this.dirs, n, JUDGE.soon, this.out);
-    else this.out.fill(JUDGE.soon);
-    let built = 0;
-    let rock = 0;
-    let soon = 0;
-    let rockSoon = 0;
-    // (a ray into the solid world costs a kilobyte of wrappers: none are cast where no rock is that near)
-    const rocky = this.physics.rockWithin(eye, JUDGE.soon);
-    for (let i = 0; i < n; i++) {
-      _d.fromArray(this.dirs, i * 3);
-      const hit = rocky ? this.physics.raycast(eye, _d, JUDGE.soon, QUERY_SOLID) : null;
-      if (hit && this.physics.terrainHandles.has(hit.collider.handle) && hit.dist < this.out[i]!) {
-        rockSoon++;
-        if (hit.dist < JUDGE.near) rock++;
-        continue;
-      }
-      if (this.out[i]! < JUDGE.near) built++;
-      if (this.out[i]! < JUDGE.soon) soon++;
+    // (he stands, and so does the lens and all that is near it: what fills the picture is what it was)
+    const near = this.drawn ? this.drawn.standing() : NaN;
+    const same = near === this.fan.near && this.fan.eye.distanceToSquared(eye) < 1e-8 && this.fan.way.distanceToSquared(_f) < 1e-10 && this.fan.v === v && this.fan.h === h;
+    if (!same) {
+      this.fan.near = near;
+      this.fan.eye.copy(eye);
+      this.fan.way.copy(_f);
+      this.fan.v = v;
+      this.fan.h = h;
+      this.fill(eye, n);
     }
-    seen.built = built / n;
-    seen.rock = rock / n;
-    seen.soon = soon / n;
-    seen.rockSoon = rockSoon / n;
     // the points that matter, and a hand to either side of each, stopping short of the body they are in
     let open = 0;
     for (let k = 0; k < points.length * 3; k++) {
@@ -399,6 +389,37 @@ export class Director {
     seen.sight = points.length ? open / (points.length * 3) : 1;
     seen.inside = this.physics.sphereCast(eye, _up, 0.1, 0.02, QUERY_SOLID, true) < 1e-3;
     return seen;
+  }
+
+  /** The picture last filled in, and from where. */
+  private readonly fan = { near: NaN, eye: new THREE.Vector3(), way: new THREE.Vector3(), v: 0, h: 0, tall: false };
+
+  /** How much of the picture something near the lens fills: `n` rays along `dirs`. */
+  private fill(eye: THREE.Vector3, n: number): void {
+    const seen = this.seen;
+    if (this.drawn) this.drawn.cast(eye, this.dirs, n, JUDGE.soon, this.out);
+    else this.out.fill(JUDGE.soon);
+    let built = 0;
+    let rock = 0;
+    let soon = 0;
+    let rockSoon = 0;
+    // (a ray into the solid world costs a kilobyte of wrappers: none are cast where no rock is that near)
+    const rocky = this.physics.rockWithin(eye, JUDGE.soon);
+    for (let i = 0; i < n; i++) {
+      _d.fromArray(this.dirs, i * 3);
+      const hit = rocky ? this.physics.raycast(eye, _d, JUDGE.soon, QUERY_SOLID) : null;
+      if (hit && this.physics.terrainHandles.has(hit.collider.handle) && hit.dist < this.out[i]!) {
+        rockSoon++;
+        if (hit.dist < JUDGE.near) rock++;
+        continue;
+      }
+      if (this.out[i]! < JUDGE.near) built++;
+      if (this.out[i]! < JUDGE.soon) soon++;
+    }
+    seen.built = built / n;
+    seen.rock = rock / n;
+    seen.soon = soon / n;
+    seen.rockSoon = rockSoon / n;
   }
 
   // ---- fading what is in the way

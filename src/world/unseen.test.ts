@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bySize, BANDS } from './small';
-import { clear, cornersOf, standFor, underRock } from './unseen';
+import { blockedAt, clear, cornersOf, standFor, underRock } from './unseen';
 
 /** A tableland at 100 with a canyon 100 m wide, 80 deep, along x = 200..300. */
 const land = (x: number): number => (x > 200 && x < 300 ? 20 : 100);
@@ -83,4 +83,37 @@ it('the near corners of a slice of far country are among the points that stand f
   const near = (x: number, z: number) => Math.min(...Array.from({ length: q.length / 3 }, (_, i) => Math.hypot(q[i * 3]! - x, q[i * 3 + 2]! - z)));
   expect(near(250, 0)).toBeLessThan(1);
   expect(near(250 * Math.cos(0.39), 250 * Math.sin(0.39))).toBeLessThan(1);
+});
+
+describe('asking again after a step', () => {
+  it('gives the answer the whole line gives, from where the rock was the last time', () => {
+    let looks = 0;
+    const land = (x: number, z: number): number => (looks++, 30 * Math.sin(x / 37) * Math.cos(z / 51) + 14 * Math.sin((x + z) / 19));
+    let slow = 0;
+    let quick = 0;
+    let odd = 0;
+    let hid = 0;
+    for (let k = 0; k < 60; k++) {
+      const [x, z] = [Math.cos(k * 2.4) * (90 + k * 6), Math.sin(k * 2.4) * (90 + k * 6)];
+      const y = land(x, z) + 3;
+      let by = 0;
+      for (let step = 0; step < 40; step++) {
+        const [ex, ez] = [step * 0.5, step * 0.2];
+        const ey = land(ex, ez) + 2;
+        looks = 0;
+        const whole = clear(land, ex, ey, ez, x, y, z);
+        const all = looks;
+        looks = 0;
+        by = blockedAt(land, ex, ey, ez, x, y, z, by);
+        if (whole !== (by === 0)) odd++;
+        if (whole) continue;
+        hid++;
+        slow += all;
+        quick += looks;
+      }
+    }
+    expect(hid).toBeGreaterThan(500);
+    expect(odd).toBeLessThan(12); // (rock that just touches the line: the samples fall a little otherwise)
+    expect(quick).toBeLessThan(slow * 0.3);
+  });
 });
