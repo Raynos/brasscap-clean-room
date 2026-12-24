@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { HumanAnim } from '../humanAnim';
 import type { HumanLook } from '../humanoid';
+import { B } from '../skeleton';
 import { Foe, gangHere } from './foe';
 import { dyeOn, DYES, foeMaterial } from './mats';
 import { dressed, TOWN } from './town';
@@ -16,6 +17,12 @@ export interface Stand {
   seat: number;
   /** how (chars/sitting.ts) */
   sit?: string;
+  /** radians the head is turned, + to their left (left out: a little, this way and that) */
+  turn?: number;
+  /** this hand is up, open, at the height of the face */
+  wave?: 'L' | 'R';
+  /** for a lens that comes to 5 m: the wardrobe's nearer body, with eyes; three times the triangles */
+  fine?: boolean;
 }
 
 /** One of them in the body they share: where they are, and which corners are theirs. */
@@ -58,6 +65,25 @@ export function clearView(mesh: THREE.Mesh, lens: THREE.Vector3 | null, him?: TH
 const SIZES = { normal: 4, uv: 2, color: 4, stuff: 4, skinIndex: 4, skinWeight: 4 } as const;
 const _m = new THREE.Matrix4(), _b = new THREE.Matrix4();
 
+/** The upper arm out and forward, the forearm up. `side` 1 is their left. */
+function raise(foe: Foe, side: 1 | -1): void {
+  const { bones } = foe.rig;
+  const [upper, fore, hand] = side > 0 ? [B.armL, B.foreL, B.handL] : [B.armR, B.foreR, B.handR];
+  foe.root.updateMatrixWorld(true);
+  const point = (from: number, to: number, x: number, y: number, z: number) => {
+    const b = bones[from]!;
+    b.getWorldPosition(_l);
+    bones[to]!.getWorldPosition(_h).sub(_l).normalize();
+    _q.setFromUnitVectors(_h, _l.set(x * side, y, z).normalize());
+    b.getWorldQuaternion(_w).premultiply(_q);
+    b.quaternion.copy(b.parent!.getWorldQuaternion(_q).invert().multiply(_w));
+    b.updateMatrixWorld(true);
+  };
+  point(upper, fore, 0.62, -0.45, 0.62);
+  point(fore, hand, 0.12, 0.97, 0.22);
+}
+const _q = new THREE.Quaternion(), _w = new THREE.Quaternion();
+
 /** null until the wardrobe is here. `plain`: for a group nobody comes near */
 export function stillGroup(people: readonly Stand[], plain = false): THREE.SkinnedMesh | null {
   const gang = gangHere(TOWN);
@@ -77,21 +103,22 @@ export function stillGroup(people: readonly Stand[], plain = false): THREE.Skinn
     foe.root.rotation.set(0, 0, 0);
     a.seed = p.seed * 1.7 + i;
     a.loose = 1;
-    a.lookYaw = 0.5 * Math.sin(p.seed * 2.3 + i);
+    a.lookYaw = p.turn ?? 0.5 * Math.sin(p.seed * 2.3 + i);
     a.lookPitch = 0.12 * Math.sin(p.seed * 1.1);
     if (p.seat) {
       a.seat = { y: p.seat, z: 0 };
       a.play(p.sit ?? 'sit_straight', { exclusive: false, fadeIn: 0 });
     }
     for (let k = 0; k < 4; k++) a.update(0.3);
+    if (p.wave) raise(foe, p.wave === 'L' ? 1 : -1);
     foe.root.position.copy(p.at);
     foe.root.rotation.y = p.yaw;
     foe.root.scale.setScalar(p.look.height ?? 1);
     foe.root.updateMatrixWorld(true);
     const bones = skeleton.bones.map((b, k) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, skeleton.boneInverses[k]!).elements);
 
-    const g = gang.geometry(spec).far;
-    const [from, many] = (g.userData.cuts as [[number, number], [number, number]])[plain ? 1 : 0];
+    const g = gang.geometry(spec)[p.fine ? 'mid' : 'far'];
+    const [from, many] = (g.userData.cuts as [[number, number], [number, number]])[plain || p.fine ? 1 : 0];
     const list = g.index!.array.slice(from, from + many);
     const at = g.attributes as Record<string, THREE.BufferAttribute>;
     const place = new Map<number, number>();

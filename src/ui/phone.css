@@ -445,6 +445,10 @@
 #ui.ph:not(.desktop) .coach.on {
   transform: translate(-50%, 0);
 }
+/* (what was won, under the line that is said, not beneath its words) */
+#ui.ph:not(.desktop):not(.landscape) .xresult {
+  top: 43%;
+}
 /* (the count of three under the card with the rule, not across it) */
 #ui.ph:not(.desktop) .xcount {
   top: 50%;

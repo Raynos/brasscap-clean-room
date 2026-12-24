@@ -16,7 +16,7 @@ import { holdsStanding, stands } from '../render/standing';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
-import { guardSolid, UNBUILT } from './rails-logic';
+import { guardSolid, clearOfDecks, UNBUILT } from './rails-logic';
 import { PackField } from './props/field';
 import { PIECES, shapeOf } from './props/packs';
 import { instancePieces } from './props/instance-pieces';
@@ -409,7 +409,7 @@ export class Dresser {
    * A railing or a fence on level ground: `solid` to a body, but a bullet meets only its rails, `heights` over
    * the foot of the box and `half` thick each way, which run the long way of it (physics/fence.ts).
    */
-  rails(x: number, z: number, yaw: number, y: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, heights: readonly number[], half = 0.05): void {
+  rails(x: number, z: number, yaw: number, y: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, heights: readonly number[], half = 0.05, groups = GROUPS_WORLD): void {
     const s = Math.sin(yaw);
     const c = Math.cos(yaw);
     const end = (k: number): [number, number, number] => {
@@ -417,7 +417,7 @@ export class Dresser {
       const lz = cz + (hx > hz ? 0 : k * hz);
       return [x + lx * c + lz * s, y + cy - hy, z - lx * s + lz * c];
     };
-    this.solid(x, z, yaw, y, cx, cy, cz, hx, hy, hz, { a: end(-1), b: end(1), rails: heights.map((h) => [h, h, half] as const), stakes: [] });
+    this.solid(x, z, yaw, y, cx, cy, cz, hx, hy, hz, { a: end(-1), b: end(1), rails: heights.map((h) => [h, h, half] as const), stakes: [] }, groups);
   }
 
   /** A solid box in the local frame of (x, z, yaw): centre (cx, cy, cz), half extents. `fence`: what a bullet meets of it, if not all. `groups`: GROUPS_RAIL for a guard nobody vaults. */
@@ -621,8 +621,8 @@ export class Dresser {
   /** The guards along the deadly drops (rails-data.ts): colliders only, the art lane dresses them. */
   guards(): void {
     for (const s of RAILS) {
-      if (UNBUILT.has(s.id)) continue;
-      this.guard(s.a, s.b);
+      const left = UNBUILT.has(s.id) ? null : clearOfDecks(s);
+      if (left) this.guard(left.a, left.b);
     }
   }
 

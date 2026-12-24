@@ -106,3 +106,16 @@ export function poi(id: string): Poi {
   if (!p) throw new Error(`unknown poi ${id}`);
   return p;
 }
+
+/**
+ * Places that are a summit nobody can climb, and the shelf under each from which it is seen: the map's path ends here,
+ * and whoever stands here has found it. (The High Rim and the Sentinels could not be found at all.)
+ */
+export const LOOKOUTS: Record<string, { x: number; y: number; z: number }> = {
+  needles: { x: 436, y: 251.94, z: 49 },
+  anvil_butte: { x: 458, y: 258.56, z: 308 },
+  sisters: { x: 421, y: 254.81, z: 370 },
+  preacher: { x: 31, y: 267.13, z: 309 },
+  high_rim: { x: 393, y: 252.19, z: 432 },
+  sentinels: { x: 489, y: 260.31, z: 440 },
+};
