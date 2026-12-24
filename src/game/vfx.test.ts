@@ -251,6 +251,8 @@ describe('travel and blast', () => {
     fx.explosion(at);
     step(0.08);
     expect(count()).toBeGreaterThan(90);
+    // (what the flat orange card and its chips cost at their most)
+    expect(count()).toBeLessThan(175);
     expect(points.geometry.drawRange.count).toBe(0);
     step(2.2);
     expect(count()).toBe(0);
