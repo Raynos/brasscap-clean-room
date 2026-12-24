@@ -84,7 +84,7 @@ for (const SCREEN of opt('screen', 'both') === 'both' ? ['phone', 'mac'] : [opt(
   } catch (e) { console.log('BROKE', e.message.slice(0, 900)); }
   await P?.close();
   const out = join(OUT, `${part}${tag}-${SCREEN}.jpg`);
-  if (files.length) execFileSync('montage', ['-pointsize', '18', '-fill', '#ddd', ...files, '-tile', SCREEN === 'phone' ? '8x' : '4x', '-geometry', SCREEN === 'phone' ? '240x+4+4' : '480x+4+4', '-background', '#111', out]);
+  if (files.length) execFileSync('montage', ['-font', '/System/Library/Fonts/Helvetica.ttc', '-pointsize', '18', '-fill', '#ddd', ...files, '-tile', SCREEN === 'phone' ? '8x' : '4x', '-geometry', SCREEN === 'phone' ? '240x+4+4' : '480x+4+4', '-background', '#111', out]);
   console.log(out, `${Math.round((Date.now() - t0) / 1000)} s`);
 }
 await B.close();

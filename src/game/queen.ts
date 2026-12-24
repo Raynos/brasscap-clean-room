@@ -22,6 +22,8 @@ import type { Mob, MobFrame } from './mobs/mob';
 import { QueenFoe } from './mobs/queen-foe';
 import { QueenBrass } from './queen-brass';
 import { QueenMarks } from './queen-marks';
+import { QueenSight, SIGHT } from './queen-sight';
+import { introFlag } from './boss-stage';
 import { lights, type PointLight } from '../render/lit';
 import type { Vehicle } from './train';
 import { BORE, BRASS, HUNT, QUEEN, boreRoom, boreRound, healthFor, inSpan, phaseFor, shoveClear, spans, standSpeed, type Span } from './queen-logic';
@@ -77,6 +79,9 @@ export class QueenHunt implements System {
   private marks = new QueenMarks();
   /** What she can be called with, and how often she had been when last looked at. */
   private brass: QueenBrass;
+  private sight: QueenSight | null = null;
+  /** The place for the first sight of her went by and it could not be played: the hunt goes on without. */
+  private missed = false;
   private rung = 0;
   private glow: PointLight;
   private glowX = 0;
@@ -97,6 +102,7 @@ export class QueenHunt implements System {
   constructor(g: Game) {
     this.g = g;
     this.brass = new QueenBrass(g);
+    g.bossStage?.intro(this.sight = new QueenSight(g));
     this.frame = { node: this.node, y: 0, minX: -1, maxX: 1, minZ: -1, maxZ: 1, vel: this.vel };
     g.gfx.scene.add(this.node);
     this.glow = lights.add(new THREE.Vector3(0, -9999, 0), 0xb8c8ff, 24, { priority: 3, moves: true });
@@ -399,6 +405,8 @@ export class QueenHunt implements System {
     }
 
     const last = stage === 2 || (m.mem.phase ?? 1) >= 3;
+    // ---- nobody has seen her yet: she keeps under until the river, and is seen there whole (queen-sight.ts)
+    if (stage === 1 && this.unseen(m, dt)) return;
     if (this.underRock(m, car, s, last, dt)) return;
 
     // ---- Sato's hand on the regulator
@@ -483,6 +491,45 @@ export class QueenHunt implements System {
       }
     }
   }
+
+  /**
+   * The first time she is not fought before she is seen: the run out of the
+   * tunnel is quiet, and Sato slows by the river. True while that lasts.
+   */
+  private unseen(m: Mob, dt: number): boolean {
+    const g = this.g;
+    const tr = g.train;
+    const now = g.bossStage?.playing;
+    const playing = now?.boss === QUEEN && now.phase === 'intro';
+    if (!playing) {
+      if (this.shown) {
+        // (she stands up beside them out of the last picture of it)
+        this.shown = false;
+        this.lat = -HUNT.lateral;
+        m.mem.side = -1;
+        m.mem.cd = m.time + 1.6;
+        m.burrow(false);
+        if (m.body instanceof QueenFoe) m.body.p.raised = 1;
+        return false;
+      }
+      if (!this.sight || this.missed || g.state.getFlag(introFlag(QUEEN))) return false;
+      // (past the place, and the screen was somebody else's all that time)
+      if (tr.s > SIGHT.latest + 4 && tr.s < SIGHT.latest + 60) this.missed = true;
+    }
+    this.shown = playing;
+    const d = SIGHT.from - tr.s;
+    tr.hold('queen', playing || d <= 0 ? SIGHT.speed : Math.min(HUNT.run, Math.sqrt(SIGHT.speed ** 2 + 2 * HUNT.brake * 0.8 * d)));
+    m.mem.blocked = 1;
+    m.mem.cd = m.time + 1;
+    this.lat = -HUNT.lateral;
+    tr.path.at((((tr.s - this.along) % tr.path.length) + tr.path.length) % tr.path.length, _p);
+    this.node.position.set(_p[0], RIVER_Y - 4, _p[2]);
+    this.node.updateMatrixWorld(true);
+    this.job(null);
+    this.view(false, dt);
+    return true;
+  }
+  private shown = false;
 
   /**
    * In the tunnel she is with you: out of the dark behind, over the cars, her

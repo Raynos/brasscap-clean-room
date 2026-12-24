@@ -173,6 +173,34 @@ export interface QueenPose {
   /** The train's way from where she stands (a level unit vector), toward the side she works from; and half the car. */
   rail: T.Vector3;
   half: number;
+  /** A set piece lays her by hand: her joints, skull first, in her own mesh's space (`layAlong`). Nothing else above is asked then. */
+  laid?: readonly T.Vector3[] | null;
+}
+
+/**
+ * Her 28 joints along a line somebody drew, in the world: `line(d)` is the point `d` metres back from her skull,
+ * `size` how big she is drawn. A joint is the first point a bone's length from the last, so she never stretches.
+ */
+export function layAlong(line: (d: number, out: T.Vector3) => T.Vector3, size: number, out: T.Vector3[]): void {
+  const reach = pitch * size;
+  const step = reach / 9;
+  line(0, out[0]!);
+  let d = 0;
+  for (let j = 1; j < count; j++) {
+    const prev = out[j - 1]!, at = out[j]!;
+    let was = 0;
+    // (a line that turns back on itself still ends: past this she goes on as she was)
+    for (let n = 0; n < 60; n++) {
+      d += step;
+      const l = line(d, at).distanceTo(prev);
+      if (l >= reach) {
+        d -= step * ((l - reach) / Math.max(1e-6, l - was));
+        line(d, at);
+        break;
+      }
+      was = l;
+    }
+  }
 }
 
 export function restingPose(): QueenPose {
@@ -243,7 +271,8 @@ export class QueenBody {
     // QueenFoe marks every descendant as a caster after construction.
     this.mesh.layers.disable(LAYER_SHADOW_MOVE);
     this.mist?.update(p.t, !p.bore && p.move === 'breath' && p.limp === 0);
-    if (p.bore) this.along(p);
+    if (p.laid) this.byHand(p, p.laid);
+    else if (p.bore) this.along(p);
     else {
       this.reared(p);
       if (p.move && p.into > 0) this.shaped(p, p.move);
@@ -253,6 +282,27 @@ export class QueenBody {
     this.hingeHeight.value = this.spine[0]!.position.y;
     this.eyeLight.value = 1 - smooth(0.04, 0.58, p.limp);
     this.flexPlates(p);
+  }
+  /** Laid by hand: every joint where it is told, her back carried along from the skull, so she does not twist over an arch. */
+  private byHand(p: QueenPose, at: readonly T.Vector3[]): void {
+    const { up, side, tangent } = this;
+    up.set(0, 1, 0);
+    this.mandible.rotation.x = QUEEN_SIZE.shut + p.jaw;
+    for (let i = 0; i < count; i++) {
+      const b = this.spine[i]!;
+      tangent.subVectors(at[max(0, i - 1)]!, at[min(count - 1, i + 1)]!).normalize();
+      up.addScaledVector(tangent, -up.dot(tangent)).normalize();
+      // (and it rights itself, a little at every joint)
+      up.y += 0.12;
+      up.addScaledVector(tangent, -up.dot(tangent)).normalize();
+      side.crossVectors(up, tangent);
+      b.quaternion.setFromRotationMatrix(this.basis.makeBasis(side, up, tangent));
+      b.position.copy(at[i]!);
+      b.scale.setScalar(1);
+    }
+    // her head is her own: down or up from the way her neck lies
+    this.spine[0]!.rotateX(-p.toss);
+    this.spine[0]!.rotateY(p.look);
   }
   private swollen = false;
   private mist?: QueenBreath;

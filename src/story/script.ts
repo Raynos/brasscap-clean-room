@@ -48,6 +48,21 @@ export const VOICES: Readonly<Record<string, string>> = {
   miner: 'A miner',
   woman: 'A townswoman',
   woman2: 'A townswoman',
+  // (those the mine bought, who answer to their names: roster.ts. here13 calls them too)
+  here1: 'Nettie Boone',
+  here2: 'Old Pete Lasker',
+  here3: 'Clara Voss',
+  here4: 'Patrick Shea',
+  here5: 'Will Sorley',
+  here6: 'Ruth Ann Tully',
+  here7: 'Annie Mackay',
+  here8: 'Big Otto Kranz',
+  here9: 'Mateo Vega',
+  here10: 'Lupe Arriaga',
+  here11: 'Kit Yarrow',
+  here12: 'Bridget Noonan',
+  here13: 'Josiah Pell',
+  here14: 'Wilhelmina Fry',
 };
 
 const L = (id: string, who: string, mood: string, text: string): ScriptLine => ({ id, who, mood, text });
@@ -540,6 +555,35 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('63.03', 'flock', 'calling, mild, blessing', 'Go in peace.'),
   // ------------------------------------------------------------ 71 to 94. Small talk: small-talk.ts
   ...SMALL_TALK.map((s) => L(...s)),
+  // ------------------------------------------------------------ 99. The ending (docs/v3/build/ending.md)
+  // the answers, in the coach and at the Halt: nobody acts them
+  L('99.01', 'here1', 'plain, tired, after a breath', 'Here.'),
+  L('99.02', 'here2', 'plain, thin, after a breath', 'Here.'),
+  L('99.03', 'here3', 'plain, shy', 'Here.'),
+  L('99.04', 'here4', 'plain, rough, deep', 'Here.'),
+  L('99.05', 'here5', 'plain, close to tears', 'Here.'),
+  L('99.06', 'here6', 'plain, dry, steady', 'Here.'),
+  L('99.07', 'here7', 'plain, a breath of a laugh', 'Here.'),
+  L('99.08', 'here8', 'plain, very low, gentle', 'Here.'),
+  L('99.09', 'here9', 'plain, hoarse, nearly gone', 'Here.'),
+  L('99.10', 'here10', 'plain, level, clear', 'Here.'),
+  L('99.11', 'here11', 'plain, trying to be steady', 'Here.'),
+  L('99.12', 'here12', 'plain, warm, short of breath', 'Here.'),
+  L('99.13', 'here13', 'plain, dry, careful', 'Here.'),
+  L('99.14', 'here14', 'plain, very quiet, slow', 'Here.'),
+  // on the train: she passes beneath, and the coach goes up
+  L('99.20', 'sam', 'calling along the roofs, low, listening', "Hear the brass? She's going by underneath."),
+  L('99.21', 'nettie', 'up through a window, quick, practical', "Take these. I've no gun to put them in."),
+  L('99.22', 'sato', 'loud, exact, not believing it', 'She is lying on my track.'),
+  L('99.23', 'here13', 'a teacher over a noise, quite steady', "Not at the window. Look at me. Answer to your names."),
+  L('99.24', 'here13', 'calling a name, a teacher', 'Nettie Boone!'),
+  L('99.25', 'here13', 'calling a name, a teacher', 'Lupe Arriaga!'),
+  L('99.26', 'here13', 'calling a name, a teacher', 'Ruth Ann Tully!'),
+  L('99.27', 'here13', 'calling a name, a teacher', 'Clara Voss!'),
+  L('99.28', 'here13', 'calling a name, a teacher', 'Patrick Shea!'),
+  L('99.29', 'here13', 'calling a name, a teacher', 'Mateo Vega!'),
+  L('99.30', 'sam', 'shouting, hoarse, sure of it', 'Knock! Every car! She comes to a knock!'),
+  L('99.31', 'sam', 'shouting, fast', "Ring the caboose! There's nobody in it!"),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));
