@@ -167,7 +167,9 @@ export interface MusicInputs {
 }
 
 /** Bosses with a track of their own. Boiler Bess has the train's. */
-const THEIRS: Record<string, MusicState> = { boss_deacon: 'flock', boss_crowe: 'tinplate', boss_silver_queen: 'queen', boss_old_thunder: 'queen', boss_bess: 'train' };
+const THEIRS: Record<string, MusicState> = { boss_deacon: 'flock', boss_crowe: 'tinplate', boss_silver_queen: 'queen', boss_bess: 'train',
+  // (they had none of their own: the Queen's was lent to one, the raiders' to the others)
+  boss_old_thunder: 'thunder_fight', boss_ma_hobb: 'thunder_fight', elite_lariat_lou: 'thunder_fight' };
 /** Who has pieces of music of their own for the turn and the end of the fight: the pack they are in (tools/audio/stings.py). */
 export const PIECES: Record<string, string> = {
   boss_old_thunder: 'boss_thunder', boss_ma_hobb: 'boss_hobb', elite_lariat_lou: 'boss_lou', boss_bess: 'boss_bess',
