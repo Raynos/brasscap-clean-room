@@ -145,12 +145,12 @@ describe('a choice by the road', () => {
 
 describe('the dead man', () => {
   it('lies there, and gets up when somebody bends over him', () => {
-    const w = game(['mq05', 9], 146, 170, 250, true);
+    const w = game(['mq05', 9], 151, 165, 250, true);
     w.look(0);
     w.run(0.5);
     expect(w.foes.length).toBe(1);
     expect([w.foes[0]!.down, w.foes[0]!.blind, w.foes[0]!.aggro]).toEqual([true, true, false]);
-    w.g.player.pos.z = 127;
+    w.g.player.pos.z = 121.5;
     w.run(0.5);
     expect(w.foes[0]!.aggro).toBe(true);
     expect(w.foes[0]!.staggerT).toBeLessThan(1);

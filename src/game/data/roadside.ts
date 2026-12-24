@@ -84,8 +84,8 @@ export const ROADSIDE: readonly Roadside[] = [
     play: { t: 'herd', n: 5, path: [[116, 90], [119, 104], [131, 117], [146, 128], [161, 132], [172, 125], [175, 108], [171, 84], [166, 60], [160, 34], [150, 12]] },
   },
   {
-    id: 'amos_cart', kind: 'wreck', on: ['mq02.5+'], x: 167.6, z: 126, r: 11, amos: { say: '64.02', after: '64.03', wait: 9 },
-    props: [['handcart', 167.6, 126, 0.7], ['crate', 165.1, 124.6, 0.4], ['sack', 169.7, 127.6, 1.1], ['sack', 165.9, 127.8, 2.6]],
+    id: 'amos_cart', kind: 'wreck', on: ['mq02.5+'], x: 166.6, z: 128, r: 12, amos: { say: '64.02', after: '64.03', wait: 9 },
+    props: [['handcart', 166.6, 128, 0.7], ['crate', 164.1, 126.6, 0.4], ['sack', 168.7, 129.6, 1.1], ['sack', 164.9, 129.8, 2.6]],
     play: {
       t: 'read', label: 'Look over the cart', title: 'A peddler’s handcart',
       lines: [
@@ -116,7 +116,7 @@ export const ROADSIDE: readonly Roadside[] = [
     },
   },
   {
-    id: 'needles_carcass', kind: 'wildlife', on: ['mq03.0', 'mq03.1'], x: 322, z: 69.5, r: 18, props: [['carcass', 322, 69.5, 0.8]],
+    id: 'needles_carcass', kind: 'wildlife', on: ['mq03.0', 'mq03.1'], x: 322, z: 69.5, r: 13, props: [['carcass', 322, 69.5, 0.8]],
     play: { t: 'feed', def: 'coyote', n: 3 },
   },
   { id: 'needles_cache', kind: 'loot', on: ['mq03.0+'], x: 303, z: 92, r: 16, props: [['stones', 304.6, 93.6, 0.5]], play: { t: 'loot', box: 'tapley_cache' } },
@@ -176,7 +176,7 @@ export const ROADSIDE: readonly Roadside[] = [
     },
   },
   {
-    id: 'road_dead_man', kind: 'ambush', on: ['mq05.back'], x: 146, z: 125.6, r: 4.5,
+    id: 'road_dead_man', kind: 'ambush', on: ['mq05.back'], x: 151, z: 120, r: 4.5, // (clear of the bridge's deck)
     play: { t: 'ambush', open: 'dead', foes: ['grave_robber', 'grave_robber', 'grave_robber'], call: '64.41', posts: [[132, 112], [138, 104], [164, 138], [168, 132], [150, 98], [172, 120]] },
   },
   // ---------------------------------------------------------------- quest 6: the bench trail and Perdition
@@ -197,7 +197,8 @@ export const ROADSIDE: readonly Roadside[] = [
   { id: 'perdition_under', kind: 'wildlife', on: ['mq06.3', 'mq06.4'], x: 208, z: 277, y: 121.2, r: 7, play: { t: 'under', path: [[205, 285], [194, 283], [182, 280], [170, 280], [158, 284]] } },
   {
     id: 'tower_swifts', kind: 'wildlife', on: ['mq07.to'], x: 222, z: 274, y: 72, r: 7,
-    play: { t: 'burst', from: [221, 68, 279], to: [236, 76, 306], n: 14, dark: true },
+    // (up the open side of the tower, beside whoever is climbing)
+    play: { t: 'burst', from: [226.6, 68.5, 283], to: [227.2, 76, 262], n: 14 },
   },
   // ---------------------------------------------------------------- quest 11: under Candlewick
   {
