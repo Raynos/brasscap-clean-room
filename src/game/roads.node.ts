@@ -114,6 +114,8 @@ function landing(id: string, stop: number): Position {
 const ARRIVE: Record<string, Position> = {
   'mq01.1': { x: 266, y: 18, z: 190 },
   'mq01.3': landing('long_drop', 1),
+  // (the last of the robbers falls at the west end of the graves: the bot, the evening of 23 December)
+  'mq05.3': { x: 18, y: 249, z: 231 },
   'mq06.2': landing('long_drop', 0),
   'mq08.7': { x: 261, y: 21.75, z: 209 },
   'mq10.1': landing('consolidated_cage', 2),
