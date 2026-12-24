@@ -73,6 +73,7 @@ import { bringGangs, bringLookout, rankFoes } from '../chars/folk/foe';
 import { bringLeaders } from '../chars/folk/leaders';
 import { drifterOf, type Drifter } from '../story/drifters';
 import { Story } from '../story/story';
+import { windowHeight } from '../ui/window-size';
 
 /** Anything that wants a tick. */
 export interface System {
@@ -673,7 +674,7 @@ export class Game {
         }
       }
       const { height, tier } = this.gfx;
-      this.vfx.update(dt, this.gfx.camera, innerHeight, height / Math.min(devicePixelRatio || 1, tier.maxDpr));
+      this.vfx.update(dt, this.gfx.camera, windowHeight(), height / Math.min(devicePixelRatio || 1, tier.maxDpr));
       lights.update(dt, this.gfx.camera.position, this.time, real);
     } else if (this.rpg.panels.asking) {
       // the world waits on an answer; the shot of whoever asks still comes on, and the thumb still leans it

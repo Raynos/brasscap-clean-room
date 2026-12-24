@@ -29,6 +29,7 @@ import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import type { Rect } from '../../ui/spread-logic';
 import { HeadAnchor, placeFoes, type FightPlate } from '../../ui/fight-labels';
+import { windowHeight, windowWidth } from '../../ui/window-size';
 
 /** How near a hitching post is safe ground, metres. */
 const POST_SHELTER = 9;
@@ -1265,8 +1266,8 @@ export class Mobs implements System, MobHost {
     this.edgeT += dt;
     // the ring: about the drifter where the screen has him, held to the middle of the frame, and
     // sized by the screen's short side so that on a phone it stays inside the columns of buttons
-    const w = innerWidth;
-    const h = innerHeight;
+    const w = windowWidth();
+    const h = windowHeight();
     g.player.center(_a).project(cam);
     const seen = _a.z > -1 && _a.z < 1;
     const cx = THREE.MathUtils.clamp(seen ? (_a.x * 0.5 + 0.5) * w : w / 2, w * 0.36, w * 0.64);
@@ -1517,8 +1518,8 @@ export class Mobs implements System, MobHost {
   private updatePlates(dt: number): void {
     const g = this.game;
     const cam = g.gfx.camera;
-    const W = innerWidth;
-    const H = innerHeight;
+    const W = windowWidth();
+    const H = windowHeight();
     const pp = g.player.pos;
     this.calmFor = this.inCombat ? 0 : this.calmFor + dt;
     if (this.calmFor > 8) this.shouted.clear();

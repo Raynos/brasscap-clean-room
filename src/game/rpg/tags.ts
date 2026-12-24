@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { MarkerLook } from './logic';
 import { fitTag, nearestFirst, type Box } from './tags-logic';
+import { windowHeight, windowWidth } from '../../ui/window-size';
 
 /** Show the quest marker inside this, the name plate inside NAME_RANGE, barks inside BARK_SHOW. */
 export const MARKER_RANGE = 60;
@@ -235,8 +236,8 @@ export class Tags {
     const ok = r.width > 40 && r.height > 40;
     safe.left = ok ? r.left : 0;
     safe.top = ok ? r.top : 0;
-    safe.right = ok ? r.right : innerWidth;
-    safe.bottom = ok ? r.bottom : innerHeight;
+    safe.right = ok ? r.right : windowWidth();
+    safe.bottom = ok ? r.bottom : windowHeight();
     blocks.length = 0;
     for (const e of ui.querySelectorAll(BLOCKS)) {
       const b = e.getBoundingClientRect();
@@ -252,8 +253,8 @@ export class Tags {
 
   update(cam: THREE.Camera, fight = false): void {
     if (this.hidden) return;
-    const w = innerWidth;
-    const h = innerHeight;
+    const w = windowWidth();
+    const h = windowHeight();
     const ui = this.layer.parentElement;
     const banner = !!ui && ui.classList.contains('bn');
     if (ui && (this.tick++ % 30 === 0 || banner !== this.bannerUp)) {

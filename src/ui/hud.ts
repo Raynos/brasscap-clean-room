@@ -19,6 +19,7 @@ import './journey.css';
 import '../title/title-boarding.css';
 import { boarding, ticket } from '../title/title-boarding';
 import { foeEffects, riderEffects } from './effects';
+import { windowHeight, windowWidth } from './window-size';
 
 export type HudLayout = 'portrait' | 'landscape' | 'desktop';
 
@@ -349,8 +350,8 @@ export class Hud {
   }
 
   layout(): void {
-    const w = innerWidth;
-    const h = innerHeight;
+    const w = windowWidth();
+    const h = windowHeight();
     const coarse = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
     const kind: HudLayout = !coarse ? 'desktop' : w > h ? 'landscape' : 'portrait';
     this.layoutKind = kind;
@@ -490,17 +491,31 @@ export class Hud {
   cooldown(name: string, frac: number, secs = 0): void {
     const b = this.btns.get(name);
     if (!b) return;
-    b.style.setProperty('--cd', frac.toFixed(3));
+    const cd = frac.toFixed(3);
+    const left = secs > 0.95 ? String(Math.ceil(secs)) : '';
+    const was = this.badge(b);
+    if (was.cd !== cd) b.style.setProperty('--cd', (was.cd = cd));
     // a skill, a tonic or a stick of dynamite used: the hotbar stays up while it comes back
     if (frac > 0.001 && STIRS.has(name)) this.stirT = 0;
-    (b.querySelector('.cdn') as HTMLElement).textContent = secs > 0.95 ? String(Math.ceil(secs)) : '';
+    if (was.left !== left) (b.querySelector('.cdn') as HTMLElement).textContent = was.left = left;
+  }
+
+  /** What a button's badges last said. Written again unchanged, a number is a new piece of text to the browser: it worked out the look of 340 elements for it, every frame. */
+  private readonly badges = new WeakMap<HTMLElement, { cd: string; left: string; n: string }>();
+  private badge(b: HTMLElement): { cd: string; left: string; n: string } {
+    let was = this.badges.get(b);
+    if (!was) this.badges.set(b, (was = { cd: '', left: '', n: '' }));
+    return was;
   }
 
   /** Small count badge (tonics, dynamite). */
   count(name: string, n: number | null): void {
     const b = this.btns.get(name);
     if (!b) return;
-    (b.querySelector('.n') as HTMLElement).textContent = n === null ? '' : String(n);
+    const said = n === null ? '' : String(n);
+    const was = this.badge(b);
+    if (was.n === said) return;
+    (b.querySelector('.n') as HTMLElement).textContent = was.n = said;
     b.classList.toggle('off', n === 0);
   }
 
@@ -605,8 +620,8 @@ export class Hud {
     n.oy = 0;
     if (cam) {
       _p.copy(pos).project(cam);
-      const w = innerWidth;
-      const h = innerHeight;
+      const w = windowWidth();
+      const h = windowHeight();
       const k = this.layoutKind === 'desktop' ? 1.5 : 1;
       const side = _p.x < 0 ? -1 : 1;
       const px = (_p.x * 0.5 + 0.5) * w + (kind === 'hurt' ? -70 * k : n.damage ? side * (24 * k + n.w / 2) : 0);
@@ -630,6 +645,7 @@ export class Hud {
     h.ang = angle;
   }
 
+  private pipsAt = NaN;
   // ------------------------------------------------------------ frame
   update(dt: number): void {
     const g = this.game;
@@ -725,7 +741,10 @@ export class Hud {
     }
     // dodge charges
     const st = g.player.stamina;
-    for (let i = 0; i < 3; i++) this.pips[i]!.style.setProperty('--f', Math.max(0, Math.min(1, st - i)).toFixed(2));
+    if (st !== this.pipsAt) {
+      this.pipsAt = st;
+      for (let i = 0; i < 3; i++) this.pips[i]!.style.setProperty('--f', Math.max(0, Math.min(1, st - i)).toFixed(2));
+    }
 
     const s = g.state;
     if (s) {
@@ -784,8 +803,8 @@ export class Hud {
 
     // world-anchored numbers
     const cam = g.gfx.camera;
-    const w = innerWidth;
-    const h = innerHeight;
+    const w = windowWidth();
+    const h = windowHeight();
     for (const n of this.nums) {
       if (!n.live) continue;
       n.t += dt;
