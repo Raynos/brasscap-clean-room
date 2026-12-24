@@ -11,6 +11,7 @@ import { requestSave } from '../game/extras/common';
 import * as THREE from 'three';
 import { disposeTree } from '../render/dispose';
 import { bus } from '../core/events';
+import { npcName } from './names';
 import type { Game, System } from '../game/game';
 import { pointsThrown } from '../game/boarding-logic';
 import type { Shot } from '../game/director-logic';
@@ -804,6 +805,8 @@ export class Story implements System, Stage {
       if (b && !b.said && !this.director.line) {
         b.said = true;
         this.voice(b.id);
+        const l = scriptLine(b.id);
+        bus.emit('heard', { who: npcName(l.who), text: l.text });
       }
       if (!this.director.line) this.page.subtitle(b?.id ?? null);
       if (b && (b.left -= dt) <= 0) this.barks.shift();

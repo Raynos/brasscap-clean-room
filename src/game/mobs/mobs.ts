@@ -698,10 +698,12 @@ export class Mobs implements System, MobHost {
       if (this.shouted.has(text)) return;
       this.shouted.add(text);
       this.barks.set(m.uid, { text: scriptLine(text).text, t: 3 });
+      bus.emit('heard', { who: m.def.name, text: scriptLine(text).text });
       return bus.emit('enemy:shout', { id: text, uid: m.uid, pos: { x: m.wpos.x, y: m.wpos.y + m.height, z: m.wpos.z } });
     }
     if (scriptIds(text)) return bus.emit('script', { key: 'say', value: text });
     this.barks.set(m.uid, { text, t: 3 });
+    bus.emit('heard', { who: m.def.name, text });
   }
 
   alert(m: Mob, radius: number): void {
@@ -1120,6 +1122,8 @@ export class Mobs implements System, MobHost {
   // ================================================================ one blow at a time
   /** When the next blow may land (game time, so a pause or a hit-stop holds it too). */
   readonly blows = new BlowClock();
+
+  readonly bed = (x: number, z: number): number => this.game.terrain.heightAt(x, z);
 
   mayAttack(m: Mob, a: Attack): boolean {
     const now = this.game.time;
