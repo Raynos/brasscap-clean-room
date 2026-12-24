@@ -5,6 +5,7 @@ import { HumanAnim } from '../humanAnim';
 import type { HumanLook } from '../humanoid';
 import { B } from '../skeleton';
 import { Foe, gangHere } from './foe';
+import { clearHands } from './hands';
 import { dyeOn, DYES, foeMaterial } from './mats';
 import { dressed, TOWN } from './town';
 
@@ -114,6 +115,7 @@ export function stillGroup(people: readonly Stand[], plain = false): THREE.Skinn
     foe.root.position.copy(p.at);
     foe.root.rotation.y = p.yaw;
     foe.root.scale.setScalar(p.look.height ?? 1);
+    if (!p.seat) clearHands(foe, gang.geometry(spec).mid);
     foe.root.updateMatrixWorld(true);
     const bones = skeleton.bones.map((b, k) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, skeleton.boneInverses[k]!).elements);
 

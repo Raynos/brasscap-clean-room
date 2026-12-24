@@ -28,7 +28,7 @@ import { Steam } from '../props/steam';
 import { callAt, CALLS, COUNT, FOUR, type Call } from '../roll';
 import { scriptLine } from '../script';
 import { feel, fingerOn, lastWord, setPose } from './pose';
-import { doffed, faceOf, looks, manner, MANNERS, stands } from './manner';
+import { doffed, faceOf, looks, manner, MANNERS, stands, waits } from './manner';
 import { lensAt, placeOf, ROW, SATO_AT } from './row';
 import { SceneSet } from './set';
 
@@ -62,7 +62,7 @@ const _m = new THREE.Matrix4();
 const ease = THREE.MathUtils.smoothstep;
 type Light = { light: { intensity: number } };
 
-interface Answers { a: Actor; c: Call; at: Place; hands: (k: number, t: number) => void }
+interface Answers { a: Actor; c: Call; at: Place; hands: ReturnType<typeof stands> }
 
 /** Four of those who are not heard: one still mesh from far off, and themselves while the lens goes by. */
 interface Lot { who: Call[]; places: Place[]; mesh: THREE.Mesh; z: number; live: (Actor | null)[]; on: boolean }
@@ -306,7 +306,7 @@ export class CountSet extends SceneSet {
       const m = MANNERS[w.c.who.name];
       const own = looks(said);
       if (m?.hat && w.a.root.visible) this.on(w.a, m.hat, doffed(said));
-      w.hands(manner(m, said), t);
+      w.hands(manner(m, said), t, doffed(said));
       // their eyes are on whatever is theirs; then they lift them to whoever is looking, to say it; then to the next who is called
       const to = Math.atan2(z - placeOf(CALLS.indexOf(w.c)), 2.4) * ease(said, -0.7, -0.15) * (1 - ease(said, 1.6, 2.6));
       const next = call && !call.who.dead && said > 1.6 ? 0.5 * ease(said, 1.8, 2.8) * Math.atan2(placeOf(CALLS.indexOf(call)) - placeOf(CALLS.indexOf(w.c)), 1.2) : 0;
@@ -436,6 +436,7 @@ export class CountSet extends SceneSet {
       lot.live.forEach((a, j) => {
         const c = lot.who[j]!;
         const n = c.who.lamp;
+        waits(a!, n);
         const mine = placeOf(CALLS.indexOf(c));
         const s = t - c.t;
         // (to their left is + along the platform; those behind see less of a turn)
