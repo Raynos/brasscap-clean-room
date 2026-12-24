@@ -47,6 +47,7 @@ async function ride(from?: unknown): Promise<Ride> {
   g.state.revive(1);
   g.rpg.quests = new QuestLog(g.state);
   g.rpg.interact = new Interactions();
+  g.rpg.props = { travelSpot: () => null };
   g.world = { rail: { spans: [], portals: [], kindAt: () => 'open' } };
   const heard: string[] = [];
   bus.on('script', ({ key }) => heard.push(key));
@@ -90,7 +91,12 @@ async function ride(from?: unknown): Promise<Ride> {
         each?.();
         step();
       }
-      throw new Error(`not in ${most} s: ${ok}`);
+      const b = R.bess();
+      const now = {
+        cut: fight.cut.state, t: fight.cut.t, gap: fight.cut.gap, stage: stage.playing, on: tr.riding ? tr.vehicles.indexOf(tr.riding) : null, aboard: fight.aboard, mode: pl.mode, down: pl.grounded, dead: g.state.dead, speed: tr.speed,
+        bess: b && { hp: b.hp / b.maxHp, aggro: b.aggro, busy: b.busy, shut: b.invulnerable, mem: b.mem, least: b.least },
+      };
+      throw new Error(`not in ${most} s: ${ok}: ${JSON.stringify(now)}`);
     },
     bess: () => a.mobs.list.find((m) => m.def.id === 'boss_bess')!,
     stand(car, z) {
@@ -102,10 +108,12 @@ async function ride(from?: unknown): Promise<Ride> {
     },
     hurtTo(frac) {
       const b = R.bess();
-      a.mobs.damage(b, Math.max(0, b.hp - frac * b.maxHp), { kind: 'bullet', dir: FWD, flat: true });
+      for (let i = 0; i < 30 && b.hp > Math.max(b.least, frac * b.maxHp) + 1; i++) a.mobs.damage(b, b.hp - frac * b.maxHp, { kind: 'bullet', dir: FWD, flat: true });
     },
   };
   a.physics.step();
+  R.run(0.05);
+  R.stand(CAR.tender, -2);
   R.run(0.7);
   // (her alone: the others have their own tests)
   for (const m of [...a.mobs.list]) if (m.def.id !== 'boss_bess') a.mobs.despawn(m);
@@ -260,7 +268,7 @@ describe('Bess tears the train in two', () => {
     expect(r.bess().hp / r.bess().maxHp).toBeCloseTo(hurt, 1);
   });
 
-  it('a death at the last blow gives everything back', () => {
+  it('broken off at the last blow, everything is given back', () => {
     torn(r);
     r.fight.cut.done = true;
     r.stand(CAR.tender, -1);
@@ -268,15 +276,17 @@ describe('Bess tears the train in two', () => {
     r.run(1);
     r.hurtTo(0);
     r.until(() => r.stage.playing?.phase === 'hold', 4);
+    // nothing can kill him while it waits for his hand
     r.safe = false;
-    r.a.g.state.save.hp = 1;
     r.a.g.state.damage(1e6, 'x');
-    r.a.player.mode = 'dead';
+    expect(r.a.g.state.dead).toBe(false);
+    // and if she is taken away from under it, he has the reins again
+    r.a.mobs.despawn(r.bess());
     r.run(0.2);
     expect(r.stage.active).toBe(false);
+    expect(r.a.player.mode).toBe('move');
     expect(r.a.g.state.sceneHeld).toBeFalsy();
     r.until(() => r.fight.cut.state === 'whole', 30);
-    expect(r.bess().dead).toBe(false);
   });
 
   it('saved in either half, it loads as a whole train with her on it', async () => {

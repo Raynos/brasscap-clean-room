@@ -768,6 +768,8 @@ export class Mob implements MobView {
 
   /** A boss's own shot has it (boss-stage.ts): it breathes, and that is all. It is still in its fight, so its bar and its music stay. */
   held = false;
+  /** How fast whoever holds him is taking him along, m/s, for his legs or his horse's. */
+  pace = 0;
   /** Its death is played by somebody else: no slowing of the clock over it. */
   staged = false;
   /** Whatever it was at, it is no longer at it: on its feet, hands down, standing still. */
@@ -1010,7 +1012,7 @@ export class Mob implements MobView {
     }
 
     if (this.held) {
-      this.body.setMove(0, 0, 0);
+      this.body.setMove(this.pace, 0, 0);
       this.sync();
       this.body.update(dt, this.dist);
       return;

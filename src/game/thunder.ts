@@ -102,7 +102,7 @@ export class ThunderRide implements System {
       id: 'thunder:rope', pos: this.spot, radius: 3, label: 'Rope his horn', icon: 'lariat', kind: 'lariat', priority: 5,
       enabled: () => this.state === 'bow' && this.t > 0.5 && this.t < RIDE.bow && this.ropeT < 0 && g.player.grounded && g.player.mode === 'move' && this.off(this.horn) < RIDE.reach,
       use: () => this.catchHim(),
-    });
+   });
   }
 
   private foe(): Mob | null {
@@ -162,12 +162,12 @@ export class ThunderRide implements System {
         this.pose(m, {}, Math.min(1, dt * 4));
         this.ownTeeth(m);
         // spent: his head has to come down
-        if (m.hp <= THUNDER_AT.bows * m.maxHp + 0.5 && g.time >= this.bowAt && !m.burrowed && !m.busy && !m.staggered && this.off(m.wpos) < 34) {
+        if (m.hp <= Math.ceil(THUNDER_AT.bows * m.maxHp) + 0.5 && g.time >= this.bowAt && !m.burrowed && !m.busy && !m.staggered && this.off(m.wpos) < 34) {
           this.state = 'bow';
           this.t = 0;
           m.hush();
           m.held = true;
-          bus.emit('sfx', { name: 'growl', pos: { x: m.wpos.x, y: m.wpos.y + 2, z: m.wpos.z }, pitch: 0.5 });
+          bus.emit('sfx', { name: 'growl', pos: { x: m.wpos.x, y: m.wpos.y + 2, z: m.wpos.z }});
           bus.emit('task', { by: ID, title: 'Old Thunder', text: 'Rope his horn while his head is down' });
           g.vfx.dust(m.wpos, 4);
         }
@@ -223,7 +223,7 @@ export class ThunderRide implements System {
     g.vfx.burst(_a, RUBBLE);
     g.vfx.poof(_a, [0.85, 0.5, 0.34], 3.2);
     g.vfx.dust(_a.setY(k.y + 0.1), 6);
-    bus.emit('sfx', { name: 'explosion', pos: { x: k.x, y: k.y, z: k.z }, pitch: 0.7, vol: 0.9 });
+    bus.emit('sfx', { name: 'explosion', pos: { x: k.x, y: k.y, z: k.z }, vol: 0.9 });
     g.cam.shake(0.7);
   }
 
@@ -270,7 +270,7 @@ export class ThunderRide implements System {
       const s = TEETH.tall * k.size;
       _e.set(0, k.turn, 0);
       this.mesh!.setMatrixAt(i, _m.compose(_a.set(k.x, k.y - s * (1 - k.out) * 1.02, k.z), _q.setFromEuler(_e), _s.set(s * 0.95, s, s * 0.95)));
-    });
+   });
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 
@@ -360,7 +360,7 @@ export class ThunderRide implements System {
     g.player.anim.play('rodeo');
     g.cam.shake(0.5);
     g.vfx.dust(m.wpos, 6);
-    bus.emit('sfx', { name: 'growl', pos: { x: m.wpos.x, y: m.wpos.y + 3, z: m.wpos.z }, pitch: 0.42, vol: 1 });
+    bus.emit('sfx', { name: 'growl', pos: { x: m.wpos.x, y: m.wpos.y + 3, z: m.wpos.z }, vol: 1 });
     bus.emit('task', { by: ID, title: 'Old Thunder', text: 'Steer him into the stones' });
   }
 
@@ -503,7 +503,7 @@ export class ThunderRide implements System {
       if (past(up)) {
         m.burrow(false);
         g.vfx.explosion(_c.copy(m.wpos).setY(m.wpos.y + 0.5), 5);
-        bus.emit('sfx', { name: 'explosion', pos: { x, y: p.y, z }, pitch: 0.6 });
+        bus.emit('sfx', { name: 'explosion', pos: { x, y: p.y, z }});
         g.cam.shake(0.9);
       }
       const was = this.beat;
@@ -556,7 +556,7 @@ export class ThunderRide implements System {
       if (past(0.9)) {
         g.vfx.dust(m.wpos, 8);
         g.cam.shake(0.8);
-        bus.emit('sfx', { name: 'explosion', pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }, pitch: 0.6 });
+        bus.emit('sfx', { name: 'explosion', pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }});
       }
       this.teeth.forEach((k, i) => {
         k.out = risen(i, t);
@@ -565,8 +565,8 @@ export class ThunderRide implements System {
         g.vfx.poof(_c, [0.85, 0.5, 0.34], 2.4);
         g.vfx.burst(_c, RUBBLE);
         g.cam.shake(0.35);
-        bus.emit('sfx', { name: 'explosion', pos: { x: k.x, y: k.y, z: k.z }, pitch: 0.8 + i * 0.03, vol: 0.45 });
-      });
+        bus.emit('sfx', { name: 'explosion', pos: { x: k.x, y: k.y, z: k.z }, vol: 0.45 });
+     });
       if (past(3)) m.body.attack({ kind: 'charge', windup: 0.5, recover: 0.6, speed: 0, seconds: 0, width: 0, mult: 0 });
       const was = this.beat;
       if (t < 3) {
@@ -638,7 +638,7 @@ export class ThunderRide implements System {
         g.vfx.explosion(_c, 3);
         s.white();
         g.cam.shake(0.7);
-        bus.emit('sfx', { name: 'growl', pos: { x: _c.x, y: _c.y, z: _c.z }, pitch: 0.36, vol: 1 });
+        bus.emit('sfx', { name: 'growl', pos: { x: _c.x, y: _c.y, z: _c.z }, vol: 1 });
       }
       const over = THREE.MathUtils.clamp((t - 0.9) / 1.7, 0, 1);
       const S = this.body(m).canyon!.set;
@@ -665,7 +665,7 @@ export class ThunderRide implements System {
       if (past(2.6)) {
         for (let i = 2; i <= 14; i += 3) g.vfx.dust(_c.set(m.wpos.x + sn * i, m.wpos.y + 0.2, m.wpos.z + c * i), 7);
         g.vfx.explosion(_c.set(m.wpos.x + sn * 12, m.wpos.y + 0.3, m.wpos.z + c * 12), 5);
-        bus.emit('sfx', { name: 'explosion', pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }, pitch: 0.5 });
+        bus.emit('sfx', { name: 'explosion', pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }});
         g.cam.shake(1);
       }
       if (past(2.85)) {

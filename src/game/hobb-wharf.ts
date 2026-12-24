@@ -162,7 +162,7 @@ export class HobbWharf implements System {
       _a.set(k.x, DECK.y + 0.6, k.z);
       g.vfx.explosion(_a, MATCH.blast);
       g.vfx.burst(_a, PLANKS);
-      bus.emit('sfx', { name: 'explosion', pos: { x: k.x, y: DECK.y, z: k.z }, pitch: 0.9 + 0.05 * (this.blown % 3), vol: 0.75 });
+      bus.emit('sfx', { name: 'explosion', pos: { x: k.x, y: DECK.y, z: k.z }, vol: 0.75 });
       g.cam.shake(0.4);
     }
     if (this.blown < r.kegs.length || t < goes(r.kegs.length - 1, this.runs) + 0.1) return;
@@ -241,7 +241,7 @@ export class HobbWharf implements System {
         ruin.receiveShadow = true;
         this.ruins.push(ruin);
         g.gfx.scene.add(ruin);
-      });
+     });
     }
     this.kegs.visible = true;
     this.ruin();
@@ -262,7 +262,7 @@ export class HobbWharf implements System {
         const shake = k === this.gone && this.lit >= 0 ? 0.05 * Math.sin(this.t * 60 + n) : 0;
         _e.set(shake, n * 2.4, 0);
         this.kegs!.setMatrixAt(i++, _m.compose(_a.set(q.x, DECK.y, q.z), _q.setFromEuler(_e), _s.setScalar(stands ? 1 : 0)));
-      }),
+     }),
     );
     this.kegs.instanceMatrix.needsUpdate = true;
   }

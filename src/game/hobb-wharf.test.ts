@@ -25,8 +25,6 @@ describe("Ma Hobb's wharf", () => {
       each?.();
       if (a.state.save.hp < a.state.maxHp) blows++;
       if (safe && !a.state.dead) a.state.save.hp = a.state.maxHp;
-      w.update(DT);
-      stage.update(DT);
     });
   const until = (ok: () => boolean, most: number): number => {
     for (let t = 0; t < most; t += DT) {
@@ -35,7 +33,9 @@ describe("Ma Hobb's wharf", () => {
     }
     throw new Error(`not in ${most} s: ${ok}`);
   };
-  const hurt = () => a.mobs.damage(m, m.hp, { kind: 'bullet', dir: FWD, flat: true });
+  const hurt = () => {
+    for (let i = 0; i < 40 && m.hp > m.least + 1; i++) a.mobs.damage(m, m.hp, { kind: 'bullet', dir: FWD, flat: true });
+  };
 
   beforeEach(async () => {
     bus.clear();
@@ -45,8 +45,17 @@ describe("Ma Hobb's wharf", () => {
     a.g.rpg.interact = new Interactions();
     a.g.bossStage = stage = new BossStage(a.game);
     w = new HobbWharf(a.game);
+    // (after the foes, inside the frame, as Game.frame has it: a press is only there between its start and its end)
+    const foes = a.mobs.update.bind(a.mobs);
+    a.mobs.update = (dt: number) => {
+      foes(dt);
+      w.update(dt);
+      stage.update(dt);
+    };
+    a.g.rpg.quests = { stateOf: () => 'none', objectiveIndex: () => -1 };
     a.player.teleport(85, DECK.y, 337, 0);
     m = a.foe('boss_ma_hobb', 84.6, 332.4, { idle: true });
+    m.setAggro(true);
     step(0.2);
   }, 60_000);
   afterEach(() => {
@@ -67,6 +76,7 @@ describe("Ma Hobb's wharf", () => {
     blows = 0;
     expect(until(() => w.gone === 2, 6)).toBeGreaterThan(MATCH.slow);
     expect(blows).toBe(0);
+    step(0.1);
     hurt();
     until(() => stage.playing?.phase === 'hold', 2);
     step(15);
@@ -83,6 +93,7 @@ describe("Ma Hobb's wharf", () => {
   it('one who stays on the strip is hurt, thrown toward what is left, and never through the floor', () => {
     hurt();
     until(() => w.gone === 1 && !stage.active, 9);
+    step(1.2);
     blows = 0;
     a.player.teleport(94, DECK.y, 335, 0);
     step(2.5);

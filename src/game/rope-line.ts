@@ -13,7 +13,7 @@ export class RopeLine {
   private readonly pos = new Float32Array(N * 4 * 3);
   private readonly strand: Strand;
 
-  constructor(scene: THREE.Object3D, thick = 0.028) {
+  constructor(scene: THREE.Object3D, thick = 0.045) {
     this.strand = new Strand(N, thick, 0);
     const col = new Float32Array(N * 16);
     for (let i = 0; i < N * 4; i++) {
@@ -29,6 +29,8 @@ export class RopeLine {
     this.mesh = new THREE.Mesh(geo, makeLit({ rim: 0.5, side: THREE.DoubleSide }));
     this.mesh.name = 'boss rope';
     this.mesh.frustumCulled = false;
+    // (it is wanted in the frame it is thrown: render/firsts.ts)
+    this.mesh.userData.now = true;
     this.mesh.visible = false;
     scene.add(this.mesh);
   }

@@ -47,6 +47,7 @@ export class Fires {
     this.mesh = new THREE.InstancedMesh(tongue(), new THREE.MeshBasicMaterial({ vertexColors: true }), most);
     this.mesh.name = name;
     this.mesh.frustumCulled = false;
+    this.mesh.userData.now = true;
     this.mesh.visible = false;
     this.mesh.count = 0;
     scene.add(this.mesh);

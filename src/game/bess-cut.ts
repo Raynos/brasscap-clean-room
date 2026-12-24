@@ -18,7 +18,7 @@ import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
 import { makeLit } from '../render/lit';
 import type { Finish, Intro, Stage } from './boss-stage';
-import { BESS_AT, CUT, draw, DROPS, fireAt, FIRE, gapAt, leapable } from './bess-logic';
+import { BESS_AT, CUT, DAYLIGHT, draw, DROPS, fireAt, FIRE, gapAt, leapable } from './bess-logic';
 import { Fires } from './fires';
 import type { Game } from './game';
 import type { Mob, MobFrame } from './mobs/mob';
@@ -144,7 +144,10 @@ export class BessCut {
     }
     switch (this.state) {
       case 'whole':
-        if (b && !shield && !this.done && b.aggro && on && !g.state.dead && !tr.driving && (b.mem.phase ?? 1) >= 2 && b.hp <= b.least) g.bossStage?.play(b, this.turn);
+        if (b && !shield && !this.done && b.aggro && on && !g.state.dead && !tr.driving && (b.mem.phase ?? 1) >= 2 && b.hp <= b.least) {
+          this.t += dt;
+          if (this.t > DAYLIGHT || this.open()) g.bossStage?.play(b, this.turn);
+        } else this.t = 0;
         break;
       case 'apart':
         this.apart(dt, b);
@@ -164,6 +167,13 @@ export class BessCut {
     }
     this.fly(dt);
     this.burn(dt, b);
+  }
+
+  /** Is the train under the sky here, and for as long as it takes to see it? */
+  private open(): boolean {
+    const { train, world } = this.g;
+    for (const on of [10, 0, -20, 40, 75]) if (world.rail.kindAt(train.s + on) === 'tunnel') return false;
+    return true;
   }
 
   private apart(dt: number, b: Mob | null): void {
@@ -222,6 +232,9 @@ export class BessCut {
     this.t = 0;
     this.boomed = false;
     this.release();
+    // (down on the coal, and there he stays: the speed he came at is not his own)
+    g.player.vel.x = g.player.vel.z = 0;
+    g.player.impulse.set(0, 0, 0);
     g.cam.shake(0.5);
     g.cam.fovPunch += 0.05;
     g.vfx.dust(g.player.pos, 2);
@@ -502,7 +515,7 @@ export class BessCut {
         this.beat = 2;
         const u = (t - TURN.look) / (TURN.long - TURN.look);
         // over his shoulder, and down into it
-        this.lens(s, BOX, [1.15, ROOF + 3.1 + u * 0.5, -1.2 + u * 0.5], [-0.1, 3.1 - u * 0.5, 8.4], 52, 72, cut !== 2);
+        this.lens(s, BOX, [1.05, ROOF + 2.15, -0.9 + u * 0.4], [-0.15, 3.5 - u * 0.5, 8.4], 54, 74, cut !== 2);
         if (cut !== 2) g.mobs.bark(m, '52.14');
         m.yaw = BACK;
       }

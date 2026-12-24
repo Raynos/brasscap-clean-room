@@ -46,7 +46,7 @@ const CSS = `
 .bstage .white{position:absolute;inset:0;background:#fff3d6;opacity:0}
 .bstage .white.go{animation:bstageWhite .34s ease-out}
 @keyframes bstageWhite{0%{opacity:.8}100%{opacity:0}}
-.bstage-on>*:not(.bstage){opacity:0!important;pointer-events:none!important;transition:opacity .2s}
+.bstage-on>*:not(.bstage):not(#story){opacity:0!important;pointer-events:none!important;transition:opacity .2s}
 @media (orientation:landscape){.bstage .press{top:66%}.bstage .name{bottom:calc(12vh + var(--sb,0px))}}
 `;
 
@@ -193,7 +193,7 @@ export class BossStage implements System, Stage {
       const f = this.finishes.get(m.def.id);
       if (f) m.least = Math.max(m.least, Math.ceil(f.at * m.maxHp));
       if (g.state.dead || !m.aggro || !this.free()) continue;
-      if (f && m.hp <= f.at * m.maxHp + 0.5 && m.least <= Math.ceil(f.at * m.maxHp) && (f.ready?.(m) ?? true)) return this.begin(m, undefined, f);
+      if (f && m.hp <= Math.ceil(f.at * m.maxHp) + 0.5 && m.least <= Math.ceil(f.at * m.maxHp) && (f.ready?.(m) ?? true)) return this.begin(m, undefined, f);
       const i = this.intros.get(m.def.id);
       if (i && !m.rule && !g.state.getFlag(introFlag(m.def.id)) && (i.ready?.(m) ?? true)) return this.begin(m, i);
     }
@@ -323,6 +323,7 @@ export class BossStage implements System, Stage {
     const { m } = r;
     r.killed = true;
     m.held = false;
+    m.pace = 0;
     m.least = 0;
     m.invulnerable = false;
     if (m.burrowed) m.burrow(false);
@@ -347,6 +348,7 @@ export class BossStage implements System, Stage {
     this.el.skip.classList.remove('on');
     for (const o of r.others) o.held = false;
     r.m.held = false;
+    r.m.pace = 0;
     if (!g.story?.director?.scene) g.state.sceneHeld = false;
     g.player.human.root.rotation.set(0, g.player.yaw, 0);
     if (g.player.mode === 'ride') g.player.mode = g.state.dead ? 'dead' : 'move';

@@ -38,10 +38,13 @@ export const DROPS: readonly { cars: readonly number[]; at: number }[] = [
  * How far along the red boxcar's roof the fire has come, in the car's own metres (it runs from -4.95 to 4.95), `t`
  * seconds in. It stops short: there is always room to stand, and time to think.
  */
-export const FIRE = { from: 7, pace: 0.36, stops: 0.9, back: -4.95 } as const;
+export const FIRE = { from: 3, pace: 0.62, stops: 0.9, back: -4.95 } as const;
 export function fireAt(t: number): number {
   return Math.min(FIRE.stops, FIRE.back + Math.max(0, t - FIRE.from) * FIRE.pace);
 }
+
+/** Out of the rock is where it wants to be seen: she waits this long for the end of a tunnel, seconds, and no longer. */
+export const DAYLIGHT = 5;
 
 /** Can the gap be leapt now, or will it be in a moment? */
 export const leapable = (gap: number): boolean => gap <= CUT.leap;

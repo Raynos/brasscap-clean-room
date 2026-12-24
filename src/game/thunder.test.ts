@@ -25,8 +25,6 @@ describe('Old Thunder', () => {
     a.run(seconds, () => {
       each?.();
       if (safe && !a.state.dead) a.state.save.hp = a.state.maxHp;
-      ride.update(DT);
-      stage.update(DT);
     });
   const until = (ok: () => boolean, most: number, each?: () => void): number => {
     for (let t = 0; t < most; t += DT) {
@@ -35,7 +33,9 @@ describe('Old Thunder', () => {
     }
     throw new Error(`not in ${most} s: ${ok} (${ride.state}, ${m.hp / m.maxHp})`);
   };
-  const hurt = (to: number) => a.mobs.damage(m, Math.max(0, m.hp - to * m.maxHp), { kind: 'bullet', dir: a.player.pos.clone().set(0, 0, 1), flat: true });
+  const hurt = (to: number) => {
+    for (let i = 0; i < 40 && !m.burrowed && m.hp > Math.max(m.least, to * m.maxHp) + 1; i++) a.mobs.damage(m, m.hp - to * m.maxHp, { kind: 'bullet', dir: a.player.pos.clone().set(0, 0, 1), flat: true });
+  };
   /** The stones are up and he is worn down as far as shot will take him. */
   const ringed = () => {
     until(() => !m.burrowed && !m.busy, 20);
@@ -44,9 +44,7 @@ describe('Old Thunder', () => {
     until(() => ride.state === 'ring', 8);
   };
   const roped = () => {
-    until(() => !m.burrowed, 12);
-    hurt(0);
-    until(() => ride.state === 'bow', 25);
+    until(() => ride.state === 'bow', 30, () => hurt(0));
     const rope = a.g.rpg.interact.get('thunder:rope');
     until(() => rope.enabled(), 3);
     rope.use();
@@ -62,6 +60,14 @@ describe('Old Thunder', () => {
     a.g.rpg.interact = new Interactions();
     a.g.bossStage = stage = new BossStage(a.game);
     ride = new ThunderRide(a.game);
+    // (after the foes, inside the frame, as Game.frame has it: a press is only there between its start and its end)
+    const foes = a.mobs.update.bind(a.mobs);
+    a.mobs.update = (dt: number) => {
+      foes(dt);
+      ride.update(dt);
+      stage.update(dt);
+    };
+    a.g.rpg.quests = { stateOf: () => 'none', objectiveIndex: () => -1 };
     a.state.setFlag(introFlag(ID), 1);
     a.player.teleport(TEETH.x, Y, TEETH.z - 6, 0);
     m = a.foe(ID, TEETH.x, TEETH.z + 5);
@@ -113,9 +119,7 @@ describe('Old Thunder', () => {
 
   it('missed, his head comes down again within a few seconds of fighting', () => {
     ringed();
-    until(() => !m.burrowed, 12);
-    hurt(0);
-    until(() => ride.state === 'bow', 25);
+    until(() => ride.state === 'bow', 30, () => hurt(0));
     until(() => ride.state === 'ring', RIDE.bow + 1);
     expect(m.held).toBe(false);
     until(() => ride.state === 'bow', 30);
