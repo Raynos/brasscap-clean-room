@@ -52,11 +52,12 @@
 #story .roll.on { display: block; }
 /* (a name is read over hats, hair and lit windows: a soft shade goes with it) */
 #story .roll { isolation: isolate; }
-#story .roll::before { content: ''; position: absolute; z-index: -1; inset: -44px 0 -34px; background: linear-gradient(rgba(14,8,16,0), rgba(14,8,16,.5) 34%, rgba(14,8,16,.5) 68%, rgba(14,8,16,0)); }
+#story .roll::before { content: ''; position: absolute; z-index: -1; inset: -44px 0 -34px; background: linear-gradient(rgba(14,8,16,0), rgba(14,8,16,.62) 30%, rgba(14,8,16,.72) 74%, rgba(14,8,16,0)); }
 #story .roll .up { font: 600 40px/1.15 var(--f-title); min-height: 1.25em; }
 #story .roll .up.quiet { color: #b9b0a2; }
 #story .roll .up.soft { font-size: 27px; opacity: .85; }
-#story .roll .trade { font-size: 23px; color: var(--dim); min-height: 1.4em; }
+/* (what is said of the dead is read once, over whatever shirt goes by) */
+#story .roll .trade { padding: 0 18px; font-size: 31px; line-height: 1.25; font-weight: 500; color: var(--cream); min-height: 1.25em; }
 #story .roll .n { margin-top: 4px; font-size: 14px; letter-spacing: .12em; color: var(--brass-hi); }
 .story-soft:not(.at-title) > *:not(#story):not(.pn.open):not(.banner) { opacity: 0 !important; transition: opacity .4s; }
 /* (a card only when the scene has put it up) */
@@ -90,4 +91,4 @@
   #story .credits .title { font-size: 40px; }
 }
 @media (max-height: 480px) { #story .credits .col { font-size: 15px; } #story .credits .title { font-size: 36px; } }
-@media (max-width: 480px) { #story .roll .up { font-size: 34px; } #story .roll .up.soft { font-size: 25px; } }
+@media (max-width: 480px) { #story .roll .up { font-size: 34px; } #story .roll .up.soft { font-size: 25px; } #story .roll .trade { font-size: 29px; } }
