@@ -17,6 +17,7 @@ import { bottleModel, gateModel, kegModel, postModel, startPostModel, tinModel, 
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onExplosion, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
 import type { ExtrasHud } from './hud';
+import { June, START } from './june';
 import { beats, CourseRun, dynamitePoints, earnsPay, formatScore, formatTime, GALLERY_POINTS, galleryPick, mathRandom, medalFor, rayHitSphere, whereabouts, type P3 } from './logic';
 
 const TINS: TinKind[] = ['duck', 'outlaw', 'deacon'];
@@ -66,6 +67,15 @@ const _d = new THREE.Vector3();
 const GLASS: Burst = { n: 10, speed: [1.5, 3.5], life: [0.35, 0.6], size: [0.03, 0.07], color: [0.5, 1.4, 0.5], gravity: 9, up: 1 };
 const _c: P3 = { x: 0, y: 0, z: 0 };
 
+const RACE = 'act_horse_race';
+/** Who won, and by how much. */
+const raceLine = (r: { won: boolean; by: number; secs: number }): string => {
+  if (r.won) return r.by < 3 ? 'You beat June by a nose' : `You beat June by ${Math.round(r.by)} m`;
+  return r.secs > 0 ? `June won by ${r.secs.toFixed(1)} s` : 'June won by a nose';
+};
+/** Gates shown at a time: no more than once round, so that none stands in another. */
+const AHEAD = 4;
+
 /** A bottle hit from no further than this from the line starts the contest (m). */
 const CALLS = 16;
 
@@ -90,6 +100,8 @@ export class Activities {
   private readonly beamMat: THREE.ShaderMaterial;
   private readonly statics: THREE.Mesh[] = [];
   /** Standing props per activity: the fence's bottles, the trackside bottles, the kegs. */
+  /** Who rides against the drifter round the Lazy K. */
+  readonly june: June;
   private readonly props = new Map<string, { batch: Batch; i: number; t: Target }[]>();
   private readonly off: (() => void)[] = [];
   private needT = 0;
@@ -127,6 +139,9 @@ export class Activities {
       this.buildProps(def);
     }
     this.place();
+    this.june = new June(g, ACTIVITIES.find((a) => a.id === RACE)!);
+    // (a time from when the race was once round is not one that twice round can be held against)
+    if ((g.state.best(RACE) ?? 99) < 40) delete g.state.save.bests[RACE];
 
     this.off.push(
       onPlayerShot(g, (r) => this.shot(r)),
@@ -310,6 +325,7 @@ export class Activities {
       run.c = 0;
     }
     if (def.kind === 'dynamite') run.powder = { sticks: 0 };
+    if (def.id === RACE && this.june.begin(g.state.best(RACE) !== undefined)) run.c = START;
     this.hud.showCard(def.name, this.objective(run), '');
     return true;
   }
@@ -327,7 +343,7 @@ export class Activities {
       case 'bottles':
         return `Break the bottles ${run.targets.filter((t) => t.hit).length}/${run.targets.length}`;
       case 'course':
-        return `Gate ${Math.min(run.course!.next + 1, run.course!.gates.length)}/${run.course!.gates.length}`;
+        return `Gate ${Math.min(run.course!.next + 1, run.course!.gates.length)}/${run.course!.gates.length}${this.rival(run)}`;
       case 'dynamite':
         return `Sticks ${Math.max(0, STICKS - run.blasts)}  ·  ${run.score} pts`;
       case 'train_roof':
@@ -337,6 +353,15 @@ export class Activities {
     }
   }
 
+  /** How the race stands with June, for the card. */
+  private rival(run: Run): string {
+    const lead = run.def.id === RACE && run.phase === 'run' ? this.june.lead : null;
+    if (lead === null) return '';
+    if (this.june.isHome) return '  ·  June is home';
+    const m = Math.round(Math.abs(lead));
+    return m < 2 ? '  ·  June beside you' : `  ·  June ${m} m ${lead > 0 ? 'ahead' : 'behind'}`;
+  }
+
   private showGates(run: Run): void {
     const c = run.course!;
     for (let i = 0; i < c.gates.length && i < 12; i++) {
@@ -344,7 +369,7 @@ export class Activities {
       const b = c.gates[i + 1] ?? c.gates[i - 1] ?? a;
       const yaw = Math.atan2(b.x - a.x, b.z - a.z) * (c.gates[i + 1] ? 1 : -1) + Math.PI / 2;
       this.gates.set(i, a.x, a.y, a.z, yaw);
-      this.gates.show(i, i >= c.next);
+      this.gates.show(i, i >= c.next && i < c.next + AHEAD);
     }
     const n = c.gates[c.next];
     if (n) {
@@ -367,6 +392,7 @@ export class Activities {
     const run = this.run;
     if (!run) return;
     this.clearRun();
+    this.june.off();
     const best = this.g.state.best(run.def.id);
     this.hud.showResult({ title: run.def.name, score: '—', medal: '', best: best === undefined ? 'No best yet' : `Best ${formatScore(run.def, best)}`, isNew: false, sub: why });
     this.g.sound.cue('dry_fire');
@@ -377,6 +403,7 @@ export class Activities {
     if (!run) return;
     const g = this.g;
     const def = run.def;
+    const race = def.id === RACE ? this.june.finish() : null;
     this.clearRun();
     const old = g.state.best(def.id);
     if (!earnsPay(def, score)) {
@@ -399,7 +426,7 @@ export class Activities {
       medal,
       best: isNew ? (old === undefined ? 'First run on the books' : `New best! (was ${formatScore(def, old)})`) : `Best ${now === undefined ? '—' : formatScore(def, now)}`,
       isNew,
-      sub: sub ? `First run: ${sub}` : '',
+      sub: [race && raceLine(race), sub && `First run: ${sub}`].filter(Boolean).join('  ·  '),
     });
     g.sound.cue(medal === 'gold' ? 'loot_rare' : 'quest_progress');
     this.relabel(def);
@@ -540,6 +567,10 @@ export class Activities {
         if (run.powder) run.powder.sticks = STICKS;
         this.hud.countdown('Go!');
         g.sound.cue('duel_bell');
+        if (def.id === RACE) {
+          this.june.go();
+          g.horse.letGo();
+        }
       }
       if (this.strayed(run)) return this.fail('You left the line');
       return;
@@ -595,6 +626,7 @@ export class Activities {
           if (c.done) return this.finish(run.t);
           this.showGates(run);
         }
+        if (def.id === RACE) this.june.follow(c.next);
         if (run.t >= def.limit) return this.fail('Out of time');
         break;
       }
@@ -647,6 +679,7 @@ export class Activities {
     const p = g.player.pos;
     this.time += dt;
     if (this.run) this.tick(this.run, dt);
+    this.june.update(dt);
     this.postBatch.update(dt, p.x, p.y, p.z);
     for (const b of this.tins.values()) b.update(dt, p.x, p.y, p.z);
     this.bottles.update(dt, p.x, p.y, p.z);

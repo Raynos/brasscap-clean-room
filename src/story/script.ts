@@ -640,6 +640,14 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('103.01', 'player', 'low, to nobody, under the wind', "Eight cars. My partner Sam's chained in the first."),
   L('103.02', 'nettie', 'calling up through a window, urgent, hoarse', "You on the roof! The engine's up front! Move!"),
   L('103.03', 'hand', 'shouting over wind, eager', "Froze stiff, that one! I'm coming over!"),
+  // ------------------------------------------------------------ 104. June, in the race (extras/june.ts)
+  L('104.01', 'june', 'bright, over her shoulder', 'Twice round. Try to keep my hat in sight.'),
+  L('104.02', 'june', 'teasing, easy', 'Back for more? Same rim. Same winner.'),
+  L('104.11', 'june', 'out of breath, laughing, sore', 'Well, look at you. This horse and I are going to have words.'),
+  L('104.12', 'june', 'out of breath, grudging', "All right. That was a ride. I'll want it back tomorrow."),
+  L('104.21', 'june', 'cheerful, pleased with herself', "That's my dust you're wearing. It washes out."),
+  L('104.22', 'june', 'kind, teasing', 'You were close at the wash. Close is what second place is called.'),
+  L('104.23', 'june', 'out of breath, disbelieving', 'By a nose! I looked round, that was all. I looked round.'),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));

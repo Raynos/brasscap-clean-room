@@ -1,12 +1,19 @@
 // June's race on the built land: her line keeps the room it says it has, and against the ordinary mare, ridden by the
 // game's own horse code, she is beaten by a good ride and not by a canter.
 import { writeFileSync } from 'node:fs';
-import { beforeAll, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { buildHumanoid } from '../../chars/humanoid';
 import { input } from '../../input';
 import { GROUPS_PLAYER, RAPIER } from '../../physics/physics';
 import { headlessWorld, type HeadlessWorld } from '../../world/headless.node';
+import { getActivity } from '../data/activities';
+import type { Game } from '../game';
 import { wrap } from '../horse-logic';
 import { mareRunner } from '../marerunner.node';
+import { NPC_LOOKS } from '../rpg/looks';
+import { NpcActors } from '../rpg/npcs';
+import { June, START } from './june';
 import { HorseBody } from './june-body';
 import { farOf, gateMarks, JuneRide, Loop, RIDE } from './june-logic';
 
@@ -111,5 +118,73 @@ describe("June's line on the ranch", () => {
     expect(fair.swaps).toBeGreaterThanOrEqual(2);
     expect(Math.abs(fair.his - fair.hers)).toBeLessThan(2);
     for (const r of [good, fair, canter]) expect(r.closest, r.where).toBeGreaterThan(RIDE.least);
+  }, 240000);
+
+  it('has June herself in the saddle: up at the line, round, a word, home to the rail and on her feet', () => {
+    const mare = mareRunner(w.physics, w.heightAt);
+    const said: string[] = [];
+    const g = mare.game as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    g.horse = mare.horse;
+    g.cam.director.cutTo = vi.fn();
+    g.gfx.camera = new THREE.PerspectiveCamera();
+    g.state.save.quests = {};
+    g.story = { bark: (id: string) => said.push(id), hushed: false };
+    g.rpg = { interact: { add: () => () => {} }, blackout: vi.fn(), quests: { quiet: true, past: false }, extras: {} };
+    const npcs = (g.rpg.npcs = new NpcActors(g as unknown as Game));
+    npcs.placeAll(() => 'done');
+    const june = npcs.get('june')!;
+    (june as unknown as { wear(h: unknown, g: unknown): void }).wear(buildHumanoid(NPC_LOOKS.june!, 3), g);
+    // everybody else keeps out of this
+    npcs.list.splice(0, npcs.list.length, june);
+    expect(mare.place(413, w.heightAt(413, 262), 262, 1.5)).toBe(true);
+    const her = new June(g as unknown as Game, getActivity('act_horse_race')!);
+    const tick = (yaw: number, go: boolean) => {
+      mare.frame(1 / 60, yaw, go);
+      npcs.update(1 / 60);
+      her.update(1 / 60);
+    };
+    for (let i = 0; i < 60; i++) tick(1.5, false);
+    expect(her.here).toBe(true);
+    expect(her.begin(false)).toBe(true);
+    for (let t = 0; t < START; t += 1 / 60) tick(2.3, true); // (leaning on the reins does not start it early)
+    const hips = june.human!.root.position;
+    const gap = Math.hypot(hips.x - mare.pos.x, hips.z - mare.pos.z);
+    expect(gap, 'side by side').toBeGreaterThan(2.6);
+    expect(gap).toBeLessThan(4.2);
+    expect(Math.hypot(mare.pos.x - 413, mare.pos.z - 262)).toBeLessThan(2.4);
+    expect(june.free, 'nobody chats to a rider in a race').toBe(false);
+    expect(said).toEqual(['104.01']);
+    her.go();
+    mare.horse.letGo();
+    const marks = gateMarks(loop, GATES);
+    const at = { x: 0, z: 0, yaw: 0 };
+    let [gate, far, worst] = [0, 0, 0];
+    let was = hips.clone();
+    let t = 0;
+    for (; t < 90 && gate < marks.length; t += 1 / 60) {
+      far = Math.max(far, farOf(loop, mare.pos.x, mare.pos.z, gate ? marks[gate - 1]! : 0, marks[gate]!));
+      loop.at(far + 5, 0, at);
+      tick(Math.atan2(at.x - mare.pos.x, at.z - mare.pos.z), true);
+      if (Math.hypot(GATES[gate % 4]!.x - mare.pos.x, GATES[gate % 4]!.z - mare.pos.z) < 6.5) gate++;
+      her.follow(gate);
+      worst = Math.max(worst, was.distanceTo(hips));
+      was = hips.clone();
+      expect(Math.abs(hips.y + 0.95 - (w.heightAt(hips.x, hips.z) + 1.4)), `on her horse at (${hips.x.toFixed(1)}, ${hips.z.toFixed(1)})`).toBeLessThan(1.6);
+    }
+    expect(gate).toBe(marks.length);
+    expect(worst, 'no jump in a frame').toBeLessThan(0.45);
+    const end = her.finish()!;
+    expect(end.won, 'a canter does not beat her').toBe(false);
+    expect(end.secs).toBeGreaterThan(0.5);
+    let back = 0;
+    for (; back < 60 && june.saddled; back += 1 / 60) tick(0, false);
+    expect(back, 'home by herself').toBeLessThan(45);
+    expect(said[1]).toMatch(/^104\.2/);
+    for (let i = 0; i < 900 && june.led; i++) tick(0, false);
+    expect(Math.hypot(june.pos.x - 412, june.pos.z - 258.6)).toBeLessThan(0.5);
+    expect(june.free).toBe(true);
+    expect(june.human!.root.rotation.x).toBe(0);
+    her.dispose();
+    mare.leave();
   }, 240000);
 });

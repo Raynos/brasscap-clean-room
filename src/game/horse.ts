@@ -414,6 +414,20 @@ export class Horse implements System {
     this.voice('whinny', 0.9);
   }
 
+  /** At the start of a race, with the drifter up: there, facing that way, and held till the word. */
+  line(x: number, z: number, yaw: number, secs: number): void {
+    if (!this.mounted) return;
+    this.warp(x, this.g.terrain.heightAt(x, z), z, yaw);
+    this.holdT = secs;
+    this.pose(0, 0);
+    this.seatRider(0);
+  }
+
+  /** The word: she may go. */
+  letGo(): void {
+    this.holdT = 0;
+  }
+
   /** Bring her quietly to the drifter's side (fast travel, waking up). */
   rehome(): void {
     this.rehomeQueued = true;

@@ -94,6 +94,8 @@ const W = -Math.PI / 2;
 const E = Math.PI / 2;
 
 const t = (x: number, z: number, h: number, y?: number): ActivityTarget => (y === undefined ? { x, z, h } : { x, z, h, y });
+/** The same round again. */
+const twice = <T>(round: readonly T[]): T[] => [...round, ...round];
 const c = (x: number, z: number, y?: number): ActivityCheckpoint => (y === undefined ? { x, z } : { x, z, y });
 
 /** Trackside bottles between the Halt and the west portal, one per stretch. */
@@ -214,15 +216,16 @@ export const ACTIVITIES: ActivityDef[] = [
     id: 'act_horse_race',
     name: 'Round the Rim',
     kind: 'course',
-    desc: "Race June: Pa's fence, the Sisters, the dry wash, home.",
+    desc: "Race June, twice round: Pa's fence, the Sisters, the dry wash, home.",
     start: { x: 413, z: 262, yaw: E },
     score: 'time',
     higherIsBetter: false,
     limit: 180,
-    medals: [95, 75, 60],
+    // (two rounds: June herself takes about 48 s against a good ride, and 50 against an easy one)
+    medals: [64, 53, 48],
     reward: { money: 25, xp: 0.05 },
     needs: 'horse',
-    checkpoints: [c(440, 240), c(431, 336), c(403, 306), c(413, 262)],
+    checkpoints: twice([c(440, 240), c(431, 336), c(403, 306), c(413, 262)]),
   },
   {
     id: 'act_handcar',

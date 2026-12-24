@@ -29,6 +29,8 @@ export const BUILD_RANGE = 90;
 /** Further off than this nobody's shadow is made out. */
 const CAST_FAR = 34;
 export const HIDE_RANGE = 100;
+/** A rider is a bigger thing to see. */
+const SADDLE_SEEN = 155;
 /** Turn to face the player inside this. */
 const FACE_RANGE = 6;
 /** Bark when the player is inside this. */
@@ -91,6 +93,8 @@ export class NpcActor {
   fight = false;
   /** Sitting, where the story put them (src/story/sets/bench.ts): only the head turns, and their round waits. */
   sits = false;
+  /** Up on a horse, and somebody else's to move and to pose (extras/june.ts). */
+  saddled = false;
   /** What they are doing now, in words (the station's label), or '' walking. */
   doing = '';
   private act: Act | null = null;
@@ -108,7 +112,7 @@ export class NpcActor {
 
   /** Can you talk to them where they are? (Wen in her cage cannot.) */
   get free(): boolean {
-    return this.place !== 'wen_cage' && this.place !== GONE && !this.place.endsWith('_inside');
+    return !this.saddled && this.place !== 'wen_cage' && this.place !== GONE && !this.place.endsWith('_inside');
   }
 
   get built(): boolean {
@@ -147,6 +151,12 @@ export class NpcActor {
       this.human.root.position.copy(this.pos);
       this.human.root.rotation.y = this.yaw;
     }
+  }
+
+  /** Into the saddle (no longer something to walk into), or out of it. */
+  saddle(game: Game, up: boolean): void {
+    this.saddled = up;
+    if (up) this.dropCollider(game);
   }
 
   private dropCollider(game: Game): void {
@@ -584,6 +594,13 @@ export class NpcActors {
   }
   private readonly out = new Map<NpcActor, { from: { x: number; z: number }; yaw: number; led: NpcActor['led'] }>();
 
+  /** On their own feet again at (x, z): they walk from there to where they stand by day. */
+  home(a: NpcActor, x: number, z: number, yaw: number): void {
+    const to = this.homes.get(a);
+    a.moveTo(x, this.game.terrain.heightAt(x, z), z, yaw, this.game);
+    if (to) a.led = walkOver(a, to.spot, () => to.spot.yaw, () => (a.led = null));
+  }
+
   /** One of them, breathing and looking at the drifter while the rest of the world is stopped. */
   keep(a: NpcActor, dt: number): void {
     if (!a.human) return;
@@ -617,6 +634,11 @@ export class NpcActors {
       const dz = p.z - a.pos.z;
       const dy = p.y - a.pos.y;
       a.dist = Math.abs(dy) > 30 ? Infinity : Math.sqrt(dx * dx + dz * dz);
+      if (a.saddled) {
+        if (a.human) a.human.root.visible = a.dist < SADDLE_SEEN;
+        if (a.barkLeft > 0) a.tickBark(dt);
+        continue;
+      }
       if (a.place === 'kessler_inside' && a.anim?.weapon && a.dist < 55) {
         a.dist = Infinity; // the siege poses him in the window, without a tag or greeting
         a.seen(dt, g);

@@ -31,7 +31,7 @@ function reload(st: PlayerState) {
 
 function finish(g: ReturnType<typeof world>, def: ActivityDef) {
   const activity = Object.assign(Object.create(Activities.prototype), {
-    g, run: { def }, clearRun() {}, hud: { showResult() {} }, relabel() {},
+    g, run: { def }, clearRun() {}, hud: { showResult() {} }, relabel() {}, june: { finish: () => null },
   });
   activity.finish(100);
 }
