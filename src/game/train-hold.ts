@@ -41,3 +41,8 @@ export const LIP = 0.3;
 export function overDeck(x: number, d: { minX: number; maxX: number }): number {
   return Math.max(d.minX + LIP, Math.min(d.maxX - LIP, x));
 }
+
+/** Held at the end of a deck he still goes along it: to its edge, or to where he stood if that was further out. */
+export function heldAcross(x: number, stood: number, d: { minX: number; maxX: number } | undefined): number {
+  return Math.max(Math.min(stood, d?.minX ?? stood), Math.min(Math.max(stood, d?.maxX ?? stood), x));
+}

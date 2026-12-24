@@ -2,6 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 import { bus } from '../../core/events';
 import { newGame } from '../rules/player-state';
 import { normalizeSave } from '../rules/save';
+import { numberOf, TOWN_VOICES } from '../../story/small-talk';
 import { AFTER, BEFORE, TALES } from './town-lines';
 import { hour, streetLimit, TownTalk } from './town-talk';
 
@@ -43,6 +44,24 @@ it('changes the street by the real head and tail positions across the loop seam'
   expect(hour({ ...train, s: 90 })).toBe('passing');
   expect(talk.street(due, first)).toBe(BEFORE[0]);
   expect(talk.street(gone, first)).toBe(BEFORE[4]);
+});
+
+it('gives each speaker the lines that are recorded in their voice, while there are any, and keeps a tale for whoever has it', () => {
+  const save = newGame();
+  let day = '2026-12-22';
+  const talk = new TownTalk(save, () => day);
+  for (const v of TOWN_VOICES) {
+    const line = talk.street(train, first, v)!;
+    expect(numberOf(v, line), `${v}: ${line}`).toBeTruthy();
+  }
+  // (somebody whose own are all used up says another's: written, and not heard)
+  for (let i = 0; i < 40; i++) talk.say(BEFORE, first, 'man');
+  expect(talk.say(BEFORE, first, 'man')).toBeUndefined();
+  talk.record('raid');
+  day = '2026-12-23';
+  expect(numberOf('woman', TALES.raid)).toBeNull();
+  expect(talk.street(train, first, 'woman')).not.toBe(TALES.raid);
+  expect(talk.street(train, first, 'man')).toBe(TALES.raid);
 });
 
 it('retells the last deed once on another day, even if another happens before anybody speaks', () => {

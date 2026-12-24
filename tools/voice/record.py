@@ -5,6 +5,7 @@
   record.py say               a line of the script in both of the voices made for somebody new, to choose between (job file)
   record.py page              that line as the game has it, and one other take of it, as
                               docs/v3/build/choices/sound/voice-<who>-in.mp3 and -other.mp3
+  record.py jobs drama 20     the next part of what has no good take: tools/voice/queue.sh 20 runs them all, in turns
   record.py jobs vox|drama    a job file for every line; `jobs vox 2` only for lines with no good take yet, round 2;
                               `jobs vox 2 rosa wen` only theirs, `jobs vox 2 -rosa` everybody's but hers,
                               `jobs drama 7 51:63` only those numbers
@@ -27,9 +28,9 @@ WHISPER = Path.home() / ".cache/whisper/ggml-medium.bin"
 CAST = json.loads((ROOT / "tools/voice/cast.json").read_text())
 RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
-TAKES = {"vox": 3, "drama": 2}
+TAKES = {"vox": 3, "drama": 3}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64))
+QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 95))
 # (words that wait for something)
 NOT_YET = ()
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
@@ -41,8 +42,12 @@ HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22
 # And who is excited there, though the words have no mark for it: a dust storm, a whole river, a cave of silver)
 # ("28.20" is whispered and has no pitch; Wicks is only low and quiet in 21.21 and 30.21)
 PITCH_OK = {"24.02", "28.21", "33.02", "31.02", "31.04", "32.20", "34.20", "28.20", "21.21", "30.21"}
-# one word heard wrong in every take, by one sound: "Hold thunder" for "Old Thunder", "set a Mass" for "said a Mass"
-NEARLY = {"28.01", "33.20"}
+# one word heard wrong in every take, by one sound: "set a Mass" for "said a Mass"
+NEARLY = {"33.20"}
+# (asked for again though a take of it is in the game)
+AGAIN = {"33.20"}
+# (how a line is spelled for the model, where it stumbles over the script's own spelling)
+SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time."}
 # said so much faster in the cut, at the same pitch: every take was a little longer than its shot
 TEMPO = {"9.10": 1.15, "13.05": 1.08}
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
@@ -78,9 +83,14 @@ def write(name, rows, cmd):
     print(f"{len(rows)} jobs\ncd ~/projects/localai && {RUN} {cmd} --jobs {JOBS / name}")
 
 
-def design():
+def design(auto=None):
     rows = [{"id": w, "text": c["warm"], "instruct": c["voice"]} for w, c in CAST.items() if "ref" not in c and not (OUT / f"design/{w}__t1.wav").exists()]
+    if auto and not rows:
+        print("QUEUE EMPTY")
+        return
     write("brass-cast.json", rows, f"{VOX} --out {OUT}/design --takes 2 --seed 1")
+    if auto:
+        print(f"--model {Path.home()}/projects/weights/store/voxcpm2-mlx --jobs {JOBS}/brass-cast.json --out {OUT}/design --takes 2 --seed 1")
 
 
 # one line each to know them by; `take` in cast.json says which of the two voices it is, 1 (a) or 2 (b)
@@ -121,8 +131,14 @@ def jobs(kind, rnd="1", *who):
     if not only:
         out |= {w for w, c in CAST.items() if bool(c.get("fish")) != (kind == "drama")}
     picks = OUT / f"{kind}.json"
-    good = {k for k, v in json.loads(picks.read_text()).items() if v["ok"]} if picks.exists() and rnd != "1" else set()
-    rows = []
+    good = {k for k, v in json.loads(picks.read_text()).items() if v["ok"]} - {i.replace(".", "_") for i in AGAIN} if picks.exists() and rnd != "1" else set()
+    rows, first = [], {}
+    # whoever is met first is recorded first, all their lines together; small talk after everything
+    at = {}
+    for l in script():
+        q = int(l["id"].split(".")[0])
+        at[l["voice"]] = min(at.get(l["voice"], 99), q)
+    met = lambda who: at[who]
     for l in script():
         if l["file"] in good or l["voice"] in out or (only and l["voice"] not in only) or (nums and not any(int(l["id"].split(".")[0]) in r for r in nums)):
             continue
@@ -130,8 +146,32 @@ def jobs(kind, rnd="1", *who):
         r = {"id": l["file"], "ref": str(wav)}
         # a direction is how, not what: the business after a semicolon stays off the page
         mood = re.split(r"[;:]", l["mood"])[0].strip()
-        rows.append({**r, "text": l["text"], "instruct": HOW.get(l["id"], mood)} if kind == "vox" else {**r, "text": f"[{HOW.get(l['id'], mood)}] {l['text']}", "ref_text": warm})
+        first[l["file"]] = (int(l["id"].split(".")[0]) > 70, met(l["voice"]), l["voice"])
+        rows.append({**r, "text": l["text"], "instruct": HOW.get(l["id"], mood)} if kind == "vox" else {**r, "text": f"[{HOW.get(l['id'], mood)}] {SPELL.get(l['id'], l['text'])}", "ref_text": warm})
+    if kind == "drama":
+        # (hours of it: a part at a time, so that others get their turn at the model between)
+        return parts(rnd, sorted(rows, key=lambda r: first[r["id"]]))
     write(f"brass-{kind}-{rnd}.json", rows, f"{VOX if kind == 'vox' else ''} --out {OUT}/{kind}-{rnd} --takes {TAKES[kind]} --seed {int(rnd) * 10 + 1}")
+
+
+PART = 24
+first_of = lambda r: f"{Path(r['ref']).stem.split('__')[0]}:{r['id'].split('_')[0]}"
+
+
+def parts(rnd, rows):
+    """The lines that have not all their takes yet, PART at a time: tools/voice/queue.sh runs them till it says there are none."""
+    out, seed = OUT / f"drama-{rnd}", int(rnd) * 10 + 1
+    takes = lambda r: 2 if int(r["id"].split("_")[0]) > 70 else TAKES["drama"]
+    left = [r for r in rows if not all((out / f"{r['id']}__t{seed + t}.wav").exists() for t in range(takes(r)))]
+    if not left:
+        print("QUEUE EMPTY")
+        return
+    n = takes(left[0])
+    now = [r for r in left if takes(r) == n][:PART]
+    JOBS.mkdir(parents=True, exist_ok=True)
+    job = JOBS / f"brass-drama-{rnd}-now.json"
+    job.write_text(json.dumps(now, indent=1))
+    print(f"{len(left)} lines to go, now {' '.join(dict.fromkeys(first_of(r) for r in now))}\n--jobs {job} --out {out} --takes {n} --seed {seed}")
 
 
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
@@ -140,7 +180,7 @@ TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 SAME = {"wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
         "li": "lee", "bored": "board", "past": "pass", "mahob": "ma hobb", "mahab": "ma hobb", "mahop": "ma hobb",
         "crowes": "crows", "patience": "patients", "mourning": "morning", "u": "you", "wens": "when", "breaks": "brakes", "ore": "or", "pym": "pim", "pyms": "pims", "underholt": "underhalt",
-        "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori", "em": "him", "ten": "tin", "wrote": "rode", "jinglebobs": "jingle bobs", "wyrmlings": "wormlings", "hisself": "his self", "ha": "", "pas": "pause", "witch": "which"}
+        "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori", "em": "him", "ten": "tin", "wrote": "rode", "jinglebobs": "jingle bobs", "wyrmlings": "wormlings", "hisself": "his self", "ha": "", "pas": "pause", "witch": "which", "woodpile": "wood pile"}
 
 
 def words(n):
@@ -209,33 +249,50 @@ def abrupt(path):
     return bool(e[-3:].max() > 0.18 * e.max())
 
 
+def clipped(path):
+    """Samples at full scale: the model's own voice gone square."""
+    import numpy as np
+    import soundfile as sf
+    return int((np.abs(sf.read(path)[0]) > 0.998).sum())
+
+
 def check(kind, heard=None):
     # check vox heard: choose among the takes listened to already, and wake no model
+    # (whoever has a good take in the game already keeps it: only what is new, or was changed, is chosen again)
     home, picks, seen = {}, {}, {}
+    had = json.loads((OUT / f"{kind}.json").read_text()) if (OUT / f"{kind}.json").exists() else {}
     cache = OUT / f"{kind}-heard.json"
     if cache.exists():
         seen = json.loads(cache.read_text())
     for l in script():
+        # (nobody has made them a voice yet)
+        if not ref(l["voice"])[0].exists():
+            continue
         if l["voice"] not in home:
             home[l["voice"]] = pitch(ref(l["voice"])[0])[0]
+        was = had.get(l["file"])
+        if was and was["ok"] and not was["wrong"] and was["text"] == l["text"] and (OUT / was["take"]).exists():
+            picks[l["file"]] = was
+            continue
         base, want, best = home[l["voice"]], norm(l["text"]), None
         for wav in sorted(OUT.glob(f"{kind}-*/{l['file']}__t*.wav")):
             key = f"{wav.parent.name}/{wav.name}"
             if key not in seen:
-                # (a take that is right in every way is enough: the next is listened to only when this one is not)
-                if heard or (best and best[0][0] is False and best[0][2] < 0.25):
+                if heard:
                     continue
                 f0, secs = pitch(wav)
                 seen[key] = {"heard": hear(wav), "f0": round(f0), "secs": round(secs, 2)}
             s = seen[key]
+            if "clip" not in s:
+                s["clip"] = clipped(wav)
             wrong = errors(want, norm(s["heard"]))
             ratio = s["f0"] / base if base else 0
             pace = len(want) / max(0.1, s["secs"])
             hi = 2.3 if LOUD.search(l["mood"]) or "!" in l["text"] else 1.4
             # (what is called out in a fight, 51 to 63, is far over somebody's talking voice, or a growl under it)
             lo, hi = (0.62, 3) if int(l["id"].split(".")[0]) > 50 else (0.7, hi)
-            ok = (wrong == 0 or wrong == 1 and l["id"] in NEARLY) and (lo <= ratio <= hi or l["id"] in PITCH_OK) and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav)
-            score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1)
+            ok = (wrong == 0 or wrong == 1 and l["id"] in NEARLY) and (lo <= ratio <= hi or l["id"] in PITCH_OK) and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav) and s["clip"] < 40
+            score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1 + min(s["clip"], 40) * 0.01)
             if best is None or score < best[0]:
                 best = (score, {"take": key, "ok": ok, "wrong": wrong, "ratio": round(ratio, 2), "pace": round(pace, 1), "secs": s["secs"], "heard": s["heard"]})
         if best:
@@ -276,10 +333,12 @@ PIPE = re.compile(r"through a pipe|speaking tube")
 PIPED = "highpass=f=330:p=2,lowpass=f=3300:p=2,equalizer=f=870:t=q:w=4:g=6,equalizer=f=1740:t=q:w=5:g=5,aecho=0.9:0.8:13|26:0.32|0.16,"
 
 RATE = 20
+# (a reading is one letter, as in src/story/voices.ts LOUD_STEPS: a list of numbers was 170 kB of the game's first download)
+STEPS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
 
 
 def loudness(mp3):
-    """How loud the finished file is, 0 to 1, RATE times a second: what a mouth and a hand can follow. And its length (s)."""
+    """How loud the finished file is, RATE times a second: what a mouth and a hand can follow. And its length (s)."""
     import numpy as np
     sr = 16000
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", mp3, "-ar", str(sr), "-ac", "1", "-f", "f32le", "-"], check=True, capture_output=True).stdout
@@ -289,7 +348,7 @@ def loudness(mp3):
     db = 20 * np.log10(np.sqrt((pad**2).mean(1)) + 1e-9)
     # the loudest syllable is 1, and 36 dB under it is a shut mouth
     v = np.clip((db - db.max() + 36) / 36, 0, 1)
-    return [round(float(a), 2) for a in v], round(len(x) / sr, 2)
+    return "".join(STEPS[round(float(a) * 63)] for a in v), round(len(x) / sr, 2)
 
 
 def cut(kind, to=None, *only):

@@ -22,7 +22,7 @@ import { lookFor } from '../chars/looks';
 import { Cast } from './actors';
 import { Boarding } from './boarding';
 import { RETURN, station } from './underhalt';
-import { AT_YOUR_BACK, IN_THE_SADDLE, pressed } from './calm';
+import { AT_YOUR_BACK, Fight, IN_THE_SADDLE } from './calm';
 import { Chase } from './chase';
 import { type Lens, type Look, SceneDirector, type Stage } from './director';
 import type { Pose } from './frame';
@@ -41,7 +41,7 @@ import { HEARD, idleTalk, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
-import { atEnd, HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
+import { atEnd, HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Step, type Walk } from './walk';
 import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
 import { FALLS, KNOCK } from './sets/marks';
@@ -130,6 +130,7 @@ export class Story implements System, Stage {
   private barks: { id: string; left: number; said?: boolean }[] = [];
   private called: string | null = null;
   private quiet = 0;
+  private readonly fight = new Fight();
   private anchor = { x: 0, y: -999, z: 0 };
   private ending = 0;
   private signalled = false;
@@ -738,7 +739,7 @@ export class Story implements System, Stage {
   private calm(dt: number): boolean {
     const g = this.g;
     const pl = g.player;
-    const ok = !this.director.scene && !g.state.dead && !g.rpg.panels.isOpen && !this.page.sheetUp && !pressed(g.mobs.list, pl.pos) && pl.mode === 'move' && pl.grounded && !g.duels.active;
+    const ok = !this.director.scene && !g.state.dead && !g.rpg.panels.isOpen && !this.page.sheetUp && !this.fight.on && pl.mode === 'move' && pl.grounded && !g.duels.active;
     this.quiet = ok ? this.quiet + dt : 0;
     return this.quiet > 0.35;
   }
@@ -843,6 +844,7 @@ export class Story implements System, Stage {
       if (id && !this.seen(id)) return this.insert(id);
     }
     this.walkHome();
+    this.fight.update(g.mobs.list, g.player.pos, dt);
     this.heldUp(dt);
     if (!this.calm(dt)) return;
     if (this.wantRecap) {
@@ -891,7 +893,7 @@ export class Story implements System, Stage {
   private heldUp(dt: number): void {
     const g = this.g;
     const free = !this.director.scene && !this.dead();
-    const why = !free ? null : pressed(g.mobs.list, g.player.pos) ? AT_YOUR_BACK : g.horse?.mounted ? IN_THE_SADDLE : null;
+    const why = !free ? null : this.fight.on ? AT_YOUR_BACK : g.horse?.mounted ? IN_THE_SADDLE : null;
     const by = why ? this.awaited() : null;
     this.heldFor = by ? this.heldFor + dt : 0;
     const text = this.heldFor > 0.5 ? why : null;
@@ -915,10 +917,14 @@ export class Story implements System, Stage {
       if (this.walk) a.led = this.walk = null;
       return;
     }
-    if (this.walk) return;
+    if (this.walk) {
+      // (whoever stopped him on the way has let him go: on from where he had got to)
+      a.led ??= this.lead;
+      return;
+    }
     const w = (this.walk = startWalk(HOME_BY_THE_RIM, g.player.pos));
     let said = SAID_AT.filter((m) => m < w.s).length;
-    a.led = (dt) => {
+    a.led = this.lead = (dt) => {
       const s = stepWalk(w, g.player.pos, dt, a.dist > HIDE_RANGE || !inSight(g.gfx.camera, a.pos));
       if (s.waits) this.bark('2.28');
       if (said < SAID_AT.length && w.s >= SAID_AT[said]! && a.dist < 14 && !this.barks.length) bus.emit('script', { key: `home:${++said}` });
@@ -926,6 +932,7 @@ export class Story implements System, Stage {
     };
   }
   private walk: Walk | null = null;
+  private lead: ((dt: number) => Step) | null = null;
 
   private face(npc: string): void {
     const n = this.npcAt(npc);

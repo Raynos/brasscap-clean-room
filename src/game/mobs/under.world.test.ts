@@ -1,5 +1,6 @@
 // Everybody who starts out under the ground, where it really lies: whoever stands on it gets to fight it.
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { hasBake, headlessWorld } from '../../world/headless.node';
 import { arena } from '../arena.node';
 import { DUNGEON_SPAWNS } from '../data/dungeon-spawns';
@@ -15,6 +16,9 @@ describe.skipIf(!hasBake())('whoever sleeps in the ground', () => {
     expect(asleep.length).toBeGreaterThan(8);
     const never: string[] = [];
     const slow: string[] = [];
+    const through: string[] = [];
+    const v = new THREE.Vector3();
+    const UP = new THREE.Vector3(0, 1, 0);
     for (const s of asleep) {
       a.clear();
       const y = s.y ?? w.heightAt(s.x, s.z);
@@ -36,8 +40,12 @@ describe.skipIf(!hasBake())('whoever sleeps in the ground', () => {
       const at = `${s.id} ${s.def} ${m.state} at ${m.pos.x.toFixed(1)},${m.pos.y.toFixed(1)},${m.pos.z.toFixed(1)}`;
       if (up < 0) never.push(at);
       else if (up > 11) slow.push(`${at}: ${up} s`);
+      // and with its head under the roof
+      const over = w.physics.raycast(v.set(m.pos.x, m.pos.y + 0.3, m.pos.z), UP, m.height);
+      if (up >= 0 && over) through.push(`${at}: ${(over.dist + 0.3).toFixed(1)} m of room for ${m.height.toFixed(1)}`);
     }
     console.log(`${asleep.length} buried; only on any floor: ${slow.join('; ') || 'none'}`);
     expect(never).toEqual([]);
+    expect(through).toEqual([]);
   }, 900_000);
 });

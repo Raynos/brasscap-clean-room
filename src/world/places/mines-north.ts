@@ -126,7 +126,8 @@ function ladder(m: MeshBuilder, a: V3, b: V3, nx: number, nz: number, w = 0.46):
 
 /**
  * A solid flight of steps climbing along local +z from (x, y, z). Returns its run. `rail`: the side with a hand rail
- * to look at, or 'held': one on both sides that stops a body too, for a flight with a drop beside it.
+ * to look at, or 'held': one on both sides that stops a body too, for a flight with a drop beside it
+ * (that one has no legs either: the floor is storeys below, and they ended in the air).
  */
 function flight(d: Dresser, x: number, y: number, z: number, yaw: number, rise: number, width = 1.3, rail: -1 | 0 | 1 | 'held' = 1, seed = 1): number {
   const n = Math.ceil(rise / 0.25);
@@ -137,7 +138,7 @@ function flight(d: Dresser, x: number, y: number, z: number, yaw: number, rise: 
     z,
     yaw,
     (m) => {
-      steps(m, n, RISE, RUN, width, rail === 'held' ? 2 : rail, seed);
+      steps(m, n, RISE, RUN, width, rail === 'held' ? 2 : rail, seed, rail !== 'held');
     },
     y,
   );
@@ -2663,12 +2664,11 @@ function drainMouth(d: Dresser, keep: KeepOut[], spout: V3): void {
           for (const z of [ZI - LW / 2 - 0.05, ZO + LW / 2 + 0.05]) m.box(x0 + 0.7, y + yy, z, 1.4, 0.07, 0.07, shade(GREY, 1.05), 0);
         }
       }
-      // braces across the outer face and ties back into the rock
+      // braces across the outer face. (There were ties back to the rock as well, but the rock is not there: sticks in the air.)
       for (let i = 0; i < FLIGHTS; i++) {
         const y0 = -(i + 1) * RISE;
         const z = ZO + LW / 2 + 0.12;
         if (i % 2 === 0) m.rod([FX - 1.35, y0 + RISE * 1.9, z], [SX + 1.35, y0 - 0.2, z], 0.05, 0.05, 4, shade(GREY, 0.7), 0);
-        for (const x of [SX + 0.7, FX - 0.7]) m.rod([x, y0 + 0.4, ZI - LW / 2], [x, y0 + 0.9, ZI - LW / 2 - 1.6], 0.07, 0.07, 4, shade(GREY, 0.75), 0);
       }
     },
     Y0,

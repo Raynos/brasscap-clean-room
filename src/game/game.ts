@@ -26,10 +26,10 @@ import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
-import { laySamples } from './samples';
+import { layFirst, laySamples } from './samples';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
-import { kitIds, progress, wellGeared } from './data/kit';
+import { kitIds, progress, tonicOf, wellGeared } from './data/kit';
 import { SPAWNS } from './data/spawns';
 import { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
@@ -50,6 +50,7 @@ import { FightCam } from './fightcam';
 import { Gauge } from './gauge';
 import { guardDevice } from './lost';
 import { WorldKeep } from '../render/letgo';
+import { firsts } from '../render/firsts';
 import { Governor } from './governor';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
@@ -66,6 +67,7 @@ import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
+import { TownStage } from './town-stage';
 import { SetBack } from './setback';
 import { harm } from './setback-logic';
 import { Unstuck } from './unstuck';
@@ -102,6 +104,8 @@ export class Game {
   rpg!: Rpg;
   train!: Train;
   extras!: Extras;
+  /** What the town, the Halt and Boot Hill show of the story (data/town-stages.ts). */
+  townStage!: TownStage;
   rides!: Rides;
   carts!: Carts;
   duels!: Duels;
@@ -354,6 +358,7 @@ export class Game {
     performance.mark('boot:player');
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', rider.id);
+    g.townStage = new TownStage(g);
     g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale, mark };
     const at = q.get('at');
     const start = poi(q.get('poi') ?? 'north_trailhead');
@@ -404,7 +409,7 @@ export class Game {
         g.state.equip(id);
       }
       g.state.giveItem('dynamite_stick', 12);
-      g.state.giveItem('tonic_small', 5);
+      g.state.giveItem(tonicOf(level), 5);
       g.state.addMoney(Math.max(250, Math.round(progress().money[level] ?? 0)));
     }
     if (q.has('lvl') || q.has('gear')) g.state.revive(1);
@@ -437,7 +442,7 @@ export class Game {
     g.cam.keepOff = gauge.room;
     g.systems.push({ update: (dt) => gauge.update(dt, g.player.pos) });
     g.extras = new Extras(g);
-    g.systems.push(g.extras);
+    g.systems.push(g.extras, g.townStage);
     g.trainFight = new TrainFight(g);
     g.systems.push(g.trainFight);
     g.rides = new Rides(g);
@@ -539,7 +544,16 @@ export class Game {
     const dt = g.advance(await new Promise<number>(resolve => requestAnimationFrame(resolve)));
     input.endFrame();
     performance.mark('boot:warm start');
+    const lot = layFirst(g);
     await g.gfx.firstRender(dt, g.time + g.drift);
+    // (then what the lens turns to next, and what the first picture leaves to the second: the shade in corners, the light meter)
+    const made = firsts();
+    // (and the browser's own programs for the map, the bags and the rest of the sheets, meanwhile)
+    await Promise.all([made?.settle(700), hud.rehearse().then(() => performance.mark('boot:rehearsed'))]);
+    g.gfx['draw'](performance.now());
+    g.gfx['meter']();
+    if (made) made.missed.length = 0;
+    performance.mark('boot:settled');
     load.done('warmup');
     show();
     g.frames++;
@@ -555,7 +569,7 @@ export class Game {
     void body?.finishLocks();
     if (staged) void bringGangs();
     void bringTown(q.has('oldbody'));
-    laySamples(g);
+    laySamples(g, lot);
     return g;
   }
 

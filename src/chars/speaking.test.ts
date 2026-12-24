@@ -113,7 +113,7 @@ it('uses Story’s exact 20 Hz samples only for a matching read', () => {
   const d = new DialogueMotion(), voices = VOICED as Record<string,Voiced>;
   const previous = voices['4_12'];
   try {
-    voices['4_12'] = {text:scriptLine('4.12').text, secs:.15, loud:[0,1,0]};
+    voices['4_12'] = {text:scriptLine('4.12').text, secs:.15, loud:'0_0'};
     const line = d.line('4.12',0,'rim')!;
     expect(line.seconds).toBe(.15);
     expect(line.loudAt!(.05)).toBeCloseTo(.5);

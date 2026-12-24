@@ -67,7 +67,7 @@ async function render(job: Job): Promise<Float32Array[]> {
   // the lines that will be said, ready before the first of them
   const lines = new Map<string, AudioBuffer>();
   for (const e of evs) {
-    const url = e[1] === 'call' && e[2] === 'speak' ? (e[3] as [string | null])[0] : null;
+    const url = e[1] === 'call' && (e[2] === 'speak' || e[2] === 'remark') ? (e[3] as [string | null])[0] : null;
     if (!url || lines.has(url)) continue;
     const r = await fetch(url);
     if (r.ok) lines.set(url, await ctx.decodeAudioData(await r.arrayBuffer()));
@@ -93,6 +93,12 @@ async function render(job: Job): Promise<Float32Array[]> {
       else if (k === 'amb') eng.setAmbience(a as never);
       else if (k === 'ear') eng.setListener(v3(a)!, v3(b)!);
       else if (k === 'call') {
+        if (a === 'remark') {
+          const [url, pos] = b as [string, { x: number; y: number; z: number }];
+          const at = lines.get(url);
+          if (at) eng.remark(at, pos);
+          continue;
+        }
         if (a === 'speak') {
           const [url, vol] = b as [string | null, number?];
           const at = lines.get(url ?? '');

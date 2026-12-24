@@ -31,7 +31,8 @@ export function buildBankLadders(d: Dresser): void {
       }
       // the lantern, on a stake beside the head
       const [hx, hy, hz] = [0.72, rise, flat + 0.35];
-      m.rod([hx, hy - 0.6, hz], [hx + 0.05, hy + 1.75, hz], 0.05, 0.04, 5, POLE, 0.02);
+      const under = d.lie(fx, fz, l.yaw, fy)(hx, hz);
+      m.rod([hx, Math.min(hy, under) - 0.6, hz], [hx + 0.05, hy + 1.75, hz], 0.05, 0.04, 5, POLE, 0.02);
       m.rod([hx + 0.05, hy + 1.66, hz], [hx + 0.05, hy + 1.7, hz - 0.42], 0.025, 0.02, 4, POLE, 0.02);
       // (a barn lantern like the Halt's, not the mines' caged one, which is not fetched before the first ride)
       lanternBody(m, hx + 0.05, hy + 1.32, hz - 0.4);

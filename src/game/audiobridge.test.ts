@@ -2,7 +2,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SFX_NAMES } from '../audio/types';
-import { CUES, decideMusic, endingTheme, enemyVoice, missingCues, pushOf, resolveCue, type MusicInputs } from './audiobridge';
+import { packInfo } from '../audio/bank';
+import { CUES, decideMusic, endingTheme, enemyVoice, missingCues, PIECES, piecesOf, pushOf, resolveCue, type MusicInputs } from './audiobridge';
 import { ENEMIES } from './data/enemies';
 import type { WeaponClass } from './defs';
 
@@ -37,6 +38,16 @@ function emittedCues(): string[] {
 }
 
 describe('cue resolution', () => {
+  it('a ball is heard to land after the shot, and the one that kills after that', () => {
+    const [hit, head, kill] = ['hit_bullet', 'hit_head', 'kill_shot'].map((c) => resolveCue(c)!);
+    expect(hit!.delay).toBeGreaterThan(0.04);
+    expect(head!.delay).toBe(hit!.delay);
+    expect(kill!.delay).toBeGreaterThan(hit!.delay!);
+    expect(kill!.delay).toBeLessThan(0.15);
+    // a blade is its own report: at once
+    expect(resolveCue('hit_blade')!.delay).toBeUndefined();
+  });
+
   it('finds the cues the game emits', () => {
     const cues = emittedCues();
     for (const c of ['draw', 'holster', 'swing', 'swing_heavy', 'hit_blade', 'hit_heavy', 'reload_open', 'load_round', 'shot_revolvers', 'coin', 'enemy_shot', 'explosion']) {
@@ -162,5 +173,19 @@ describe('music state', () => {
     expect(m({ prev: 'explore', townDist: 80 })).toBe('explore');
     expect(m({ prev: 'town', townDist: 80 })).toBe('town');
     expect(m({ prev: 'town', townDist: 95 })).toBe('explore');
+  });
+});
+
+describe('the pieces over the turn and the end of a boss fight', () => {
+  it('are fetched with a boss who is in the game, and hold a turn, a finish and the breath before it', () => {
+    expect(Object.keys(PIECES).filter((id) => !ENEMIES.some((e) => e.id === id))).toEqual([]);
+    for (const [id, pack] of Object.entries(PIECES)) {
+      expect(piecesOf(id)).toEqual([pack, 'boss_hold']);
+      const who = pack.slice('boss_'.length);
+      expect(Object.keys(packInfo[pack]!.clips)).toEqual([`${who}_turn`, `${who}_finish`]);
+      expect(statSync(new URL(`../../public/audio/${packInfo[pack]!.file}`, import.meta.url)).size).toBeLessThan(150_000);
+    }
+    expect(packInfo['boss_hold']!.clips['hold']![0]![1]).toBeGreaterThan(6);
+    expect(piecesOf('coyote')).toEqual([]);
   });
 });

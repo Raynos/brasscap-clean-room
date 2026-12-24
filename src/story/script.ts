@@ -3,7 +3,7 @@
 // (tools/story/lines.ts prints them for the voice maker and the clock).
 //
 // All thirteen quests are here, then the side quests, the activities and the
-// shouts in a fight. `keep` marks a line of V2's that stays word
+// shouts in a fight and the small talk. `keep` marks a line of V2's that stays word
 // for word. `mood` is the direction for whoever says it: close, tired, amused;
 // nobody plays the joke, and nobody puts on an accent. `secs` is the timed read
 // (tools/story/clock.py, macOS `say` at 165 words a minute, plus a breath).
@@ -11,6 +11,7 @@
 // The rules of the writing: dry, short, human. Say a thing once. The drifter
 // stops before the feeling. Nobody ever says what the drifter is: "drifter",
 // "friend", "you".
+import { SMALL_TALK } from './small-talk';
 import SECS from './secs.json';
 
 export interface ScriptLine {
@@ -41,6 +42,12 @@ export const VOICES: Readonly<Record<string, string>> = {
   outlaw: 'An outlaw',
   outlaw2: 'An outlaw',
   flock: "The Deacon's flock",
+  // (the street: a voice for each of its five looks)
+  man: 'A townsman',
+  man2: 'A townsman',
+  miner: 'A miner',
+  woman: 'A townswoman',
+  woman2: 'A townswoman',
 };
 
 const L = (id: string, who: string, mood: string, text: string): ScriptLine => ({ id, who, mood, text });
@@ -529,6 +536,8 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('63.01', 'flock', 'calling out, glad, feverish', 'Come and be counted!'),
   L('63.02', 'flock', 'calling out, glad, feverish', 'Another name for the book!'),
   L('63.03', 'flock', 'calling, mild, blessing', 'Go in peace.'),
+  // ------------------------------------------------------------ 71 to 94. Small talk: small-talk.ts
+  ...SMALL_TALK.map((s) => L(...s)),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));

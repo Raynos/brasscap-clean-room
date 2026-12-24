@@ -1384,6 +1384,9 @@ const META: Partial<Record<SfxName, Meta>> = {
 /** Words called out across the ground by a common foe: the canyon answers them, and a gun goes over them. */
 export const CALL: Omit<SfxDef, 'fn'> = { ...base, prio: 8, range: 90, ref: 8, send: 0.35, pv: 0, loose: 0 };
 
+/** A remark in passing: across a room or a street, no further, and everything else goes on. */
+export const REMARK: Omit<SfxDef, 'fn'> = { ...base, prio: 6, range: 30, ref: 4, send: 0.12, pv: 0, loose: 0 };
+
 /** The recording if it is here, the code-made sound if it is not. */
 function withRec(rec: (typeof REC)[SfxName], made: Recipe): Recipe {
   return rec ? (S) => void (recorded(S, rec) || made(S)) : made;

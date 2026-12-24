@@ -64,7 +64,7 @@ export const CUES: Record<MusicState, Cue> = {
   explore: { track: 'mesa', drums: [0, 1], gain: 0.8, in: 4, made: 'explore' },
   town: { track: 'brasscap', drums: [1, 1], gain: 0.75, in: 3, made: 'town' },
   canyon: { track: 'sorrow', drums: [0, 1], gain: 0.8, in: 5, made: 'explore' },
-  graves: { track: 'boothill', drums: [1, 1], gain: 0.8, in: 5, made: 'explore' },
+  graves: { track: 'boothill', drums: [1, 1], gain: 0.66, in: 5, made: 'explore' },
   mine: { track: 'hollow', drums: [0.8, 1], gain: 0.85, in: 4, made: 'mine' },
   combat: { track: 'handsup', drums: [0, 1], gain: 1, in: 0.5, made: 'combat', top: true },
   train: { track: 'train', drums: [1, 1], gain: 0.95, in: 1.2, made: 'combat', top: true },
@@ -72,6 +72,8 @@ export const CUES: Record<MusicState, Cue> = {
   flock: { track: 'flock', drums: [0.7, 1], gain: 1.05, in: 0.8, made: 'boss', top: true },
   tinplate: { track: 'tinplate', drums: [0.8, 1], gain: 1.05, in: 0.8, made: 'boss', top: true },
   queen: { track: 'queen', drums: [0.7, 1], gain: 1.1, in: 0.8, made: 'boss', top: true },
+  // Old Thunder, Lariat Lou and Ma Hobb, who had none of their own
+  thunder_fight: { track: 'thunder', drums: [0.7, 1], gain: 1.05, in: 0.5, made: 'boss', top: true },
   run: { track: 'everybodyout', drums: [0.8, 1], gain: 1.05, in: 0.6, made: 'combat', top: true },
   count: { track: 'count', drums: [1, 1], gain: 1, in: 1.5, made: 'explore', top: true },
   duel: { track: null, drums: [0, 0], gain: 0, in: 1, made: 'duel' },

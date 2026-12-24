@@ -83,6 +83,17 @@ export function strainOf(o: { stagger: number; mult?: number; crit?: boolean; po
 /** Real seconds of roll in which a blow that finds you gone counts as a perfect dodge. */
 export const PERFECT = 0.26;
 /** After one: how slow the foes go, for how long, and how long the answer is worth more. */
+/**
+ * How long the world holds when a ball finds somebody, s. The blade held for 40 to 150 ms and a gun for nothing at all
+ * (30 ms if it killed), so a hit was told only by a number. A body hit from a light gun still does not hold: three in a
+ * second would stutter.
+ */
+export function gunHold(o: { cls: string; hits: number; head: boolean; kill: boolean }): number {
+  if (!o.hits) return 0;
+  const heavy = o.cls === 'coachgun' || o.cls === 'buffalo';
+  return (heavy ? 0.045 : 0) + (o.head ? 0.035 : 0) + (o.kill ? 0.045 : 0);
+}
+
 export const REPRIEVE = { rate: 0.22, seconds: 0.9, counter: 1.6, mult: 1.5 } as const;
 /** A press this long before a blow lands turns it (the white glint shows for all of it and a little more). */
 export const PARRY = 0.42;

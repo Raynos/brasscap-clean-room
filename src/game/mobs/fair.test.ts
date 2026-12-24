@@ -130,6 +130,32 @@ describe('a minute with every foe there is', () => {
     }, 900_000);
   }
 
+  it('a long gun paints its spot a full second before the ball comes', async () => {
+    // (0.45 s, and the eagle-eye on Ma Hobb's landing was often behind a post)
+    for (const id of ['tin_eagle_eye', 'tinplate_sniper']) {
+      const a = await arena({ level: 12 });
+      const m = a.foe(id, 0, 16);
+      m.setAggro(true);
+      let marked = -1;
+      const gaps: number[] = [];
+      const warn = a.mobs.warn.bind(a.mobs);
+      a.mobs.warn = (...o: Parameters<typeof warn>) => {
+        marked = a.game.time;
+        return warn(...o);
+      };
+      const hurt = a.mobs.hurtPlayer.bind(a.mobs);
+      a.mobs.hurtPlayer = (...o: Parameters<typeof hurt>) => {
+        if (o[2]?.kind === 'shot') gaps.push(a.game.time - marked);
+        return hurt(...o);
+      };
+      a.run(20, () => {
+        a.state.save.hp = a.state.maxHp;
+      });
+      expect(gaps.length, id).toBeGreaterThan(1);
+      expect(Math.min(...gaps), id).toBeGreaterThan(WARN - 0.03);
+    }
+  });
+
   it('a stick of dynamite goes off inside its own mark', () => {
     const mobs = a.mobs as unknown as { bomb: (...x: unknown[]) => void; warn: (...x: unknown[]) => void; explode: (...x: unknown[]) => void; bombs: { at: { x: number; z: number } }[] };
     a.clear();

@@ -11,12 +11,12 @@ import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
 import { makeLit } from '../render/lit';
 import { MISSION, OCULUS, room } from '../world/mission';
-import { brassBell, setTowerBell, setWellBroken } from '../world/mission-bell';
+import { brassBell, lyingBellHull, setTowerBell, setWellBroken } from '../world/mission-bell';
 import { MISSION_TOP } from '../world/place-data';
 import type { DeaconBells } from './deacon-bells';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
-import { DEACON_FALL } from './mobs/shouts';
+import { DEACON_BELOW, DEACON_FALL } from './mobs/shouts';
 import { aheadFlag } from './quests/questlog';
 
 const SILENCED = 'script:mission:bell_silenced';
@@ -65,6 +65,8 @@ export class DeaconFall implements System {
   private t = 0;
   private bell: THREE.Mesh | null = null;
   private broken: boolean | null = null;
+  /** The bell in the pool, to walk into and to stand behind. */
+  private solid: ReturnType<Game['physics']['addHull']> | null = null;
   private calm = 0;
   private rings = 0;
   private told: string | null = null;
@@ -77,7 +79,7 @@ export class DeaconFall implements System {
   private readonly head = V(OCULUS.x, TOP, OCULUS.z);
   private home = { at: new THREE.Vector3(), yaw: 0 };
   private readonly pool = V(OCULUS.x, room('cistern').floorY, OCULUS.z);
-  private readonly gong = { pos: V(OCULUS.x - 0.1, room('cistern').floorY + 0.95, OCULUS.z - 0.1), radius: 0.95, struck: (): void => this.rung() };
+  private readonly gong = { pos: V(OCULUS.x - 0.1, room('cistern').floorY + 0.95, OCULUS.z - 0.1), radius: 0.95, deep: 1.2, struck: (): void => this.rung() };
   /** Where he waits for whoever follows: across the pool, his back to the rock. */
   private readonly seat = V(97.3, room('cistern').floorY, OCULUS.z);
 
@@ -242,6 +244,9 @@ export class DeaconFall implements System {
       else {
         m.mem.met = 1;
         m.mem.cd = m.time + 0.6;
+        // (his third part began on the way down, with nobody there to hear it)
+        g.mobs.bark(m, DEACON_BELOW);
+        m.mem.sermon = m.time + 12;
       }
     }
     this.tell(this.rings <= 0 ? 'The bell still rings. Shoot it, and he stops to listen' : 'Bring down The Deacon');
@@ -292,6 +297,9 @@ export class DeaconFall implements System {
     this.broken = broken;
     setWellBroken(this.g.world.dresser.hinges, broken);
     this.tower(!broken);
+    const ph = this.g.physics;
+    if (broken && !this.solid) this.solid = ph?.addHull(this.pool, lyingBellHull()) ?? null;
+    this.solid?.setEnabled(broken);
   }
 
   private tower(on: boolean): void {

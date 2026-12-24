@@ -204,6 +204,17 @@ export function kitIds(k: Kit): string[] {
   return ids;
 }
 
+/** The bottle a drifter of this level carries: the best the shops sell by then, short of the Elixir at $120 a pull. */
+export function tonicOf(level: number): string {
+  let best = 'tonic_small';
+  for (const s of SHOPS)
+    for (const l of s.stock) {
+      const d = getItem(l.id);
+      if (l.level <= level && d?.heal && d.cooldown && l.id.startsWith('tonic') && l.id !== 'tonic_great' && d.heal > (getItem(best)?.heal ?? 0)) best = l.id;
+    }
+  return best;
+}
+
 const SLOTS: GearSlot[] = ['hat', 'coat', 'boots', 'charm'];
 
 function meleeTotal(w: WeaponDef, s: Stats): number {

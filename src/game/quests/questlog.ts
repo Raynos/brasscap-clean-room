@@ -16,6 +16,7 @@
 import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { DialogLine, ObjectiveDef, QuestDef, SaveData } from '../defs';
 import { getEnemy, getItem, getNpc, LOOT } from '../data';
+import { numberOf } from '../../story/small-talk';
 import { idleOf } from '../data/npcs';
 import { QUESTS } from '../data/quests';
 import { collectiblesOf } from '../data/collectibles';
@@ -385,6 +386,28 @@ export class QuestLog implements IQuestLog {
     return out.flatMap((l) => (l.id ? [l.id] : []));
   }
 
+  /** What they will say if they have no work for the drifter: settled before it is asked, so that its voice can be fetched; and
+   *  not what they said the last time. */
+  private smallTalk(npcId: string): string | null {
+    const npc = getNpc(npcId);
+    const all = npc && !this.quiet ? idleOf(npc, this.past) : [];
+    if (!all.length) return null;
+    const was = this.next.get(npcId);
+    if (was && all.includes(was)) return was;
+    const idle = all.length > 1 ? all.filter((t) => t !== this.last.get(npcId)) : all;
+    const text = idle[Math.floor(this.rng() * idle.length) % idle.length]!;
+    this.next.set(npcId, text);
+    return text;
+  }
+  private readonly next = new Map<string, string>();
+  private readonly last = new Map<string, string>();
+
+  /** The number of that, for whoever is right in front of them; null if it is only written. */
+  maySay(npcId: string): string | null {
+    const text = this.smallTalk(npcId);
+    return text ? numberOf(npcId, text) : null;
+  }
+
   talk(npcId: string): Conversation {
     const npc = getNpc(npcId);
     const conv: Conversation = { npc: npcId, lines: [], offers: [], turnIns: [] };
@@ -429,8 +452,13 @@ export class QuestLog implements IQuestLog {
     }
 
     // 4. Small talk.
-    const idle = npc && !this.quiet ? idleOf(npc, this.past) : [];
-    if (idle.length) conv.lines.push({ who: npcId, text: idle[Math.floor(this.rng() * idle.length) % idle.length]! });
+    const text = this.smallTalk(npcId);
+    if (text) {
+      const id = numberOf(npcId, text);
+      conv.lines.push(id ? { who: npcId, id, text } : { who: npcId, text });
+      this.next.delete(npcId);
+      this.last.set(npcId, text);
+    }
     return conv;
   }
 

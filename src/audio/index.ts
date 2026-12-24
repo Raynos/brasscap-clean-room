@@ -9,7 +9,7 @@
 import { Core } from './core';
 import { doorContext, shutDoor } from './door';
 import { Engine, LoopProxy } from './engine';
-import { KEEP_CALLS, Lines } from './lines';
+import { KEEP_CALLS, KEEP_REMARKS, Lines } from './lines';
 import type { Space } from './space';
 import { Waker } from './wake';
 import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, TrainSound, V3 } from './types';
@@ -23,6 +23,7 @@ let failed = false;
 const vols = { master: 0.9, sfx: 1, music: 0.55, voice: 1 };
 const lines = new Lines();
 const calls = new Lines(undefined, KEEP_CALLS);
+const remarks = new Lines(undefined, KEEP_REMARKS);
 let early: readonly string[] = [];
 let saying = 0;
 const amb: Ambience = { wind: 0, canyon: 0, cave: 0, storm: 0, town: 0, river: 0, mission: 0, rain: 0, birds: 0, insects: 0 };
@@ -184,6 +185,18 @@ export const audio = {
     }
   },
 
+  /** Small talk from where they stand (nobody waits for it: it may be a moment behind its words). */
+  async remark(url: string, pos: V3): Promise<void> {
+    try {
+      if (!running() || !(vols.voice > 0)) return;
+      const asked = eng!.ctx.currentTime;
+      const buf = await remarks.get(url);
+      if (buf && running() && eng!.ctx.currentTime - asked < 1.2) eng!.remark(buf, pos, vols.voice);
+    } catch {
+      /* ignore */
+    }
+  },
+
   /** Have these ready to be called. */
   readyCalls(urls: readonly string[]): void {
     if (running() && vols.voice > 0) for (const u of urls) void calls.get(u);
@@ -291,5 +304,5 @@ export const audio = {
 export function audioStats(): { voices: number; loops: number; music: number; bytes: number; packs: string[]; speaking: number; under: number; state: string } {
   if (!eng) return { voices: 0, loops: 0, music: 0, bytes: 0, packs: [], speaking: 0, under: 1, state: 'locked' };
   const s = eng.stats();
-  return { ...s, bytes: s.bytes + lines.bytes + calls.bytes, state: eng.ctx.state };
+  return { ...s, bytes: s.bytes + lines.bytes + calls.bytes + remarks.bytes, state: eng.ctx.state };
 }

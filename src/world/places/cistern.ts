@@ -10,7 +10,7 @@ import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { Hinges } from '../hinges';
 import { MISSION, OCULUS, room } from '../mission';
-import { BELL, WELL_BROKEN, WELL_WHOLE, brassBell } from '../mission-bell';
+import { BELL, WELL_BROKEN, WELL_WHOLE, brassBell, lyingBell } from '../mission-bell';
 import { IRON_DARK, hoop, mbox, rope, type V3 } from '../props/joinery';
 import { turned } from './furniture';
 import { BRASS, CLOTH, STONE, STONE_D, STONE_L, TIMBER, TORCH, candle } from './mission';
@@ -224,6 +224,16 @@ function lining(m: MeshBuilder): void {
       side(m, [at(u, ya, 0.05), at(v, ya, 0.05), at(v, yb, 0.05), at(u, yb, 0.05)], [-inn[0], 0, -inn[2]], shade(STONE_D, 0.3));
     }
   }
+  // The rock was cut wider than the shaft, and square: by the ring one looked past the stones into the dark, and at a chink
+  // of sky. A collar of flags closes it, two deep; where the rock comes lower than they lie they are in it, out of sight.
+  for (const [k, r0, r1] of [[0, 1.24, 2.0], [1, 1.97, 2.9]] as const) for (let i = 0; i < n; i++) {
+    const [u, v] = [((i + k * 0.5) / n) * TAU + 0.012, ((i + k * 0.5 + 1) / n) * TAU - 0.012];
+    const y = y0 + 0.16 + 0.05 * k;
+    const p = (a: number, r: number): V3 => [Math.sin(a) * r, y, Math.cos(a) * r];
+    const c = shade(mixCol(R(k * 7 + i * 3.7) > 0.5 ? STONE : STONE_D, WET, 0.3), 0.62 + 0.24 * R(i * 1.9 + k));
+    side(m, [p(u, r0), p(v, r0), p(v, r1), p(u, r1)], [0, -1, 0], [c, shade(c, 1.1), shade(c, 0.86), shade(c, 0.8)]);
+  }
+  for (let i = 0; i < n; i++) side(m, [0, 1, 2, 3].map((j): V3 => { const a = ((i + (j === 1 || j === 2 ? 1 : 0)) / n) * TAU; const r = j < 2 ? 1.2 : 2.95; return [Math.sin(a) * r, y0 + 0.24, Math.cos(a) * r]; }) as [V3, V3, V3, V3], [0, -1, 0], shade(STONE_D, 0.18));
   m.grainPop();
 }
 
@@ -325,7 +335,8 @@ function hanging(m: MeshBuilder, y: number, z: number): void {
 /** Fallen through the roof and lying in the pool, its mouth to the south-east, with what came down with it. */
 function fallen(m: MeshBuilder): void {
   // (on its side, the crown sunk lower than the lip)
-  m.push().translate(-0.1, 0.8, -0.1).rotate(0, -0.35, 0).rotate(0, 0, Math.PI / 2 + 0.15).translate(0, -0.95, 0);
+  m.push();
+  m.setMatrix(m.matrix().clone().multiply(lyingBell()));
   brassBell(m);
   m.pop();
   // its rope, come down after it: off the crown, across the water and over the stones

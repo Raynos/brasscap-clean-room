@@ -1,3 +1,4 @@
+import { GREY_HINT, MIRRORS_HINT } from '../../story/small-talk';
 import type { SaveData } from '../defs';
 
 export const MIRRORS = 'trail:mirrors';
@@ -15,8 +16,8 @@ type RecordBook = Pick<SaveData, 'flags' | 'quests'>;
 
 export function nextRumour(save: RecordBook) {
   if (save.quests.mq01?.state !== 'done') return;
-  if (!save.flags[MIRRORS]) return { flag: MIRRORS, text: 'Mirrors wink east of the Longrope. Both rims.' };
-  if (!save.flags[GREY]) return { flag: GREY, text: 'A loose grey grazes north of the Lazy K.' };
+  if (!save.flags[MIRRORS]) return { flag: MIRRORS, text: MIRRORS_HINT };
+  if (!save.flags[GREY]) return { flag: GREY, text: GREY_HINT };
 }
 
 export function flash(save: RecordBook, rim: Rim): boolean {

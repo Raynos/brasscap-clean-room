@@ -79,14 +79,17 @@ export function castAhead(step: string): string[] {
 const FIRST = 25;
 const ALL = 14;
 const GONE = 32;
+/** And from here, if they have no work for you, the one line of small talk they would say. */
+const CLOSE = 6;
 
 /** Who you are walking up to, and how much of what they may say is at hand. */
 export class TalkAhead<P extends { readonly dist: number }> {
-  private readonly at = new Map<P, { rev: number; ids: readonly string[]; got: 0 | 1 | 2 }>();
+  private readonly at = new Map<P, { rev: number; ids: readonly string[]; got: 0 | 1 | 2; small?: true }>();
 
   constructor(
     private readonly may: (p: P) => readonly string[],
     private readonly fetch: (ids: readonly string[]) => void,
+    private readonly small: (p: P) => string | null = () => null,
   ) {}
 
   /** `rev`: goes up with every change in the quests, and what they may say with it. */
@@ -99,7 +102,15 @@ export class TalkAhead<P extends { readonly dist: number }> {
       }
       let e = this.at.get(p);
       if (e?.rev !== rev) this.at.set(p, (e = { rev, ids: this.may(p), got: 0 }));
-      if (!e.ids.length) continue;
+      if (!e.ids.length) {
+        if (p.dist > CLOSE) delete e.small;
+        else if (!e.small) {
+          e.small = true;
+          const id = this.small(p);
+          if (id) this.fetch([id]);
+        }
+        continue;
+      }
       if (!near || p.dist < near.dist) near = p;
       if (p.dist > ALL || e.got === 2) continue;
       e.got = 2;

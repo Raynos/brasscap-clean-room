@@ -2,6 +2,7 @@
 // game runs. Where they stand is modelled in places/cistern.ts, well-head.ts
 // and mission-top.ts; nothing of the builders comes in here, for the running
 // game must not carry them.
+import * as THREE from 'three';
 import { shade, type Col, type MeshBuilder } from '../chars/build';
 import type { Hinges } from './hinges';
 import { turned, type V3 } from './props/joinery';
@@ -26,6 +27,26 @@ export const TOWER_BELL = 'tower-bell';
 /** Does the Brass Bell still hang in its tower? (Down the well: `setWellBroken`.) Safe to say at any time. */
 export function setTowerBell(hinges: Hinges, on: boolean): void {
   hinges.show(TOWER_BELL, on);
+}
+
+/** How the bell lies in the Cistern's pool, from the middle of the pool's floor: on its side, the crown sunk lower than the lip. */
+export function lyingBell(): THREE.Matrix4 {
+  const turn = new THREE.Matrix4();
+  return new THREE.Matrix4()
+    .makeTranslation(-0.1, 0.8, -0.1)
+    .multiply(turn.clone().makeRotationY(-0.35))
+    .multiply(turn.clone().makeRotationZ(Math.PI / 2 + 0.15))
+    .multiply(turn.clone().makeTranslation(0, -0.95, 0));
+}
+
+/** The corners of a solid round it as it lies there: nobody walks through a ton and a half of bronze. */
+export function lyingBellHull(): Float32Array {
+  const at = lyingBell();
+  const v = new THREE.Vector3();
+  const out: number[] = [];
+  for (const [r, y] of [[1.06, 0], [1.06, 0.1], [0.83, 0.55], [0.64, 1.38], [0.4, 1.78]] as const)
+    for (let i = 0; i < 12; i++) out.push(...v.set(Math.cos((i / 12) * TAU) * r, y, Math.sin((i / 12) * TAU) * r).applyMatrix4(at).toArray());
+  return new Float32Array(out);
 }
 
 /** The Brass Bell as it hung in the tower (mission-top.ts: a metre and more at the lip), about its own axis: crown up, lip at y = 0. */
