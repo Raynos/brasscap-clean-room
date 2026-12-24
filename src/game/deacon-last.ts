@@ -41,7 +41,9 @@ const TOP = MISSION.top;
 const Y = room('cistern').floorY;
 const POOL = new THREE.Vector3(OCULUS.x, Y, OCULUS.z);
 /** The fallen stretch of the nave's south wall. */
-const WALL = { x: 94.3, z: 223.9 } as const;
+export const WALL = { x: 94.3, z: 223.9 } as const;
+/** The lens for his moment up there: low, and along the wall. */
+export const WALL_LENS = { x: 89.8, up: 0.5, z: 228 } as const;
 /** The drifter for the last of it: on the stones beside the pool; and where he falls out to. */
 const HERE = { x: 94.6, z: 246.1 } as const;
 const OUT = { x: POOL.x + 3.25, z: POOL.z + 0.6 } as const;
@@ -378,7 +380,7 @@ export class DeaconLast {
       if (t < TURN.cut) {
         // from the grass under the wall: him against the sky, and it comes out of the tower over his shoulder
         // (low, and along the wall: he, the tower and what falls out of it are one behind the other, and it rolls at the lens)
-        _a.set(89.6, TOP + 0.5, 227.3);
+        _a.set(WALL_LENS.x, TOP + WALL_LENS.up, WALL_LENS.z);
         if (t > 0.35) m.yaw = Math.atan2(_a.x - m.wpos.x, _a.z - m.wpos.z) + 0.35;
         const up = THREE.MathUtils.smoothstep(t, 0.4, 0.8);
         if (t > 0.35 && t < 2.8) this.arms(m, 0.42 + 0.34 * up, 1.25 + 0.72 * up);

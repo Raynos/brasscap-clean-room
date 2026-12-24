@@ -111,6 +111,26 @@ describe("Ma Hobb's wharf", () => {
     expect(w.gone).toBe(2);
   });
 
+  it('she rolls them from her own boards, wherever she was: none goes up as it leaves her hands', () => {
+    hurt();
+    until(() => w.gone === 1 && !stage.active, 9);
+    a.player.teleport(81, DECK.y, 337.5, 0);
+    m.put(99, DECK.y, 325, 0);
+    hurt();
+    until(() => w.tricks.now === 'rolls', 3);
+    until(() => a.combat.gongs.size > 0, 4);
+    expect(m.wpos.x).toBeLessThan(DECK.x1);
+    expect(m.wpos.z).toBeGreaterThan(DECK.z0);
+    const keg = [...a.combat.gongs.values()][0]!;
+    const from = keg.pos.clone();
+    step(0.7);
+    expect(keg.pos.distanceTo(from)).toBeGreaterThan(3);
+    expect(m.openT).toBeLessThanOrEqual(0);
+    step(0.4);
+    // (and she has not hurt herself with it)
+    expect(m.hp / m.maxHp).toBeCloseTo(HOBB_AT.rolls, 1);
+  });
+
   it('a keg shot beside her knocks her open; one met at arm\'s length goes back to her', () => {
     for (const back of [false, true]) {
       if (back) {

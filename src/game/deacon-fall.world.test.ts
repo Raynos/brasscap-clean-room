@@ -8,6 +8,7 @@ import { RAPIER } from '../physics/physics';
 import { hasBake, headlessWorld, type HeadlessWorld } from '../world/headless.node';
 import { MISSION, OCULUS, room, stairPath } from '../world/mission';
 import { DeaconFall, FALL } from './deacon-fall';
+import { WALL, WALL_LENS } from './deacon-last';
 import type { Game } from './game';
 import { DEACON_BELOW } from './mobs/shouts';
 import { Player } from './player';
@@ -21,6 +22,24 @@ describe.skipIf(!hasBake())('the way down the well', () => {
     w = await headlessWorld();
   }, 900_000);
   afterEach(() => input.inject.move(0, 0));
+
+  it('he stands up on the broken wall, all of him in the picture, and the bell behind him as it falls', () => {
+    const top = MISSION.top;
+    w.physics.step();
+    const y = w.physics.groundY(WALL.x, top + 3.2, WALL.z, 4);
+    expect(y).toBeGreaterThan(top + 1);
+    const eye = new THREE.Vector3(WALL_LENS.x, top + WALL_LENS.up, WALL_LENS.z);
+    const sees = (x: number, up: number, z: number): boolean => {
+      const d = new THREE.Vector3(x, up, z).sub(eye);
+      const n = d.length();
+      return !(w.physics.sphereCast(eye, d.normalize(), 0.05, n) < n - 0.1);
+    };
+    for (const up of [0.3, 1, 1.8]) expect(sees(WALL.x, y + up, WALL.z), `${up} m up him`).toBe(true);
+    for (const [x, up, z] of [[106.2, 15.6, 223.4], [106.2, 11, 223.6], [106.2, 6, 223.7]] as const) expect(sees(x, top + up, z), `the bell ${up} m up`).toBe(true);
+    // (and near enough one behind the other for a phone held upright)
+    const way = (x: number, z: number): number => Math.atan2(x - eye.x, eye.z - z);
+    expect(Math.abs(way(106.2, 223.5) - way(WALL.x, WALL.z))).toBeLessThan(0.5);
+  });
 
   for (const [x, z] of [[92, 240.6], [89.4, 243.4], [94.4, 244.6]] as const) {
     it(`goes from the garth at ${x}, ${z} to the stones of the Cistern`, () => {

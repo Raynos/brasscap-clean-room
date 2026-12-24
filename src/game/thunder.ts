@@ -472,10 +472,13 @@ export class ThunderRide implements System {
       const [s, c] = [Math.sin(k.turn) * k.size, Math.cos(k.turn) * k.size];
       let wide: number = TEETH.thick * k.size;
       k.solid = [];
-      for (const [x, z, r, high, on] of KINDS[this.teeth.indexOf(k) % KINDS.length]!.blocks) {
+      const kind = KINDS[this.teeth.indexOf(k) % KINDS.length]!;
+      for (const [x, z0, r, high, on] of kind.blocks) {
         if (on) continue;
+        // (they lean: where it is at the height of a man)
+        const z = z0 - 1.9 * Math.sin(kind.lean);
         const half = Math.max(1.4, (high * k.size) / 2);
-        k.solid.push(g.physics.addCylinder(_a.set(k.x + x * c + z * s, k.y + half - 0.2, k.z - x * s + z * c), half, r * 0.96 * k.size));
+        k.solid.push(g.physics.addCylinder(_a.set(k.x + x * c + z * s, k.y + half - 0.2, k.z - x * s + z * c), half, r * 1.06 * k.size));
         wide = Math.max(wide, (Math.hypot(x, z) + r) * k.size);
       }
       // (nobody is left standing inside one)
