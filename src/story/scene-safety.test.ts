@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { Vector3 } from 'three';
+import { Group, Mesh, PointLight, Vector3 } from 'three';
 import { input } from '../input';
 import { PlayerState } from '../game/rules/player-state';
 import { MemoryStorage, readSave, writeSave } from '../game/rules/save';
@@ -115,6 +115,25 @@ it('a scene whose things are not made waits for them behind black, with its cloc
   run(30);
   expect(begun).not.toHaveBeenCalled();
   st.director.stop('skip');
+});
+
+it('shows all that a scene has put up for one picture behind the black, and then each as it was', async () => {
+  const { SceneSet } = await import('./sets/set');
+  class Two extends SceneSet { enter(): void {} update(): void {} }
+  const set = new Two({} as never, {} as never, {} as never);
+  const [seen, hidden, light] = [new Group(), new Mesh(), new PointLight()];
+  hidden.visible = light.visible = false;
+  hidden.frustumCulled = true;
+  set.up.push(seen);
+  seen.add(hidden, light);
+  const now = () => [hidden.visible, hidden.frustumCulled, light.visible];
+  set.all(true);
+  expect(now()).toEqual([true, false, false]);
+  set.all(true);
+  set.all(false);
+  expect(now()).toEqual([false, true, false]);
+  set.all(false);
+  expect(now()).toEqual([false, true, false]);
 });
 
 it('protects the actual Count fade and never records a failed start', () => {

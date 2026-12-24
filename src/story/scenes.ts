@@ -97,7 +97,7 @@ export const SCENES: readonly SceneDef[] = [
     events: [{ t: LIFT.top + 0.3, do: 'brasscap' }],
   },
   // Main Street: Jim shoots your hat off. You keep the reins; so does everyone else, and nobody moves
-  { id: 'hat', length: 12.5, free: true, shots: [], lines: talk(0.4, 0.5, '1.30', '1.31', '1.32'), events: [{ t: lineSecs('1.30') + 0.5, do: 'hat' }] },
+  { id: 'hat', length: 14.2, free: true, shots: [], lines: talk(0.4, 0.5, '1.30', '1.31', '1.32'), events: [{ t: lineSecs('1.30') + 0.5, do: 'hat' }] },
   // 2. The rim: a train far below, and what it does not say
   {
     id: 'rim',

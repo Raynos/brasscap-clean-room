@@ -16,12 +16,12 @@ describe("the Deacon's last bell", () => {
   let stopped = 0;
   let past = false;
   const shown = new Map<string, boolean>();
-  const rides: { enabled?: () => boolean; use: () => void }[] = [];
+  const rides: { id?: string; enabled?: () => boolean; use: () => void }[] = [];
   beforeAll(async () => {
     a = await arena({ level: 8, floor: FLOOR, at: { x: 94, z: 230 } });
     Object.assign(a.g, {
       world: { dresser: { hinges: { show: (k: string, on: boolean) => void shown.set(k, on) } } },
-      rpg: { interact: { add: (i: (typeof rides)[number]) => void rides.push(i) }, quests: { past: () => past, list: () => [], def: () => undefined } },
+      rpg: { interact: { add: (i: (typeof rides)[number]) => void (i.id === 'deacon_well' && rides.push(i)) }, quests: { past: () => past, list: () => [], def: () => undefined } },
     });
   });
   beforeEach(() => {

@@ -490,11 +490,12 @@ export class AudioBridge implements System {
     if (!audio.ready) return;
     const p = this.game.player.pos;
     for (const m of this.game.mobs?.list ?? []) {
-      if (m.dead || m.def.rig !== 'humanoid' || this.hailed.has(m) || m.wpos.distanceToSquared(p) > HAILS * HAILS) continue;
+      if (m.dead || this.hailed.has(m) || m.wpos.distanceToSquared(p) > HAILS * HAILS) continue;
       this.hailed.add(m);
+      // (a beast has none of its own, but what the drifter says of it)
       const own = shoutsOf(m.def.id);
       if (own.length) readyLines(own, 0);
-      else if (!m.def.boss) readyCalls(inVoice([...spotLines(m.def), ...leaveLines(m.def)], m));
+      else if (!m.def.boss && m.def.rig === 'humanoid') readyCalls(inVoice([...spotLines(m.def), ...leaveLines(m.def)], m));
     }
   }
 

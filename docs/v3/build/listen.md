@@ -11,7 +11,11 @@ entries at most, the most doubtful first. Files are in `public/`.
 | `audio/tune_home.mp3`         | The join at 61 s, as it goes round        |
 | `audio/tune_lift.mp3`         | Dread, or only noise? The join at 70 s    |
 | `audio/tune_everybodyout.mp3` | Fast enough to run for one's life?        |
+| The fiddle in the street      | Made in code: a real fiddle, or a toy?    |
 | Lemuel Pike, once recorded    | A low voice; he was to be a thin tenor    |
 | `voice/28_01.mp3`             | "Old Thunder's up", once heard as "Hold"  |
+
+To hear the fiddle: once the train's people are home there is a dance in Main
+Street; stand by the fiddler, below the saloon.
 
 The list is brought up to date as the voices come in.

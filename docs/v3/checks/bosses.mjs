@@ -4,12 +4,12 @@
 // do" is a stretch in which neither the boss nor any of its people can be hit
 // from where he stands or walked to (under the ground, shut to blows, gone, or
 // out of sight past 45 m).
-//   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300] [--lvl=20] [--alone]
+//   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300] [--lvl=20] [--crew]
 // --hands=person: aims late and shoots wide two times in five, as a person does: how long a fight lasts is told by this. (Else it never misses.)
 // --kit=below: the gear of four levels under; strong: three levels over, with the gear for that. (Else the kit a well-geared drifter has at the level.)
 // --speed: at the wildest moments of it (WILD) the clock is let go for 2.5 s with no cap on the frame rate, and the frames
 //   are counted in real time: use --screen=mac, a full window, through turn.sh.
-// --alone: Bess with nobody else aboard, from the red boxcar (the way up the train is its own fight, and longer than a seat).
+// Bess is fought with nobody else aboard, from the red boxcar: the way up the train is its own fight. --crew: that too.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
@@ -29,10 +29,10 @@ const put = (id, v) => { const all = existsSync(FILE) ? JSON.parse(readFileSync(
 /** The story as it stands when `upTo` is taken, by the quest log's own rules. */
 const STORY = `window.__story = (upTo, take) => { const g = __bc.game, Q = g.rpg.quests, st = g.state; const M = ['mq01','mq02','mq03','mq04','mq05','mq06','mq07','mq08','mq09','mq10','mq11','mq12','mq13']; const xp = st.gainXp; st.gainXp = () => 0; try { for (const id of M.slice(0, M.indexOf(upTo))) { const d = Q.def(id); if (Q.stateOf(id) === 'done') continue; if (Q.stateOf(id) !== 'active') Q.start(d); Q.complete(d, undefined, true); } if (take) { const d = Q.def(upTo); if (Q.stateOf(upTo) !== 'active') Q.start(d); } } finally { st.gainXp = xp; } };`;
 const FOES = {
-  deacon: { id: 'boss_deacon', lvl: 7, at: [84, 336.2, 219.2, 1.57], story: 'mq05', leash: [90, 219, 9] },
-  hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 346, 3.14], story: 'mq09' },
+  deacon: { id: 'boss_deacon', lvl: 7, at: [88.2, 336.2, 219.5, 1.57], story: 'mq05', flags: ['scene:deacon'], leash: [92.6, 219.2, 5] },
+  hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09', floor: 16.5, leash: [84.7, 333.4, 5.6] },
   crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
-  thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'] },
+  thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'], floor: 246 },
   lou: { id: 'elite_lariat_lou', lvl: 10, at: [309, 17.4, 233, 1.57], story: 'mq06' },
   bess: { id: 'boss_bess', lvl: 11, train: 7, story: 'mq08', steps: 2, crew: true },
   queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 2, tonic: 'tonic_strong' },
@@ -67,7 +67,7 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B.close
 try {
   for (const name of want.length ? want : Object.keys(FOES)) {
     const F = { ...FOES[name] };
-    if (args.includes('--alone') && F.crew) Object.assign(F, { train: 2, steps: 3, crew: false, alone: true });
+    if (!args.includes('--crew') && F.crew) Object.assign(F, { train: 2, steps: 3, crew: false, alone: true });
     if (opt('lvl')) F.lvl = Number(opt('lvl'));
     if (GEAR === 'strong') F.lvl = Math.min(20, F.lvl + 3);
     const gear = GEAR === 'below' ? '=' + (await kitAt(F.lvl - 4)) : '';
@@ -91,13 +91,26 @@ try {
           const S = g.bossStage?.playing;
           ${SPEED && WILD[name] ? `const Y = ${PIECE[name]}; D.did ??= {}; ${Object.entries(WILD[name]).map(([k, on]) => `if (!D.did.${k} && (${on})) { D.did.${k} = 1; D.wild = '${k}'; return false; }`).join(' ')}` : ''}
           if (S) { D.stage ??= []; const n = S.boss + ':' + S.phase; if (D.stage.at(-1)?.[0] !== n) D.stage.push([n, +(D.T - D.t0).toFixed(1)]); D.wait = 0; if (S.phase === 'hold' && S.t > 1.5) __bc.input.inject.tap('attack'); return; }
+          // Bess has knocked him over the side: along the edge out from under the maul (a person sees it late), and up when it is stuck
+          const V = g.trainFight?.cut?.side;
+          if (V?.busy) {
+            D.lostT = (D.lostT ?? 0) + dt; D.wait = 0;
+            D.sees = V.blowT > (${PERSON} ? 0.4 : 0.15) ? D.sees ?? (V.mark > -0.3 ? V.mark - 1.1 : V.mark + 1.1) : undefined;
+            __bc.input.inject.move(D.sees === undefined ? 0 : Math.max(-1, Math.min(1, (V.hands - D.sees) * 5)), 0);
+            if (V.state === 'stuck' && V.t > 1) g.rpg.interact.get('bess:up').use();
+            return;
+          }
           const rope = ['bess:rope', 'thunder:rope', 'deacon_well'].map((id) => g.rpg.interact.get(id)).find((r) => r?.enabled());
           if (rope?.enabled()) { D.rope = (D.rope ?? 0) + 1; rope.use(); }
           if (g.state.dead) { if (!D.was) { D.deaths++; D.was = true; D.dmg.push('DIED ' + D.T.toFixed(0)); } return; }
           // sent to town by a death: back to the fight, and the boss starts again
-          if (D.was) { D.was = false; const A = ${JSON.stringify(F.at ?? null)}; if (A) { k.at(...A); D.wait = 0; D.again = (D.again ?? 0) + 1; const x = D.boss(); if (x) { x.setAggro(true); x.alerted = true; } } }
+          if (D.was) { D.was = false; const A = ${JSON.stringify(F.at ?? null)}; if (A) { k.at(...A); D.wait = 0; D.again = (D.again ?? 0) + 1; const x = D.boss(); if (x) { x.setAggro(true); x.alerted = true; /* (he had let them go, for whoever wakes far off and walks back) */ x.mem.letGo = 0; } } }
           ${F.train !== undefined ? `// off the train: back on where he was, and it is counted
           if (!g.train.riding) { D.off = (D.off ?? 0) + dt; if (D.off > 2.5) { D.falls++; D.off = 0; const c = g.train.vehicles[seat]; g.player.teleport(c.pos.x, c.pos.y + 4.6, c.pos.z, c.yaw, true); } } else { D.off = 0; seat = g.train.vehicles.indexOf(g.train.riding); }` : ''}
+          // down off a deck: back up on it, and it is counted
+          if (${F.floor ?? 0} && p.y < ${F.floor ?? 0}) { D.off = (D.off ?? 0) + dt; if (D.off > 4) { D.falls++; D.off = 0; k.at(${(F.at ?? []).join(',')}); } }
+          // where everybody is, every ten seconds: for a fight that comes to nothing
+          if (Math.floor(D.T / 10) !== Math.floor((D.T - dt) / 10)) (D.trace ??= []).push([+(D.T - D.t0).toFixed(0), b ? +(b.hp / b.maxHp).toFixed(2) : null, b?.state ?? null, b ? [b.wpos.x, b.wpos.y, b.wpos.z].map(Math.round).join(' ') : null, [p.x, p.y, p.z].map(Math.round).join(' '), g.state.hp, k.B.shots, S ? S.phase : g.state.sceneHeld ? 'scene' : g.player.mode, g.combat.stance].join('|'));
           // can he do anything? the boss or one of its people to be hit, with a clear line or a walk
           let can = false, bossUp = false, bossSeen = false;
           const e = g.gfx.camera.position;
@@ -123,11 +136,15 @@ try {
             if (b) { D.had = true; D.hpLast = b.hp; }
           }
           const L = ${JSON.stringify(F.leash ?? null)};
+          const bell = g.rpg.interact.get('deacon_bell');
+          if (bell?.enabled() && Math.hypot(p.x - 92, p.z - 243.4) < 3.8) { D.bell = (D.bell ?? 0) + 1; bell.use(); }
           // Old Thunder: down his throat, once the line on the glass has been read; and after the gun when he has it
-          const H = ${name === 'thunder'} ? ${PIECE.thunder} : null, how = {};
+          const H = ${name === 'thunder' || name === 'hobb'} ? ${PIECE[name] ?? 'null'} : null, how = {};
           D.mawT = H?.state === 'draw' ? (D.mawT ?? 0) + dt : 0;
           if (D.mawT > ${PERSON ? 1 : 0.4}) how.aim = H.hunt.maw;
           if (H?.state === 'lost') { how.run = H.hunt.gunAt; D.lostT = (D.lostT ?? 0) + dt; }
+          if (H?.tricks?.now === 'chained') { how.run = H.tricks.butt; D.lostT = (D.lostT ?? 0) + dt; }
+          if (${name === 'deacon'} && g.combat.lent === 'bare') { how.run = { x: 92, z: 243.4 }; D.lostT = (D.lostT ?? 0) + dt; }
           if (H && H.state !== D.st) { D.st = H.state; (D.states ??= []).push([H.state, +(D.T - D.t0).toFixed(1), g.state.hp]); }
           // the Queen: where she is torn open, once the line on the glass has been read; then the brass on the empty car
           const Q = ${name === 'queen'} ? g.queen?.lift : null;
@@ -137,7 +154,7 @@ try {
           k.fight({ ...how, boss: '${F.id}', roll: ${ROLL}, person: ${PERSON}, sight: ${F.train === undefined}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
           ${F.crew ? `// forward along the roofs, when nobody is near
           const near = g.mobs.list.some((m) => !m.dead && m.aggro && !m.invulnerable && m.wpos.distanceTo(p) < 26); const c = g.train.riding; if (c && !near) { const y = c.yaw - g.cam.yaw; __bc.input.inject.look(-Math.max(-0.1, Math.min(0.1, Math.atan2(Math.sin(y), Math.cos(y)))), 0); __bc.input.inject.move(0, 1); D.gap = g.train.toLocal(c, p, v).z; const half = (c.model?.length ?? 9) / 2; if (D.gap > half - 1.6) __bc.input.inject.tap('jump'); }` : ''}
-          if (L && Math.hypot(p.x - L[0], p.z - L[1]) > L[2]) { const y = g.cam.yaw, dx = L[0] - p.x, dz = L[1] - p.z, n = Math.hypot(dx, dz); __bc.input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); }
+          if (L && !how.run && b?.mem.met !== 1 && Math.hypot(p.x - L[0], p.z - L[1]) > L[2]) { const y = g.cam.yaw, dx = L[0] - p.x, dz = L[1] - p.z, n = Math.hypot(dx, dz); __bc.input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); }
         };
         return 1; })()`);
       if (F.alone) await P.eval(`(async () => { const g = __bc.game; await __k.run(1.5); for (const m of [...g.mobs.list]) if (m.def.id !== '${F.id}' && m.frame) g.mobs.despawn(m); return 1; })()`);
@@ -145,7 +162,7 @@ try {
       const speed = {};
       const t0 = Date.now();
       for (let t = 0; t < MAX; t += 5) {
-        res = JSON.parse(await P.eval(`(async () => { await __jc.step(300, { draw: 4, each: () => { __k.watch(1 / 60); return __D.tick(); } }); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, states: D.states, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, short: __k.hits.filter((h) => h.warned < 0.5), log: __k.log.slice(-6) }); })()`));
+        res = JSON.parse(await P.eval(`(async () => { await __jc.step(300, { draw: 4, each: () => { __k.watch(1 / 60); return __D.tick(); } }); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, bell: D.bell, lost: +(D.lostT ?? 0).toFixed(1), states: D.states, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, unwarnedBy: __k.hits.filter((h) => h.warned < 0.5).slice(0, 14).map((h) => [h.t, h.id, h.kind, h.mult, ...h.me].join(' ')), at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
         const wild = SPEED && await P.eval('__D.wild ?? null');
         if (wild) {
           await P.eval('__D.wild = null, __fr.at.length = 0, __fr.on = true, __jc.go(), 1');
@@ -163,8 +180,12 @@ try {
       if (SPEED) res.speed = speed;
       res.wall = Math.round((Date.now() - t0) / 1000); res.load = load(); res.lines = P.lines.filter((l) => !/favicon|index count of 0|solid crowds/.test(l)).slice(0, 5);
       put(tag, res);
+      res.trace = JSON.parse(await P.eval('JSON.stringify(__D.trace ?? [])'));
       console.log(tag, JSON.stringify(res));
-    } catch (e) { console.log(name, 'BROKE', e.message); const had = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8'))[name] : null; put(name, { ...had, broke: e.message.slice(0, 300) }); if (had) console.log('so far', JSON.stringify(had)); }
+      // (a fight nobody won is not a check that passed)
+      // (put back up on a deck by this check more than once, nobody won anything)
+      if ((!res.dead || res.falls > 1) && !SPEED) process.exitCode = 1;
+    } catch (e) { console.log(name, 'BROKE', e.message); process.exitCode = 1; const had = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8'))[name] : null; put(name, { ...had, broke: e.message.slice(0, 300) }); if (had) console.log('so far', JSON.stringify(had)); }
     await P.close();
   }
 } finally { await B.close(); }

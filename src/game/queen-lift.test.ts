@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { arena, DT } from './arena.node';
+import { BossAgain } from './boss-again';
 import { BossStage } from './boss-stage';
 import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
@@ -177,6 +178,31 @@ describe('she takes the coach', () => {
       expect(h.until(busy, most)).toBeGreaterThan(0);
       h.a.physics.world.free();
     }
+  }, 240_000);
+
+  it('whoever falls to her a third time finds a bottle in the bag, and says what they have learnt', async () => {
+    const h = await hunt(3, 0, { met: true, from: 430 });
+    h.g.state.giveItem('tonic_strong', 2);
+    (h.q as unknown as { count(): void }).count();
+    const again = new BossAgain(h.a.game);
+    const bottles = (): number => h.g.state.inv.bags.reduce((n, b) => n + (b.id.startsWith('tonic') ? b.count : 0), 0);
+    const had = bottles();
+    const busy = (): boolean => !!h.q.mob?.aggro && !h.q.mob.unseen && !h.q.mob.burrowed;
+    for (let fall = 1; fall <= 3; fall++) {
+      h.until(busy, 60, () => again.update());
+      again.update();
+      h.g.state.damage(1e6, 'boss_silver_queen');
+      h.until(() => !h.g.state.dead, 9, () => again.update());
+      for (let t = 0; t < 2.5; t += DT) {
+        h.step();
+        again.update();
+      }
+      expect(again.falls('boss_silver_queen')).toBe(fall);
+      expect(bottles()).toBe(fall < 3 ? had : had + 1);
+      expect(h.heard.includes('shout 58.07')).toBe(fall === 3);
+      expect(h.tr.riding).toBeTruthy();
+    }
+    h.a.physics.world.free();
   }, 240_000);
 
   it('no ball in the air kills her before the last shot, and the last shot is asked for after a death too', async () => {
