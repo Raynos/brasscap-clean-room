@@ -995,10 +995,10 @@ export class Vfx {
     const near = at.distanceToSquared(this.eye) < 12;
     // Newest particles are visited first. Draw the fire over the smoke.
     this.burst(at, { shape: 'fire', n: near ? 2 : 4, spread: 0.55 * k, speed: [3, 9 * k], dir: up, cone: 1.3, life: [0.26, 0.56], size: [0.4 * k, 0.72 * k], grow: 1.8, color: [1, 1, 1], drag: 5, up: 1.6 });
-    this.burst(at, { shape: 'smoke', n: near ? 4 : 6, speed: [2.5, 8 * k], dir: up, cone: 1.45, life: [1.4, 2.2], size: [0.54 * k, 0.94 * k], grow: 2.1, color: [0.26, 0.16, 0.13], drag: 2.4, up: 4.4, gravity: -1.1 });
-    this.burst(at, { shape: 'soil', n: 9, spread: 0.45 * k, speed: [4, 9 * k], dir: up, cone: 0.95, life: [0.55, 1.1], size: [0.07, 0.19], color: [0.3, 0.17, 0.09], gravity: 17, drag: 0.3, up: 3 });
-    this.burst(at, { shape: 'spark', n: 8, spread: 0.32 * k, speed: [7, 19], dir: up, cone: 1.39, life: [0.23, 0.6], size: [0.41, 1.14], color: [9, 4, 0.52], add: true, gravity: 15, up: 3 });
-    this.star(at, { n: 5, r: 1.7 * k, w: 0.2 * k, hole: 0.05, life: 0.1, c0: [7, 4.4, 1.5], c1: [6, 2.2, 0.4], add: true, tip: 0 });
+    this.burst(at, { shape: 'smoke', n: near ? 4 : 5, speed: [2.5, 8 * k], dir: up, cone: 1.45, life: [1.4, 2.2], size: [0.54 * k, 0.94 * k], grow: 2.1, color: [0.26, 0.16, 0.13], drag: 2.4, up: 4.4, gravity: -1.1 });
+    this.burst(at, { shape: 'soil', n: 8, spread: 0.45 * k, speed: [4, 9 * k], dir: up, cone: 0.95, life: [0.55, 1.1], size: [0.07, 0.19], color: [0.3, 0.17, 0.09], gravity: 17, drag: 0.3, up: 3 });
+    this.burst(at, { shape: 'spark', n: 7, spread: 0.32 * k, speed: [7, 19], dir: up, cone: 1.39, life: [0.23, 0.6], size: [0.41, 1.14], color: [9, 4, 0.52], add: true, gravity: 15, up: 3 });
+    this.star(at, { n: 4, r: 1.7 * k, w: 0.2 * k, hole: 0.05, life: 0.1, c0: [7, 4.4, 1.5], c1: [6, 2.2, 0.4], add: true, tip: 0 });
     this.mark('stain', _v.copy(at).setY(at.y + 0.3), _b.set(1, 0, 0), 0.62 * k, 9, 1.7);
     this.ring(at, 0.5, radius * 1.25, 0.32, [5, 3.4, 1.8]);
     lights.add(_v.copy(at).setY(at.y + 1), 0xff9a3a, radius * 3.4, { ttl: 0.42, priority: 9, intensity: 3.8 });
