@@ -32,7 +32,7 @@ export interface Pose {
   at: THREE.Vector3;
   fov: number;
   shot?: Shot;
-  /** The drifter is out of the picture: a talk with no other place for the lens. */
+  /** A talk: the drifter is out of the picture (the lens stands where he does, or there is no other place for it), or in it, whole. */
   alone?: boolean;
   /** Only in a shot set the old way (camera.ts `cine =`). */
   blend?: number;
@@ -48,6 +48,7 @@ const _f = new THREE.Vector3();
 const _r = new THREE.Vector3();
 const _u = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const _was = new THREE.Vector3();
 const _s = { x: 0, y: 0, z: 0 };
 const _up = new THREE.Vector3(0, 1, 0);
 
@@ -207,6 +208,7 @@ export class Director {
     this.liveAsk = a;
     if (!a) {
       this.lean = this.leanUp = 0;
+      this.held.set(0, 0);
       this.alone = false;
       return null;
     }
@@ -247,18 +249,35 @@ export class Director {
       this.lean *= k;
       this.leanUp *= k;
     }
+    // (in a talk the drifter is in the picture or out of it from the cut to the end: a thumb cannot lean the lens to where
+    // he would come before the face, or go)
+    const talk = s.facing !== undefined;
+    const out = talk && (this.alone || besideMe(this.hero, this.pose.from));
     if (Math.abs(this.lean) + Math.abs(this.leanUp) > 1e-3) {
-      _d.subVectors(this.pose.from, this.pose.at);
-      const flat = Math.hypot(_d.x, _d.z);
-      const el = Math.max(-0.5, Math.min(1.2, Math.atan2(_d.y, flat) + this.leanUp));
-      const len = _d.length();
-      const h = Math.atan2(_d.x, _d.z) + this.lean;
-      this.pose.from.set(this.pose.at.x + Math.sin(h) * Math.cos(el) * len, this.pose.at.y + Math.sin(el) * len, this.pose.at.z + Math.cos(h) * Math.cos(el) * len);
+      _was.copy(this.pose.from);
+      this.leaned(this.pose);
+      if (talk && !out && (besideMe(this.hero, this.pose.from) || this.mine(this.pose.from, s))) {
+        this.lean = this.held.x;
+        this.leanUp = this.held.y;
+        this.pose.from.copy(_was);
+        this.leaned(this.pose);
+      }
     }
-    // (and it may lean the drifter across the face)
-    if (s.facing !== undefined && !this.alone && this.mine(this.pose.from, s)) this.alone = true;
-    this.pose.alone = this.alone;
+    this.held.set(this.lean, this.leanUp);
+    this.pose.alone = out;
     return this.pose;
+  }
+
+  /** The last lean there was room for. */
+  private held = new THREE.Vector2();
+  /** Turn the lens of `p` round what it looks at, as far as the thumb has it. */
+  private leaned(p: Pose): void {
+    _d.subVectors(p.from, p.at);
+    const flat = Math.hypot(_d.x, _d.z);
+    const el = Math.max(-0.5, Math.min(1.2, Math.atan2(_d.y, flat) + this.leanUp));
+    const len = _d.length();
+    const h = Math.atan2(_d.x, _d.z) + this.lean;
+    p.from.set(p.at.x + Math.sin(h) * Math.cos(el) * len, p.at.y + Math.sin(el) * len, p.at.z + Math.cos(h) * Math.cos(el) * len);
   }
 
   /** In a talk: the drifter is not in the picture. */

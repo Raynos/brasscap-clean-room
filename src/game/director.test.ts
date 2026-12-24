@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
 import { BASE, Director } from './director';
-import { besideMe, covers } from './director-logic';
+import { covers } from './director-logic';
 import { DrawnNear } from './drawn';
 import { talkShot } from './rpg/logic';
 
@@ -176,7 +176,7 @@ describe('a set shot', () => {
     /** Does the drifter, where he is in the picture at all, stand before the face? */
     const hidden = (p: { from: THREE.Vector3; alone?: boolean }) => {
       const far = p.from.distanceTo(new THREE.Vector3(0, 1.6, 0));
-      return !p.alone && !besideMe(d.hero, p.from) && covers(d.hero, p.from, -p.from.x / far, (1.6 - p.from.y) / far, -p.from.z / far, far - 0.1);
+      return !p.alone && covers(d.hero, p.from, -p.from.x / far, (1.6 - p.from.y) / far, -p.from.z / far, far - 0.1);
     };
 
     it.each([402 / 874, 16 / 9])('is a picture of whoever speaks, however near the drifter stands (%f)', (aspect) => {
@@ -202,21 +202,25 @@ describe('a set shot', () => {
       expect(hidden(p)).toBe(false);
     });
 
-    it('and when a thumb leans the lens round behind them', () => {
+    it('nor does a thumb bring the drifter before the face, or make them come and go', () => {
       built();
-      talk(1);
-      let out = false;
-      for (let i = 0; i < 60; i++) {
-        d.thumb(DT, i < 30 ? 0.05 : -0.05, 0);
-        const p = d.setShot(DT)!;
-        expect(hidden(p)).toBe(false);
-        out ||= !!p.alone;
+      for (let z = 0.6; z < 4; z += 0.2) {
+        talk(z);
+        const first = d.setShot(DT)!.alone;
+        const from = d.setShot(DT)!.from.clone();
+        let moved = 0;
+        for (let i = 0; i < 90; i++) {
+          d.thumb(DT, i % 60 < 30 ? 0.05 : -0.05, i % 40 < 20 ? 0.02 : -0.02);
+          const p = d.setShot(DT)!;
+          expect(hidden(p), `${z}`).toBe(false);
+          expect(p.alone, `${z}`).toBe(first);
+          moved = Math.max(moved, p.from.distanceTo(from));
+        }
+        // (it still leans)
+        expect(moved, `${z}`).toBeGreaterThan(0.2);
+        d.drop('talk');
+        d.setShot(DT);
       }
-      expect(out).toBe(true);
-      d.drop('talk');
-      d.setShot(DT);
-      talk(3);
-      expect(d.setShot(DT)!.alone).toBe(false);
     });
   });
 

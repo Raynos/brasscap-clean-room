@@ -10,7 +10,6 @@ import { POIS, poi } from '../world/pois';
 import { OnTheBench } from '../story/sets/bench';
 import { buildWorld } from '../world/world';
 import type { World } from '../world/world-view';
-import { heroAlpha, segDist } from './camera-logic';
 import { NPCS } from './data/npcs';
 import { during, STAGE_PLACES, type Stage, type StagePlace } from './data/town-stages';
 import { Director } from './director';
@@ -141,8 +140,7 @@ describe.skipIf(!hasBake())('every talk', () => {
     const ms = performance.now() - t0;
     for (let i = 0; i < 40; i++) pose = d.setShot(1 / 60)!;
     const eye = pose.from;
-    const off = segDist(eye.x, eye.y, eye.z, p.x, p.y + 0.95, p.z, p.x, p.y + 1.66, p.z) - 0.3;
-    const there = !pose.alone && heroAlpha(off, true) > 0;
+    const there = !pose.alone;
     body.position.set(p.x, p.y, p.z);
     body.rotation.y = Math.atan2(w.x - p.x, w.z - p.z);
     body.updateMatrixWorld(true);
