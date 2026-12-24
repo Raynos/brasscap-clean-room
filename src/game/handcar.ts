@@ -143,7 +143,6 @@ export class Handcar implements System {
     m.box(0.64, DECK + 0.08, 1.12, 0.07, 0.07, 0.2, IRON, 0.4);
     m.cyl(-0.42, DECK, DECK + 0.2, 0.86, 0.1, 0.12, 7, 0x8e9499, 0.5);
     const car = new THREE.Mesh(m.geometry(), rideMaterial());
-    car.frustumCulled = false;
     this.node.add(car);
 
     // ---- the walking beam: a timber on a pivot, a cross handle at each end
@@ -157,19 +156,16 @@ export class Handcar implements System {
     // the rod down to the crank
     b.rod([0.3, -0.04, 0.34], [0.3, -0.62, 0.36], 0.022, 0.022, 4, IRON, 0.45);
     const beamMesh = new THREE.Mesh(b.geometry(), rideMaterial());
-    beamMesh.frustumCulled = false;
     this.beam.add(beamMesh);
     // brass caps on the near handle that catch the light on the beat
     const gl = new MeshBuilder();
     for (const sx of [-1, 1]) gl.blob(sx * 0.47, 0.02, -BEAM, 0.05, 0.05, 0.05, 6, 3, [7, 4.6, 1.4], 0);
     this.glow = new THREE.Mesh(gl.geometry(), rideMaterial());
-    this.glow.frustumCulled = false;
     this.glow.visible = false;
     this.beam.add(this.glow);
     const caps = new MeshBuilder();
     for (const sx of [-1, 1]) caps.blob(sx * 0.47, 0.02, -BEAM, 0.042, 0.042, 0.042, 6, 3, BRASS, 0.6);
     const capMesh = new THREE.Mesh(caps.geometry(), rideMaterial());
-    capMesh.frustumCulled = false;
     this.beam.add(capMesh);
     this.beam.position.set(0, PIVOT, 0);
     this.node.add(this.beam);
@@ -188,7 +184,6 @@ export class Handcar implements System {
         const wheel = new THREE.Mesh(wheelGeo, rideMaterial());
         wheel.position.set(sx * half, WHEEL_R, sz * 0.74);
         wheel.scale.x = sx;
-        wheel.frustumCulled = false;
         this.node.add(wheel);
         this.wheels.push(wheel);
       }

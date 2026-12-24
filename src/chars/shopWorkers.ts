@@ -7,6 +7,7 @@ import { HumanAnim } from './humanAnim';
 import { someone, townSettled } from './folk/town';
 import { lookFor } from './looks';
 import { castsDynamic } from '../render/shadows';
+import { CAST_INDOORS, casting } from './cast';
 import type { WorkSpot } from './townWork';
 import { workTools, type Job } from './workTools';
 import { WORK_SPOTS } from '../world/places/spots';
@@ -106,6 +107,7 @@ export class ShopWorkers {
       // Hold the job clock and both tool grips while the worker ducks.
       person.anim.shelter = alarm;
       if (!fighting || alarm) person.anim.update(alarm ? 0 : dt, alarm ? undefined : eye);
+      if (!(WORK_SPOTS.street as readonly WorkSpot[]).includes(spot)) casting(person.root, d2 < CAST_INDOORS ** 2);
     }
   }
 }

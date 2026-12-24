@@ -9,6 +9,7 @@ import type { Stock } from '../chars/creaturesHerd';
 import type { Fence } from '../physics/fence';
 import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
+import { casting } from '../chars/cast';
 import { castsDynamic, castsFarOnly, castsStatic } from '../render/shadows';
 import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { holdsStanding, stands } from '../render/standing';
@@ -105,6 +106,9 @@ export interface SignStyle {
   border?: string;
   sub?: string;
 }
+
+/** A room casts for a camera this near its bounds, in metres. */
+const ROOM_CASTS = 3;
 
 export class Dresser {
   readonly retire = new Retire();
@@ -918,7 +922,11 @@ export class Dresser {
       if (f.p) {
         f.p.want = want;
         f.p.sees = sees;
-      } else f.o.visible = want;
+      } else {
+        f.o.visible = want;
+        // (a room lies in the shade of its house: what it casts is seen from inside it, or at its door)
+        if (f.d < Infinity && f.o.userData.cost === 'rooms') casting(f.o, dist - f.r < ROOM_CASTS);
+      }
     }
     for (const { o, box, k } of this.stepped) {
       const g = levelAt(k, box.distanceToPoint(cam), this.packs.reach);
