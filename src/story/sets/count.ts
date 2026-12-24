@@ -178,6 +178,28 @@ export class CountSet extends SceneSet {
     this.grade({ eye: 1, exposure: 1, dust: 0, bloom: 0.16, desat: 0.1, sun: [5.2, 4.5, 3.4], sky: [0.92, 0.98, 1.16], ground: [0.74, 0.62, 0.52] });
   }
 
+  /**
+   * Nobody else is on the platform, and nothing that stands about on it: the town's own people, who come and go at the
+   * Halt, a horse, the rail with the lantern on it. Small, not hidden (whoever draws them says when they are seen), looked
+   * for all through the scene, and as they were when it is over.
+   */
+  private sweep(): void {
+    const { scene } = this.g.gfx;
+    const halt = this.spaces.get('halt')!;
+    for (const o of scene.children) {
+      if (o === halt || o === this.lens || o === this.g.player.human.root || this.gone.has(o)) continue;
+      _v.copy(o.position);
+      halt.worldToLocal(_v);
+      if (_v.x < -9 || _v.x > -1.9 || Math.abs(_v.z) > 17 || Math.abs(_v.y - DECK) > 2.2) continue;
+      const was = o.scale.clone();
+      this.gone.add(o);
+      this.after(() => o.scale.copy(was));
+    }
+    // (some are given their own size again as they walk)
+    for (const o of this.gone) o.scale.setScalar(0.0001);
+  }
+  private readonly gone = new Set<THREE.Object3D>();
+
   /** A place on the line, `s` along it. */
   private line(name: string, s: number): THREE.Group {
     const f = trackFrame(s);
