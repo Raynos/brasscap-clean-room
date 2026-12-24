@@ -132,6 +132,7 @@ export class Opening {
     this.mouth = g.world.rail.portals.find((p) => p.out < 0)?.s ?? 527;
     if (mode === 'river') {
       this.wet = true;
+      this.st.cast.ahead?.('sato_bank', lookFor('sato'), 31);
       this.st.later(less(3.4), () => {
         this.st.commit('hand');
       });
@@ -480,6 +481,7 @@ export class Opening {
   /** The hand on the whistle cord. The train is over the river when Bess swings. */
   private hand(): void {
     if (!this.st.play('hand')) return;
+    this.st.cast.ahead('sato_bank', lookFor('sato'), 31);
     for (const m of this.fighters) m.gone = true;
     this.fighters.length = 0;
     this.wet = true;

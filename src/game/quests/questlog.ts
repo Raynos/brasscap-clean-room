@@ -438,6 +438,8 @@ export class QuestLog implements IQuestLog {
       const beat = beatOf(d.progress, npcId);
       if (beat.length) {
         conv.lines.push(...beat);
+        // (told for the first time, it is no moment for his wares: ask him again)
+        if (owed?.has(d.id) || this.talkTarget(d) === npcId) delete conv.shop;
         break;
       }
     }
