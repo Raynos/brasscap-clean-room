@@ -1,6 +1,7 @@
 // The whole game in one object: owns every system and runs the frame.
 import * as THREE from 'three';
 import { bus } from '../core/events';
+import { steadily } from '../core/steady';
 import { input } from '../input';
 import { Physics } from '../physics/physics';
 import { newGfx, type BaseGfx } from '../base/gfx';
@@ -8,6 +9,7 @@ import { tier } from '../base/tier';
 import { SUN_DIR } from '../render/atmosphere';
 import { B } from '../chars/skeleton';
 import { lights } from '../render/lit';
+import { catchDraws } from '../render/net';
 import { FpsCounter } from '../ui/fps';
 import { Hud } from '../ui/hud';
 import { LipMark } from '../ui/lip';
@@ -54,7 +56,9 @@ import { Eye } from './eye';
 import { Vistas } from './vistas';
 import { FightCam } from './fightcam';
 import { Gauge } from './gauge';
-import { guardDevice } from './lost';
+import { cleanAddress, comeBack, guardDevice } from './lost';
+import { backHere, watchHere } from './here';
+import { besideSave, carries, fromTab } from './here-logic';
 import { WorldKeep } from '../render/letgo';
 import { firsts } from '../render/firsts';
 import { Governor } from './governor';
@@ -62,6 +66,7 @@ import type { Handcar } from './handcar';
 import type { QueenHunt } from './queen';
 import type { Ziplines } from './zipline';
 import type { Mission } from './mission';
+import { Nets, Watch, WATCH, type Ticks } from './nets';
 import { Rides } from './rides';
 import { giveRoles } from './roles';
 import { Train, type Car } from './train';
@@ -71,7 +76,7 @@ import { Solids, standingSolids } from '../world/solids';
 import type { RideWorld } from '../world/ride-world';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
-import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
+import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readKept, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { TownStage } from './town-stage';
 import { SetBack } from './setback';
@@ -198,6 +203,13 @@ export class Game {
   /** Ticked every frame with real time, also while paused (menus, minimap). */
   readonly uiSystems: System[] = [];
   private last = 0;
+  /** What a system throws is caught here, and the frame goes on (nets.ts). */
+  readonly nets = new Nets({
+    now: () => performance.now() / 1000,
+    name: (who) => this.nameOf(who),
+    save: () => void this.rpg?.saveNow(),
+    back: (why, must) => void comeBack(this, why, must ? 'must' : 'may'),
+  });
   /** Real seconds this frame took (Dead Eye is timed by the hand, not by the slowed world). */
   realDt = 0;
   frames = 0;
@@ -226,6 +238,7 @@ export class Game {
     show();
     if (entry) await paint();
     g.gfx = newGfx();
+    guardDevice(g);
     g.fps = new FpsCounter(ui, g.gfx);
     performance.mark('boot:graphics');
     if (entry) await paint();
@@ -288,9 +301,9 @@ export class Game {
         }));
     }
     if (!entry) sendPhysics();
-    let here = false;
+    let packed = false;
     const packs = Promise.all([lamps, ahead.then(() => loadPacks(undefined, stageRide, PACK_NAMES.filter((n) => n !== 'lamps')))]);
-    void packs.then(() => (here = true));
+    void packs.then(() => (packed = true));
     const answer = await entry?.answer;
     performance.mark('boot:choice ready');
     if (answer?.what === 'new') history.replaceState(null, '', rideAddress(answer.drifter));
@@ -303,7 +316,7 @@ export class Game {
     const loadRider = async ({ body, look }: Drifter) => {
       try {
         if (staged) await grounded;
-        const { makeFolk } = await import('../chars/folk/folk');
+        const { makeFolk } = await steadily(() => import('../chars/folk/folk'));
         const rider = await makeFolk(body, { tier: g.gfx.tier.name, look, renderer: g.gfx.renderer,
           ride: staged });
         rider.who = 'player';
@@ -399,7 +412,7 @@ export class Game {
         const { assemble } = await import('../world/assemble');
         g.world = assemble(packet, g.terrain, physics, onWorld);
       } else {
-        const { buildWorld } = await import('../world/world');
+        const { buildWorld } = await steadily(() => import('../world/world'));
         g.world = buildWorld(g.terrain, physics, onWorld);
       }
       load.done('world');
@@ -450,8 +463,19 @@ export class Game {
     }
     const storage = defaultStorage();
     if (answer?.what === 'new') deleteSave(storage);
-    const saved = q.has('new') || answer?.what === 'new' ? null : readSave(storage, undefined, g.worldStamp);
+    let saved = q.has('new') || answer?.what === 'new' ? null : readSave(storage, undefined, g.worldStamp);
     const mark = readMark(storage);
+    // back on a fresh page, in the same tab: where he stood, and what the browser would not store
+    // (and Continue on the title, in whatever tab: the same spot too)
+    const here = q.has('back') ? fromTab() : answer?.what === 'continue' ? besideSave() : null;
+    cleanAddress();
+    const kept = carries(here, mark);
+    const carried = kept && readKept(kept, g.worldStamp);
+    if (here && carried) {
+      saved = carried;
+      mark.run = here.run;
+      mark.rev = here.rev;
+    }
     if (answer?.what === 'continue' && !saved?.data) {
       location.replace(location.pathname);
       return g;
@@ -468,7 +492,6 @@ export class Game {
     const drawn = (g.cam.director.drawn = new DrawnNear());
     drawn.add(g.world.group, built);
     g.gfx.keep = new WorldKeep(g.world.group, g.terrain.group);
-    guardDevice(g);
     performance.mark('boot:player');
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', rider.id);
@@ -598,6 +621,8 @@ export class Game {
     g.systems.push(g.unstuck);
     // the saved spot, now every solid is built (the lifts' landing blocks, the mission door): never before
     g.rpg.placeSaved();
+    backHere(g, saved?.stale ? null : here); // (a spot in a world that has changed since is no spot)
+    watchHere(g);
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35, undefined, g.player.vel, 'boot');
@@ -643,7 +668,7 @@ export class Game {
     show();
     await paint();
     // (a line so quick that the world is all but there: a moment more, and the ride begins in it)
-    if (g.late && here) await Promise.race([placement, new Promise((r) => setTimeout(r, MOMENT))]);
+    if (g.late && packed) await Promise.race([placement, new Promise((r) => setTimeout(r, MOMENT))]);
     if (g.late?.near) {
       g.late.begin();
       await arriving;
@@ -651,7 +676,7 @@ export class Game {
     // Pose once using the same simulation and camera as every subsequent
     // frame. The first picture doubles as warm-up. Keep the clock stopped
     // until the GPU has finished it, including when returning to a save.
-    openFrontDoor(g, answer?.what === 'continue');
+    openFrontDoor(g, answer?.what === 'continue' || q.has('back')); // (`back` is out of the address by now)
     // The first pose uses the middle mesh already in the body file. Wait
     // until it is on screen before asking for a close-up of the player.
     const deferNear = body?.pin === null;
@@ -685,7 +710,10 @@ export class Game {
     if (deferNear) body.pin = null;
     (window as unknown as { __bc: unknown }).__bc = { game: g, input, THREE, bus };
     g.last = performance.now();
+    bus.onThrow = g.nets.heard;
+    catchDraws(g.gfx.renderer);
     requestAnimationFrame(g.frame);
+    g.keepWatch();
     performance.mark('boot:ready');
     g.late?.shown();
     // (on a slow line the country comes before whoever is in it)
@@ -722,29 +750,31 @@ export class Game {
         this.uiSystems.splice(this.uiSystems.indexOf(gate), 1);
       } };
       this.uiSystems.push(gate);
-      try {
-        const publish = () => {
-          this.physics.setTerrain(terrain.chunks);
-          // (all of what is near at once only if he stands and waits for it: at one go it was 50 ms of a frame on a slow phone)
-          this.physics.streamTerrain(this.player.pos, this.paused);
-          this.gfx.shadows.farDirty = true;
-        };
-        if (terrain.finishTrack) {
-          await terrain.finishTrack();
+      const publish = () => {
+        this.physics.setTerrain(terrain.chunks);
+        // (all of what is near at once only if he stands and waits for it: at one go it was 50 ms of a frame on a slow phone)
+        this.physics.streamTerrain(this.player.pos, this.paused);
+        this.gfx.shadows.farDirty = true;
+      };
+      // (asked for until it is here: what has come stays, and the gate holds the edge of it meanwhile)
+      for (; terrain.finishGround; ) {
+        try {
+          if (terrain.finishTrack) {
+            await terrain.finishTrack();
+            publish();
+            performance.mark('boot:track');
+          }
+          await built;
+          void finishPacks().then(() => performance.mark('boot:detail'));
+          await terrain.finishGround(() => this.late?.slice ?? (this.waiting ? 40 : 4));
           publish();
-          performance.mark('boot:track');
+          performance.mark('boot:country');
+          this.gfx.keep = new WorldKeep(this.world.group, terrain.group);
+        } catch (error) {
+          console.warn('The rest of the country did not come; asking again', error);
+          if (this.stops.has('terrain')) this.hud.showBanner('Riding in the maps', 'The connection is slow. Still trying');
+          await new Promise((r) => setTimeout(r, 5000));
         }
-        await built;
-        void finishPacks().then(() => performance.mark('boot:detail'));
-        await terrain.finishGround(() => this.late?.slice ?? (this.waiting ? 40 : 4));
-        publish();
-        performance.mark('boot:country');
-        this.gfx.keep = new WorldKeep(this.world.group, terrain.group);
-      } catch (error) {
-        console.error(error);
-        this.stop('terrain', true);
-        this.hud.showBanner('The maps could not load', 'Reconnect and reload to continue', true);
-        return;
       }
       const i = this.uiSystems.indexOf(gate);
       if (i !== -1) this.uiSystems.splice(i, 1);
@@ -772,15 +802,81 @@ export class Game {
   private frame = (now: number): void => {
     requestAnimationFrame(this.frame);
     const t0 = performance.now();
-    const dt = this.advance(now);
-    rankFoes(this.mobs.list, this.gfx.camera, this.realDt);
-    this.gfx.render(dt, this.time + this.drift);
+    let dt = 0;
+    try {
+      dt = this.advance(now);
+      this.nets.fine(this);
+    } catch (e) {
+      this.nets.core(this, e);
+    }
+    this.nets.one(this.parts.ranks, dt);
+    try {
+      this.gfx.render(dt, this.time + this.drift);
+      this.nets.fine(this.gfx);
+      this.pictures++;
+    } catch (e) {
+      this.nets.core(this.gfx, e);
+    }
     input.endFrame();
     const spent = performance.now() - t0;
     this.ms = this.ms * 0.95 + spent * 0.05;
     this.fps.frame(now, spent);
     this.frames++;
   };
+
+  /** Pictures drawn whole: a frame whose drawing threw is not one. */
+  pictures = 0;
+
+  /** The parts of a frame that are no system of their own and that one can play without, each with its own turn in the net. */
+  private readonly parts: Record<'world' | 'effects' | 'lamps' | 'hud' | 'ranks' | 'looks', Ticks> = {
+    world: { update: (dt) => this.world.update(dt, this.gfx.camera.position, !!this.state.getFlag('script:pumps:running')) },
+    effects: { update: (dt) => this.vfx.update(dt, this.gfx.camera, windowHeight(), this.gfx.height / Math.min(devicePixelRatio || 1, this.gfx.tier.maxDpr)) },
+    lamps: { update: (dt) => lights.update(dt, this.gfx.camera.position, this.time, this.realDt) },
+    hud: { update: (dt) => this.hud.update(dt) },
+    ranks: { update: () => rankFoes(this.mobs.list, this.gfx.camera, this.realDt) },
+    looks: {
+      update: (dt) => {
+        this.wardrobe.follow(this.player.human, seenOn(this.state.save));
+        this.player.human.update?.(dt, this.gfx.camera);
+        giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
+      },
+    },
+  };
+
+  /** What something is called here, by the name of the field that holds it. */
+  private nameOf(who: object): string {
+    if (who === this) return 'the frame';
+    for (const from of [this, this.parts, this.rpg]) for (const [k, v] of Object.entries(from ?? {})) if (v === who) return k;
+    const i = this.systems.indexOf(who as System);
+    return i < 0 ? 'something on the screen' : `system ${i}`;
+  }
+
+  /** Looks once a second whether the picture still comes, and asks for a fresh page when it does not (nets.ts). */
+  private keepWatch(): void {
+    const watch = new Watch();
+    const device = (this.gfx.renderer as unknown as { backend: { device?: EventTarget & { queue: { onSubmittedWorkDone(): Promise<unknown> } } } }).backend.device;
+    let owes = false;
+    const paid = (): void => void (owes = false);
+    // (what the card finds wrong it says later, by itself, and drops all it was given with it)
+    let refused = 0;
+    device?.addEventListener('uncapturederror', () => refused++);
+    let dots = devicePixelRatio;
+    setInterval(() => {
+      // (dragged to a screen of other dots the window may keep its size, and then nobody says so)
+      if (dots !== devicePixelRatio) {
+        dots = devicePixelRatio;
+        this.resize();
+      }
+      const shown = document.visibilityState === 'visible';
+      const wrong = watch.look(performance.now(), shown, this.pictures, owes, refused);
+      refused = 0;
+      // (what it refuses may be a small thing: then a fresh page or two must do)
+      if (wrong) comeBack(this, `the picture: ${wrong}`, wrong === 'refused' ? 'may' : 'must');
+      if (owes || !shown || !device) return;
+      owes = true;
+      device.queue.onSubmittedWorkDone().then(paid, paid);
+    }, WATCH.every);
+  }
 
   /** What a frame may spend now on getting ready what is still to come (render/firsts.ts), ms. */
   private room(): number {
@@ -828,10 +924,17 @@ export class Game {
       const p = this.player;
       this.state.update(dt);
       this.cam.look(real);
-      for (const s of this.systems) s.pre?.(dt);
-      p.update(dt, this.cam.yaw);
-      for (const s of this.systems) s.update(dt);
-      this.world.update(dt, this.gfx.camera.position, !!this.state.getFlag('script:pumps:running'));
+      const nets = this.nets;
+      nets.pre(this.systems, dt);
+      // (a fault in his own step must not hold up everybody else's)
+      try {
+        p.update(dt, this.cam.yaw);
+        nets.fine(p);
+      } catch (e) {
+        nets.core(p, e);
+      }
+      nets.update(this.systems, dt);
+      nets.one(this.parts.world, dt);
       this.physics.streamTerrain(p.pos);
       this.physics.step();
       this.cam.update(real, p);
@@ -847,16 +950,15 @@ export class Game {
           c.updateProjectionMatrix();
         }
       }
-      const { height, tier } = this.gfx;
-      this.vfx.update(dt, this.gfx.camera, windowHeight(), height / Math.min(devicePixelRatio || 1, tier.maxDpr));
-      lights.update(dt, this.gfx.camera.position, this.time, real);
+      nets.one(this.parts.effects, dt);
+      nets.one(this.parts.lamps, dt);
     } else if (this.rpg.panels.asking) {
       // the world waits on an answer; the shot of whoever asks still comes on, and the thumb still leans it
       this.cam.look(real);
       this.cam.update(real, this.player);
     }
-    for (const s of this.uiSystems) s.update(real);
-    this.hud.update(real);
+    this.nets.update(this.uiSystems, real);
+    this.nets.one(this.parts.hud, real);
     if (this.titleCam) {
       this.drift += real;
       this.gfx.shadowFocus.copy(this.titleCam(real, this.gfx.camera));
@@ -866,9 +968,7 @@ export class Game {
     const partner = this.rpg.talkPartner;
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
-    this.wardrobe.follow(this.player.human, seenOn(this.state.save));
-    this.player.human.update?.(dt, this.gfx.camera);
-    giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
+    this.nets.one(this.parts.looks, dt);
     return dt;
   }
 }

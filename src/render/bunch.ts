@@ -639,7 +639,8 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
     const o = it.object;
     const b = o.bunch;
     if (crowd && (o as unknown) === crowd.mesh) {
-      if (!many && !shadow) out[n++] = it; // (so that three makes its program)
+      // (so that three makes its program; with nobody in it: who was in the last picture stands elsewhere by now)
+      if (!many && !shadow) crowd.begin(), (out[n++] = it);
       continue;
     }
     if (many && (o as unknown as THREE.SkinnedMesh).isSkinnedMesh && _at.setFromMatrixPosition(o.matrixWorld).distanceTo(_eye) > tier.crowdFrom) {

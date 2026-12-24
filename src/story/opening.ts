@@ -15,7 +15,7 @@ import { lookFor } from '../chars/looks';
 import { atmo } from '../render/atmosphere';
 import { lights, type PointLight } from '../render/lit';
 import { rideSpeed } from '../world/ride-path';
-import { ahead, DOWN_FOR, ducked, FLOOR, IDLE, lost, type OpeningMode, RUN, startS, TELL, WARN } from './opening-logic';
+import { ahead, DOWN_FOR, ducked, FLOOR, IDLE, lost, type OpeningMode, readRoof, ROOF_EVERY, ROOF_FLAG, roofText, RUN, startS, TELL, WARN } from './opening-logic';
 import type { Story } from './story';
 
 const _v = new THREE.Vector3();
@@ -72,6 +72,9 @@ export class Opening {
   private rollCue = false;
   private through = false;
   private fighters: Mob[] = [];
+  /** The lookouts that are down (a bit each, by LOOKOUTS), and since when that and his place were kept in the save (s). */
+  private down = 0;
+  private keptFor = 0;
   private rain: THREE.LineSegments | null = null;
   private flash = 0;
   private strikeIn = 4;
@@ -119,6 +122,9 @@ export class Opening {
     return this.rain?.visible ? (this.on ? 1 : 1 - this.lull) : 0;
   }
 
+  /** Reloaded on the roofs (game/here.ts): the car he was on, where on it, and where the train was. The save has it too, for Continue. */
+  from: { car: Vehicle; at: THREE.Vector3; s: number } | null = null;
+
   start(mode: OpeningMode): void {
     const g = this.g;
     const tr = g.train;
@@ -152,11 +158,23 @@ export class Opening {
     g.cam.cutArm(CLOSE.arm, CLOSE.lift);
     // The train and scenery choose detail before CameraRig's first update.
     // Seed their eye here, or frame one draws the distant train at arm's length.
+    const roof = readRoof(g.state.getFlag(ROOF_FLAG), tr.vehicles.length, tr.path.length);
+    const from = this.from ?? (roof && { car: tr.vehicles[roof.car]!, at: this.inside(tr.vehicles[roof.car]!, new THREE.Vector3(...roof.at)).clone(), s: roof.s });
+    this.down = roof?.down ?? 0;
+    if (from) {
+      tr.jump(from.s);
+      this.put(from.car, from.at);
+      g.player.yaw = from.car.yaw;
+      if (from.car !== last) g.cam.director.cutTo(from.car.yaw, -0.12);
+      // (he has to find his feet first)
+      g.player.iframes = Math.max(g.player.iframes, 3);
+    }
     g.gfx.camera.position.copy(g.player.pos);
-    for (const [car, z] of LOOKOUTS) {
+    for (const [i, [car, z]] of LOOKOUTS.entries()) {
       const v = tr.vehicles[car]!;
+      if (this.down & (1 << i)) continue;
       const m = g.mobs.spawn('tin_cutthroat', 0, v.frame.y, z, Math.PI, { frame: v.frame, camp: 'opening', level: 1, rare: false });
-      if (m) this.fighters.push(m);
+      if (m) this.fighters[i] = m;
     }
     this.hang();
     this.storm(true);
@@ -345,11 +363,11 @@ export class Opening {
       this.urged = true;
       this.st.page.hint('Hold the tender', 'They are coming over the roofs', 4);
     }
-    this.fighters = this.fighters.filter((m) => !m.dead && !m.gone);
-    if (this.fighters.length) {
+    const up = this.fighters.filter((m) => !m.dead && !m.gone);
+    if (up.length) {
       this.lullFor = 0;
       const p = g.player.pos;
-      this.comer ??= this.fighters.reduce((a, b) => (b.wpos.distanceToSquared(p) < a.wpos.distanceToSquared(p) ? b : a));
+      this.comer ??= up.reduce((a, b) => (b.wpos.distanceToSquared(p) < a.wpos.distanceToSquared(p) ? b : a));
       return;
     }
     if ((this.lullFor += dt) < MORE.after || this.more >= MORE.most) return;
@@ -357,7 +375,8 @@ export class Opening {
     this.lullFor = 0;
     const v = g.train.vehicles[MORE.car]!;
     const m = g.mobs.spawn('tin_cutthroat', 0, v.frame.y, MORE.z, 0, { frame: v.frame, camp: 'opening', level: 1, rare: false });
-    if (m) this.fighters.push(m);
+    // (after the three whose places the save keeps)
+    if (m) this.fighters[LOOKOUTS.length + this.more - 1] = m;
   }
 
   /** Runs after the train has carried everybody. */
@@ -385,6 +404,12 @@ export class Opening {
     if (this.st.director.scene) return;
 
     this.fall(dt);
+    if ((this.keptFor += dt) > ROOF_EVERY && this.safeOn) {
+      this.keptFor = 0;
+      this.fighters.forEach((m, i) => { if (m.dead && i < LOOKOUTS.length) this.down |= 1 << i; });
+      const { x, y, z } = this.safe;
+      g.state.setFlag(ROOF_FLAG, roofText({ car: tr.vehicles.indexOf(this.safeOn), at: [x, y, z], s: tr.s, down: this.down }));
+    }
 
     // The train carries an idle rider too. Only their own stick or keys count.
     if (!this.walked && input.moveY > .25) {
@@ -524,7 +549,7 @@ export class Opening {
   /** The hand on the whistle cord. The train is over the river when Bess swings. */
   private hand(): void {
     if (!this.st.play('hand')) return;
-    for (const m of this.fighters) m.gone = true;
+    this.fighters.forEach((m) => (m.gone = true)); // (with holes in it: those that were down)
     this.fighters.length = 0;
     this.wet = true;
   }
@@ -551,6 +576,7 @@ export class Opening {
     this.st.cast.clear();
     this.douse();
     g.train.hold('story', null);
+    delete g.state.save.flags[ROOF_FLAG];
     const pl = g.player;
     pl.anim.stopAll();
     pl.platformVel.set(0, 0, 0);

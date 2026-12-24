@@ -35,10 +35,11 @@ it('stops at a ladder or a lift, and says nothing far from the walk', () => {
   expect(leadOn(path, 0, { x: 40, y: 0, z: 0 })).toBeUndefined();
 });
 
-it.each([[240, 380, 300, 330], [228, 340, 330, 420]])('leads a runner a metre beside the walk through town, %i %i to %i %i', (fx, fz, tx, tz) => {
+// (it was two ways along the river, which nobody could walk: the arrow goes by the ladders there now)
+it.each([[240, 60, 160, 126], [160, 126, 300, 82]])('leads a runner a metre beside the walk through town, %i %i to %i %i', (fx, fz, tx, tz) => {
   const map = new RouteMap(Uint8Array.from(gunzipSync(readFileSync(new URL('../../../public/map/routes.bin', import.meta.url)))).buffer);
   let route = null;
-  for (let y = 0; y < 200 && !route; y += 0.5) route = map.path({ x: fx, y, z: fz }, { x: tx, z: tz });
+  for (let y = 245; y < 262 && !route; y += 0.5) route = map.path({ x: fx, y, z: fz }, { x: tx, z: tz });
   const pts = route!.pts;
   let all = 0;
   let wrong = 0;

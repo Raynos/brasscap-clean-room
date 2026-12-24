@@ -18,14 +18,15 @@ import { RollingView } from '../world/props/rolling-view';
 import { stackPuff, stackSparks, steamJet } from '../world/props/rolling-exhaust';
 import { trackPath } from '../world/layout';
 import { poi } from '../world/pois';
-import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildLoco, buildTender, type VehicleModel } from '../world/props/rolling';
+import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildLoco, buildTender, pitchAt, type VehicleModel } from '../world/props/rolling';
 import type { Path } from '../world/spline';
 import type { Game, System } from './game';
 import type { MobFrame } from './mobs/mob';
 import { MOVE } from './player';
 import { CUT } from './bess-logic';
 import { HUNT, QUEEN } from './queen-logic';
-import { Holds, aloft, heldAcross, overDeck } from './train-hold';
+import { Holds, aloft, edgeOf, heldAcross, overDeck } from './train-hold';
+import { callAt, heardFrom } from './train-call';
 
 /** Query filter: platforms only. */
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
@@ -45,6 +46,8 @@ export interface Vehicle {
   /** Metres it has fallen behind that place, and how fast (Boiler Bess tears the train in two: bess-cut.ts). */
   lag: number;
   lagV: number;
+  /** Off the rails, in the Queen's coils (queen-lift.ts): metres up and out to the left of its place, and turned and rolled, radians. */
+  aloft: { up: number; out: number; turn: number; roll: number };
   /** Where the colliders are now, and where they were a frame ago. */
   pos: THREE.Vector3;
   yaw: number;
@@ -75,6 +78,8 @@ const _t3 = { x: 0, y: 0, z: 0 };
 
 /** How far off the train is, at most, when somebody wakes at Underhalt to get aboard again, metres. */
 const BACK_FROM = 170;
+/** The pace it has when the hunt is taken up again, m/s. */
+const HUNT_PACE = 12.8;
 /** The same for the Halt in the job against Bess: that far back the line is in its tunnel. */
 const HALT_FROM = 200;
 /** How far past the Halt the engine stands, so that the cars are at the platform. */
@@ -126,6 +131,7 @@ export class Train implements System {
   lanternAt: THREE.Vector3 | null = null;
   private fire: PointLight;
   private whistled = -1;
+  private lap = 0;
   private whistleAt: number[] = [];
   private airborneFrom: Vehicle | null = null;
   private struck = 0;
@@ -181,6 +187,11 @@ export class Train implements System {
         );
         this.byCollider.set(col.handle, null as unknown as Vehicle);
       }
+      for (const r of c.m.roofs ?? []) {
+        const at: number[] = [];
+        for (const [x, y] of [...r.half, [r.half[r.half.length - 1]![0], r.y0] as const]) for (const s of [-1, 1]) at.push(s * x, y, (r.z ?? 0) - r.hz, s * x, y, (r.z ?? 0) + r.hz);
+        g.physics.world.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(at))!.setCollisionGroups(GROUPS_PLATFORM).setFriction(1), body);
+      }
       const top = c.m.decks[0]!;
       const v: Vehicle = {
         model: c.m,
@@ -193,13 +204,14 @@ export class Train implements System {
         off: behind + front,
         lag: 0,
         lagV: 0,
+        aloft: { up: 0, out: 0, turn: 0, roll: 0 },
         pos: new THREE.Vector3(),
         yaw: 0,
         ppos: new THREE.Vector3(),
         pyaw: 0,
         tpos: new THREE.Vector3(),
         tyaw: 0,
-        frame: { node, y: top.y, minX: top.minX, maxX: top.maxX, minZ: top.minZ, maxZ: top.maxZ },
+        frame: { node, y: top.y, minX: top.minX, maxX: top.maxX, minZ: top.minZ, maxZ: top.maxZ, falls: top.falls },
       };
       for (let i = 0; i < body.numColliders(); i++) this.byCollider.set(body.collider(i).handle, v);
       this.vehicles.push(v);
@@ -381,12 +393,33 @@ export class Train implements System {
       v.body.setRotation(this.quat(v.yaw), true);
       v.node.position.copy(v.pos);
       v.node.rotation.y = v.yaw;
+      v.node.rotation.z = v.aloft.roll;
     }
     if (on) {
       this.toWorld(on, _d, _w);
       pl.carry(_w.x, _w.y, _w.z, 0);
       this.g.physics.streamTerrain(pl.pos, true);
     }
+  }
+
+  /** Set somebody down on a car as the train stood when they left it (a page begun again, here.ts): no leap, no scene. */
+  seat(v: Vehicle, local: THREE.Vector3, s: number, speed: number): void {
+    const pl = this.g.player;
+    this.riding = null;
+    this.jump(s);
+    // (the first frame would else put the cars where they are a step later, and leave him behind by it)
+    this.settled = true;
+    this.speed = speed;
+    this.toWorld(v, local, _w);
+    this.g.physics.streamTerrain(_w, true);
+    pl.placeUnchecked(_w.x, _w.y + 0.03, _w.z);
+    pl.platformVel.set(0, 0, 0);
+    pl.ghost = false;
+    pl.mode = 'move';
+    pl.grounded = true;
+    this.riding = v;
+    this.toLocal(v, pl.pos, this.safe);
+    this.safeOn = v;
   }
 
   get owned(): boolean {
@@ -452,6 +485,19 @@ export class Train implements System {
 
   private get haltStop(): number {
     return this.wrap(this.haltS + HALT_PAST);
+  }
+
+  /** Whoever died in the Queen's hunt wakes aboard, at `s` along the line, and it does not go back for them. */
+  goOn(s: number): void {
+    this.returning = null;
+    this.hold('underhalt', null);
+    this.jump(s);
+    this.speed = HUNT_PACE;
+  }
+
+  /** So many of the coach's four lamps are out. */
+  lampsOut(n: number): void {
+    this.rolling.out = n;
   }
 
   /** Where the train stops for a lost rider, and how far short of it is out of sight. */
@@ -535,6 +581,12 @@ export class Train implements System {
     const l = Math.hypot(dx, dz) || 1;
     v.tyaw = Math.atan2(dx, dz);
     v.tpos.set(_p[0] - (dx / l) * v.za, (_p[1] + _q[1]) / 2, _p[2] - (dz / l) * v.za);
+    const a = v.aloft;
+    if (a.up === 0 && a.out === 0) return;
+    v.tpos.x += (dz / l) * a.out;
+    v.tpos.z -= (dx / l) * a.out;
+    v.tpos.y += a.up;
+    v.tyaw += a.turn;
   }
 
   toLocal(v: Vehicle, w: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
@@ -598,6 +650,27 @@ export class Train implements System {
     return 'end';
   }
 
+  /** Boots on a moving car go as far as the edge one sees, and no further; pushed against, it is felt. (A jump still leaves.) */
+  private holdToEdge(v: Vehicle, dt: number): void {
+    const pl = this.g.player;
+    this.edgeT -= dt;
+    if (this.speed < 3 || this.driving || pl.ghost) return;
+    const l = this.safe;
+    const deck = this.deckOf(v);
+    const x = deck && l.z > deck.minZ && l.z < deck.maxZ && Math.abs(l.y - deck.y - pitchAt(deck, l.x)) < 0.25 ? edgeOf(l.x, deck) : l.x;
+    if (x === l.x) return;
+    // (one that comes down from a jump outside the line is brought in, not put in)
+    l.x += THREE.MathUtils.clamp(x - l.x, -9 * dt, 9 * dt);
+    l.y = Math.max(l.y, deck!.y + pitchAt(deck!, l.x));
+    this.toWorld(v, l, _w);
+    pl.carry(_w.x, _w.y, _w.z, 0);
+    if (this.edgeT > 0) return;
+    this.edgeT = 0.7;
+    this.g.cam.shake(0.12);
+    this.g.vfx.dust(this.toWorld(v, _v.set(l.x + Math.sign(l.x) * 0.25, l.y, l.z), _w), 0.5);
+  }
+  private edgeT = 0;
+
   /** The deck of a car the rider last stood on. */
   private deckOf(v: Vehicle) {
     const l = this.safe;
@@ -632,7 +705,7 @@ export class Train implements System {
     const next = this.vehicles[this.vehicles.indexOf(v) - dir];
     if (!next || !next.model.decks.length) return false;
     // (torn apart: a stride takes so much of a gap and no more)
-    if (Math.abs(next.lag - v.lag) > CUT.leap) return false;
+    if (Math.abs(next.lag - v.lag) > CUT.leap || Math.abs(next.aloft.up - v.aloft.up) > 1) return false;
     // roof to roof where there is one at about this height, else whatever the near end offers
     const ds = next.model.decks;
     let to = ds[0]!;
@@ -777,6 +850,23 @@ export class Train implements System {
   /** Another whistle on her than the one she was built with (extras/wants.ts): true if it has sounded. */
   tune: ((at: THREE.Vector3) => boolean) | null = null;
 
+  /** The cord at one of her places on the line, as it is heard where the drifter is (train-call.ts). */
+  private calls(i: number, ear: THREE.Vector3): void {
+    const { g } = this;
+    this.toWorld(this.loco, _v.set(...this.loco.model.whistle!), _w);
+    const d = _w.distanceTo(ear);
+    const home = g.state.save.quests.mq13?.state === 'done';
+    const call = callAt(i, this.whistleAt.length, this.lap, d, home);
+    // (hers to pull, whoever hears it; and far off she is not heard under rock, nor into a scene)
+    if (d < 250 && call !== 'four') this.pull();
+    else if (call && !g.story?.director.scene && g.terrain.heightAt(ear.x, ear.z) - ear.y < 10) {
+      const at = heardFrom(new THREE.Vector3(), _w, ear);
+      if (call === 'four' && g.story) g.story.signal(at);
+      else g.sound.cue('whistle', at);
+    }
+    if (i === 0) g.sound.cue('train_bell', _w);
+  }
+
   /** Pull the whistle cord. */
   pull(): void {
     this.toWorld(this.loco, _v.set(...this.loco.model.whistle!), _w);
@@ -797,6 +887,7 @@ export class Train implements System {
       v.yaw = v.tyaw;
       v.node.position.copy(v.pos);
       v.node.rotation.y = v.yaw;
+      v.node.rotation.z = v.aloft.roll;
     }
     if (was && pl.mode !== 'dead') {
       const dyaw = Math.atan2(Math.sin(was.yaw - was.pyaw), Math.cos(was.yaw - was.pyaw));
@@ -834,6 +925,7 @@ export class Train implements System {
       this.hopT -= dt;
       // (a hop leaves the car: nothing is underfoot until it lands)
       if (this.hopT <= 0 && this.hopAcross(on)) on = null;
+      else this.holdToEdge(on, dt);
     } else if (this.riding && (how = this.railed(this.riding))) {
       // walked, rolled or was knocked over the side at speed: the roof keeps its rider (a jump still leaves).
       // Held to the edge, not stopped: they still go along it.
@@ -844,7 +936,13 @@ export class Train implements System {
     if (on && how) {
       this.toLocal(on, pl.pos, _v);
       // (along an end as far as the deck goes and no further: past its corner he walked on over nothing)
+      // (nor along a side further than the car is under them: off the engine's he walked on in the air, past her lamp)
       this.toWorld(on, how === 'side' ? _v.set(this.safe.x, this.safe.y, _v.z) : _v.set(heldAcross(_v.x, this.safe.x, this.deckOf(on)), this.safe.y, this.safe.z), _w);
+      if (how === 'side') {
+        const along = _v.z;
+        if (this.under(_w) === on) this.safe.z = along;
+        else this.toWorld(on, this.safe, _w);
+      }
       pl.carry(_w.x, _w.y, _w.z, 0);
       pl.vel.y = 0;
       pl.impulse.set(0, 0, 0);
@@ -1070,8 +1168,8 @@ export class Train implements System {
       const d = this.wrap(at - s0);
       if (d <= ds + 0.001 && this.whistled !== i) {
         this.whistled = i;
-        this.pull();
-        if (i === 0) g.sound.cue('train_bell', _w);
+        if (i === 0) this.lap++;
+        this.calls(i, pl.pos);
       }
     }
 

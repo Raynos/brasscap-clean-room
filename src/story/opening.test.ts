@@ -3,14 +3,20 @@ import { Opening } from './opening';
 import { input } from '../input';
 import { trackPath } from '../world/layout';
 import { BLOWN, FAST, HOLD, pace, REACH, RUN as RANGE, runAt } from './chase-logic';
-import { ahead, CAUGHT, ducked, lost, openingFor, RUN, startS, TO_TUNNEL } from './opening-logic';
-import { CALLS, callAt, COUNT } from './roll';
+import { ahead, CAUGHT, ducked, lost, openingFor, readRoof, roofText, RUN, startS, TO_TUNNEL } from './opening-logic';
+import { CALLS, callAt, COUNT, FOUR } from './roll';
 import { lineSecs } from './script';
 import { LIFT } from './sets/marks';
 import { liftSpeed } from '../game/rides';
 import { LONG_DROP } from '../world/places/canyon';
 
 describe('the opening', () => {
+  it('keeps the roof he stands on in the save, and believes no nonsense there', () => {
+    const roof = { car: 3, at: [0.25, 4.1, -2.5] as [number, number, number], s: 812.4, down: 5 };
+    expect(readRoof(roofText(roof), 8, 900)).toEqual(roof);
+    for (const bad of [undefined, 3, '', 'x', '3 0 0', '9 0 4 0 100 0', '-1 0 4 0 100 0', '1.5 0 4 0 100 0', '3 NaN 4 0 100 0', '3 0 4 0 -5 0', '3 0 4 0 1e9 0', '3 0 4 0 100 -1']) expect(readRoof(bad, 8, 900)).toBeNull();
+  });
+
   it.each([2,4])('times the button to a usable roll on a roof, never on a low deck (y=%i)', y => {
     const hint = vi.fn(), hush = vi.fn(), bark = vi.fn();
     const car = {off:0,model:{kind:'coach'}};
@@ -71,7 +77,7 @@ describe('the opening', () => {
       g: {
         world: { rail: { portals: [] } }, train: { vehicles: Array(8).fill(car), hold() {}, jump() {}, path: { length: 900 } },
         player: { pos }, gfx: { camera: { position: { copy } } }, cam: { cutArm }, terrain: {}, mobs: { spawn() {} },
-        hud: { root: { classList: {contains: () => true} } },
+        hud: { root: { classList: {contains: () => true} } }, state: { getFlag() {} },
       },
       st: { signal() {}, keyName: () => 'Walk', page: { black, hint() {} }, later, bringFirst: async () => {}, cast: { bring } },
       put() {}, hang() {}, storm() {},
@@ -203,15 +209,15 @@ describe('the foreman', () => {
 describe('the count', () => {
   it('gives every name its turn, once, and leaves yours for last', () => {
     expect(CALLS.length).toBe(60);
-    CALLS.forEach((c, i) => { if (i) expect(c.t).toBeCloseTo(CALLS[i - 1]!.t + CALLS[i - 1]!.secs, 5); });
+    CALLS.forEach((c, i) => { if (i) expect(c.t).toBeCloseTo(CALLS[i - 1]!.t + CALLS[i - 1]!.secs + (i === 59 ? FOUR.secs : 0), 5); });
     expect(callAt(0)).toEqual({ n: 0, call: null });
     expect(callAt(COUNT.sam + 0.1).call?.who.name).toBe('Samuel Reddick');
     expect(callAt(COUNT.length).n).toBe(60);
     expect(CALLS.filter((c) => c.by === 'sato').length).toBe(11);
     // nobody answers for the eleven, and there is room to hear that
     for (const c of CALLS.filter((c) => c.who.dead)) expect(c.secs - lineSecs(c.say!), c.who.name).toBeGreaterThanOrEqual(1.3);
-    // a little over a minute: long enough to feel, short enough to stay for
-    expect(COUNT.length).toBeGreaterThan(50);
-    expect(COUNT.length).toBeLessThan(80);
+    // two minutes: fifteen who answer, and eleven who do not (count.test.ts)
+    expect(COUNT.length).toBeGreaterThan(90);
+    expect(COUNT.length).toBeLessThan(135);
   });
 });

@@ -82,6 +82,8 @@ export class RollingView {
   private readonly lamps;
   private lastState = '';
   private far = false;
+  /** How many of the coach's lamps are out, from the front one back: something has gone over it. */
+  out = 0;
   constructor(private readonly g: Game, private readonly cars: Vehicle[]) {
     this.suspension = new Suspension(cars);
     this.coach = cars.find(v => v.model.coach)!;
@@ -138,7 +140,7 @@ export class RollingView {
     for (let i = 0; i < this.lamps.length; i++) {
       const p = this.lamps[i], lamp = interior.lamps[i];
       p.ttl = p.life;
-      p.intensity = dark ? 0.93 : 0.36;
+      p.intensity = i < this.out ? 0 : dark ? 0.93 : 0.36;
       if (this.far) p.pos.y = -9999;
       else {
         p.pos.set(0, -0.35, 0).applyMatrix4(lamp.matrix);

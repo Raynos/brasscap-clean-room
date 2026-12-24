@@ -1,6 +1,7 @@
 // The story's page: subtitles, black, a hold to skip, the one tap, the book
 // Amos writes in, the page of the ledger, and the roll. Drawing only: the
 // director and story.ts say what is on it. Ticked on the clock, not the game's.
+import { bookOf, BY, MADE_WITH, TITLE } from './credits';
 import './story.css';
 import { input } from '../input';
 import { icon } from '../ui/icons';
@@ -68,6 +69,7 @@ export class StoryPage {
   held(on: boolean, yields = false): void {
     this.root.classList.toggle('yields', on && yields);
     if (!on) this.uncard();
+    if (!on) this.clear(false);
     if (on === this.isHeld) return;
     this.isHeld = on;
     this.root.classList.toggle('held', on);
@@ -76,6 +78,14 @@ export class StoryPage {
     this.pressed = false;
     if (on) this.el.skip.querySelector('span')!.textContent = hintDevice(input.device, this.hud) === 'kbm' ? 'Hold Space to skip' : 'Hold to skip';
   }
+
+  /** Not even the skip over a picture that is held (it still answers). */
+  clear(on: boolean): void {
+    if (on === this.isClear) return;
+    this.isClear = on;
+    this.root.classList.toggle('clear', on);
+  }
+  private isClear = false;
 
   /** A free scene has the lens: the HUD is out of the picture, but every button still answers. */
   soft(on: boolean): void {
@@ -361,6 +371,45 @@ export class StoryPage {
 
   // ---------------------------------------------------------------- the roll
 
+  /** The credits, `u` of the way by (0 to 1), over whatever is in the picture; null puts them away. */
+  credits(u: number | null, you = ''): void {
+    if (u === null) {
+      this.bill?.remove();
+      this.bill = null;
+      return;
+    }
+    if (!this.bill) {
+      const add = (to: HTMLElement, tag: string, cls: string, text = ''): HTMLElement => {
+        const e = document.createElement(tag);
+        e.className = cls;
+        e.textContent = text;
+        to.append(e);
+        return e;
+      };
+      const box = document.createElement('div');
+      box.className = 'credits';
+      const col = add(box, 'div', 'col');
+      const { home, crew } = bookOf(you);
+      add(col, 'p', 'title', TITLE);
+      if (BY) add(col, 'p', 'by', BY);
+      add(col, 'p', 'head', 'Home');
+      const h = add(col, 'div', 'home');
+      for (const n of home) add(h, 'p', '', n);
+      add(col, 'p', 'head', 'And on the hill');
+      const c = add(col, 'div', 'crew');
+      for (const n of crew) add(c, 'p', '', n);
+      const m = add(col, 'div', 'made');
+      for (const l of MADE_WITH) add(m, 'p', '', l);
+      this.root.prepend(box);
+      this.bill = box;
+    }
+    const col = this.bill.firstElementChild as HTMLElement;
+    const all = this.bill.clientHeight + col.offsetHeight;
+    col.style.transform = `translate3d(0,${(this.bill.clientHeight - all * u).toFixed(1)}px,0)`;
+    this.bill.style.opacity = String(Math.min(1, u * 25, (1 - u) * 25));
+  }
+  private bill: HTMLElement | null = null;
+
   /** The count, `t` seconds in; null puts it away. */
   roll(t: number | null, name = ''): void {
     const r = this.el.roll;
@@ -379,7 +428,8 @@ export class StoryPage {
     up!.className = `up${call?.by ? '' : ' soft'}${call?.who.dead ? ' quiet' : ''}`;
     up!.textContent = call ? call.who.name : '';
     // (the dead get their own line from Sato, under the name, when the name has been said)
-    trade!.textContent = !call ? '' : call.who.dead ? (t > call.t + 0.7 ? call.who.line : '') : call.who.trade;
+    const here = !!call?.answer && t > call.t + call.answer.at;
+    trade!.textContent = !call ? '' : here ? 'Here.' : call.who.dead ? (t > call.t + 0.7 ? call.who.line : '') : call.who.trade;
     n!.textContent = k ? `${k} of ${COUNT.names}` : '';
   }
 }

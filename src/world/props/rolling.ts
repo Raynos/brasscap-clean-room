@@ -20,6 +20,20 @@ export interface Deck {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** How the surface falls away from the middle, where it does: [metres out, height over `y`], from the middle outward. */
+  falls?: readonly (readonly [number, number])[];
+}
+
+/** Height of a deck's surface over its `y`, `x` metres out from the middle: 0, or less down the pitch of a roof. */
+export function pitchAt(d: { falls?: Deck['falls'] }, x: number): number {
+  const f = d.falls;
+  if (!f) return 0;
+  const a = Math.abs(x);
+  for (let i = 1; i < f.length; i++) {
+    const [x0, y0] = f[i - 1]!, [x1, y1] = f[i]!;
+    if (a <= x1) return a <= x0 ? y0 : y0 + ((y1 - y0) * (a - x0)) / (x1 - x0);
+  }
+  return f[f.length - 1]![1];
 }
 
 export interface VehicleModel {
@@ -29,6 +43,8 @@ export interface VehicleModel {
   length: number;
   /** Solid boxes: centre and half extents. */
   boxes: { c: [number, number, number]; h: [number, number, number] }[];
+  /** Solid roofs that are not flat: half the outline from the middle out (x, y), its underside, and its middle and half its length along the car. */
+  roofs?: { half: readonly (readonly [number, number])[]; y0: number; z?: number; hz: number }[];
   /** Where feet can stand, highest first. */
   decks: Deck[];
   /** Where a hop aboard lands. */
@@ -302,16 +318,20 @@ export function buildLoco(): VehicleModel {
     kind: 'loco',
     length: 9.8,
     boxes: [
-      { c: [0, 2.2, 2.2], h: [1.02, 1.05, 3.0] },
+      { c: [0, 1.775, 2.1], h: [0.95, 0.625, 2.9] },
       { c: [0, 0.75, 5.9], h: [1.0, 0.6, 0.8] },
       // the cab is hollow: floor, roof, sides and the front sheet either side of the boiler
       { c: [0, 1.4, -1.9], h: [1.43, 0.15, 1.5] },
-      { c: [0, 3.84, -1.9], h: [1.62, 0.12, 1.4] },
       { c: [1.43, 2.5, -1.75], h: [0.06, 1.22, 1.05] },
       { c: [-1.43, 2.5, -1.75], h: [0.06, 1.22, 1.05] },
       { c: [0, 2.6, -0.76], h: [1.43, 1.25, 0.08] },
     ],
-    decks: [{ y: 3.95, minX: -1.3, maxX: 1.3, minZ: -3.2, maxZ: -0.5 }],
+    // (as round as the boiler and as pitched as the cab's roof are drawn)
+    roofs: [
+      { half: [[0, 3.22], [0.45, 3.08], [0.75, 2.82], [0.95, 2.4]], y0: 2.3, z: 2.1, hz: 2.9 },
+      { half: [[0, 3.94], [0.92, 3.84], [1.55, 3.6]], y0: 3.52, z: -1.9, hz: 1.4 },
+    ],
+    decks: [{ y: 3.95, minX: -1.3, maxX: 1.3, minZ: -3.2, maxZ: -0.5, falls: [[0, 0], [0.92, -0.1], [1.55, -0.34]] }],
     // the footplate between cab and tender: the only way in is past the tender's shoulder
     board: [0, 1.6, -3.75],
     stack: [0, BY + BR + 1.75, 4.55],
@@ -464,7 +484,7 @@ export function buildTender(): VehicleModel {
     kind: 'tender',
     length: L,
     boxes: [
-      { c: [0, 1.85, -0.5], h: [1.42, 0.9, L / 2 - 0.5] },
+      { c: [0, 1.85, -0.425], h: [1.42, 0.9, L / 2 - 0.575] },
       // the footplate that reaches across to the cab
       { c: [0, 1.3, L / 2 - 0.35], h: [1.3, 0.26, 0.5] },
     ],
@@ -624,8 +644,10 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1, panels?: MeshBuilde
     kind: 'boxcar',
     brakeWheel: brake,
     length: L,
-    boxes: [{ c: [0, (Y0 + peak + 0.08) / 2, 0], h: [W / 2 + 0.02, (peak + 0.08 - Y0) / 2, BL / 2] }],
-    decks: [{ y: peak + 0.09, minX: -1.25, maxX: 1.25, minZ: -BL / 2, maxZ: BL / 2 }],
+    // (the roof is as solid as it is drawn: a flat lid at the height of the walk held boots up on the air over its eaves)
+    boxes: [{ c: [0, (Y0 + Y1) / 2, 0], h: [W / 2 + 0.02, (Y1 - Y0) / 2, BL / 2] }],
+    roofs: [{ half: [[0.29, peak + 0.08], [W / 2 + 0.02, Y1 + 0.03]], y0: Y1 - 0.2, hz: BL / 2 }],
+    decks: [{ y: peak + 0.09, minX: -1.25, maxX: 1.25, minZ: -BL / 2, maxZ: BL / 2, falls: [[0.29, 0], [W / 2 + 0.02, Y1 - peak - 0.06]] }],
     board: [0, peak + 0.12, 0],
   });
 }
@@ -638,6 +660,8 @@ export function buildFlatcar(seed = 1): VehicleModel {
   const NP = 22;
   const DL = L - 0.6;
   m.box(0, 1.155, 0, W, 0.077, DL, 0x3b2c2a);
+  // the end sills, out to where boots find a footing between the cars
+  for (const e of [-1, 1]) m.box(0, 1.125, e * (DL / 2 + 0.18), W - 0.1, 0.14, 0.36, shade(TIMBER, 0.8), 0);
   for (let i = 0; i < NP; i++) {
     m.push().translate(0, 1.204, -DL / 2 + (i + 0.5) * DL / NP).rotate(0, Math.PI / 2, 0);
     plank(m, DL / NP - 0.013, W, seed * 3.3 + i * 1.3, 0x805d42);
@@ -700,7 +724,8 @@ export function buildFlatcar(seed = 1): VehicleModel {
     for (let i = -1; i <= 1; i++) strip(m, x + i * 0.141, 1.773, z, 0.014, i ? 0.495 : 0.608, 0x31262b, TIMBER);
     m.loft([{ p: [x + 0.086, 1.771, z + 0.093], rx: 0.046, rz: 0.046, col: TIMBER },
       { p: [x + 0.086, 1.788, z + 0.093], rx: 0.039, rz: 0.039, col: 0xa48059 }], 5, false);
-    boxes.push({ c: [x, 1.485, z], h: [0.33, 0.285, 0.33] });
+    // (a square as wide as the round of it had corners in the air)
+    boxes.push({ c: [x, 1.485, z], h: [0.28, 0.285, 0.28] });
   }
   return finish(m, {
     kind: 'flatcar',
@@ -725,11 +750,13 @@ export function buildCoach(color: Col = 0x2f4a3a, seed = 1, home = false): Vehic
     kind: 'coach',
     length: L,
     boxes: [
-      { c: [0, (Y0 + Y1 + 0.6) / 2, 0], h: [W / 2 + 0.02, (Y1 + 0.6 - Y0) / 2, BL / 2] },
-      { c: [0, 1.06, 0], h: [W / 2 - 0.1, 0.13, L / 2 + 0.1] },
+      // (the raised middle of the roof ends at its brass rail, and the eaves lie a step below)
+      { c: [0, (Y0 + Y1 + 0.6) / 2, 0], h: [1.02, (Y1 + 0.6 - Y0) / 2, BL / 2] },
+      { c: [0, (Y0 + Y1 + 0.13) / 2, 0], h: [W / 2 + 0.02, (Y1 + 0.13 - Y0) / 2, BL / 2] },
+      { c: [0, 1.06, 0], h: [W / 2 - 0.1, 0.13, L / 2] },
     ],
     decks: [
-      { y: Y1 + 0.61, minX: -0.8, maxX: 0.8, minZ: -BL / 2, maxZ: BL / 2 },
+      { y: Y1 + 0.61, minX: -0.9, maxX: 0.9, minZ: -BL / 2, maxZ: BL / 2 },
       { y: 1.2, minX: -1.3, maxX: 1.3, minZ: BL / 2, maxZ: L / 2 - 0.3 },
       { y: 1.2, minX: -1.3, maxX: 1.3, minZ: -L / 2 + 0.3, maxZ: -BL / 2 },
     ],
@@ -848,7 +875,7 @@ export function buildCaboose(): VehicleModel {
     boxes: [
       { c: [0, (Y0 + Y1 + 0.2) / 2, 0], h: [W / 2 + 0.02, (Y1 + 0.2 - Y0) / 2, BL / 2] },
       { c: [0, Y1 + 0.6, 0.2], h: [0.98, 0.5, 0.98] },
-      { c: [0, 1.06, 0], h: [W / 2 - 0.1, 0.13, L / 2 + 0.1] },
+      { c: [0, 1.06, 0], h: [W / 2 - 0.1, 0.13, L / 2] },
     ],
     decks: [
       { y: Y1 + 0.14, minX: -1.3, maxX: 1.3, minZ: -BL / 2, maxZ: BL / 2 },

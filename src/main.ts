@@ -5,6 +5,14 @@ import { prepareSurfaces } from './base/surfaces';
 import { entryTitle } from './game/entry';
 import { LOAD_STAGES } from './game/front-logic';
 import { watchLine } from './title/title-line';
+import { fromTab, goesOn } from './game/here-logic';
+import { isPlayers } from './game/governor-logic';
+import { failedToStart, sayWhenWaiting } from './game/lost-card';
+import { slotSnapshot, titleSlot } from './game/rules/slot';
+
+// Reloaded in play, or brought back by the browser: straight back into it, not to the title.
+const on = goesOn(location.pathname, location.search, fromTab(), titleSlot(slotSnapshot()).hasSave);
+if (on) history.replaceState(history.state, '', on);
 
 const q = new URLSearchParams(location.search);
 
@@ -14,6 +22,7 @@ function fail(e: unknown): void {
   document.body.insertAdjacentHTML('beforeend', `<pre style="color:#f88;position:fixed;top:0;left:0;z-index:99;white-space:pre-wrap;font:11px monospace">${msg}</pre>`);
 }
 
+sayWhenWaiting();
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const root = document.getElementById('ui') as HTMLElement;
 const entry = !q.has('cam') && !q.has('show') ? entryTitle(root) : undefined;
@@ -49,12 +58,13 @@ if (q.has('cam') || q.has('show')) {
     .then(() => document.head.append(Object.assign(document.createElement('link'), { rel: 'icon', type: 'image/png', sizes: '512x512', href: import.meta.env.BASE_URL + 'icon-512.png' })))
     .then(() => (q.has('people') ? import('./debug/people') : undefined))
     .then(() => (q.has('foes') ? import('./debug/foes') : undefined))
-    .catch(async (e) => {
+    .catch((e) => {
       hush();
-      // (soon after the graphics chip was taken away: a card and a button, not a page of code)
+      // (a player is told in words and the page loads again by itself; a tool gets the page of code)
       entry?.screen.close();
-      const { lostAtBoot } = await import('./game/lost');
-      if (lostAtBoot()) console.error(e);
-      else fail(e);
+      if (isPlayers(location.search)) {
+        console.error(e);
+        failedToStart();
+      } else fail(e);
     });
 }

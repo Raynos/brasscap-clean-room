@@ -1,6 +1,7 @@
 // The packs: every model made in art/ and brought in by tools/packs/make.mjs. What a piece is (its
 // size, its colliders, its lamps) is in the .json beside this and always known, so a test needs no
 // download to place one; its shape is in public/packs/<pack>.pack, fetched before the world is built.
+import { steady } from '../../core/steady';
 import * as THREE from 'three';
 import { packLength, unpack, type Run } from './pack-bytes';
 import { firstLevel, splitPacks } from './ride-detail';
@@ -84,9 +85,10 @@ export function giveShapes(pack: string, raw: ArrayBuffer): void {
 }
 
 async function fetchPack(url: string) {
-  const r = await fetch(url);
-  if (!r.ok || !r.body) throw new Error(`${r.status}`);
-  return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  return steady(url, async (r) => {
+    if (!r.body) throw new Error(`${url}: empty`);
+    return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  });
 }
 
 /** The levels in one of a pack's three files, in the order they are written there: all of them, the ride's, or the close ones that come after it. */

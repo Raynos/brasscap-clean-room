@@ -35,7 +35,7 @@ const FOES = {
   thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'], floor: 246 },
   lou: { id: 'elite_lariat_lou', lvl: 13, at: [370, 18, 226, 2.8], story: 'mq06' },
   bess: { id: 'boss_bess', lvl: 11, train: 7, story: 'mq08', steps: 2, crew: true },
-  queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 3 },
+  queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 2, tonic: 'tonic_strong' },
 };
 
 /** By name: the moments in which there is most to draw. */
@@ -80,7 +80,7 @@ try {
       await P.open(`play&bosses=all&opening=none&lvl=${F.lvl}&gear${gear}`);
       await P.eval(KIT);
       await P.eval(STORY);
-      await P.eval(`(() => { const g = __bc.game; ${F.story ? `__story('${F.story}', true); for (let i = 0; i < ${F.steps ?? 0}; i++) g.rpg.quests.advance('${F.story}');` : ''} for (const f of ${JSON.stringify(F.flags ?? [])}) g.state.setFlag(f, 1); g.state.save.level = ${F.lvl}; g.state.revive(1); g.state.giveItem('tonic_small', 6); window.__D = { t0: 0, T: 0, wait: 0, longest: 0, waitAt: '', dead: false, deaths: 0, min: 1, kinds: {}, up: 0, seen: 0, under: 0, shut: 0, hits: 0, dmg: [], falls: 0, waits: [], hp: [] }; return 1; })()`);
+      await P.eval(`(() => { const g = __bc.game; ${F.story ? `__story('${F.story}', true); for (let i = 0; i < ${F.steps ?? 0}; i++) g.rpg.quests.advance('${F.story}');` : ''} for (const f of ${JSON.stringify(F.flags ?? [])}) g.state.setFlag(f, 1); g.state.save.level = ${F.lvl}; g.state.revive(1); g.state.giveItem('tonic_small', 6); ${F.tonic ? `g.state.giveItem('${F.tonic}', 5);` : ''} window.__D = { t0: 0, T: 0, wait: 0, longest: 0, waitAt: '', dead: false, deaths: 0, min: 1, kinds: {}, up: 0, seen: 0, under: 0, shut: 0, hits: 0, dmg: [], falls: 0, waits: [], hp: [] }; return 1; })()`);
       if (F.at) await P.eval(`(async () => { const k = __k; __bc.game.physics.ensureTerrain({ x: ${F.at[0]}, y: ${F.at[1]}, z: ${F.at[2]} }); k.at(${F.at.join(',')}); })()`);
       else await P.eval(`(() => { const g = __bc.game, v = g.train.vehicles[${F.train}]; g.player.teleport(v.pos.x, v.pos.y + 4.6, v.pos.z, v.yaw, true); g.cam.yaw = v.yaw; return 1; })()`);
       await P.eval(`(() => { const g = __bc.game, k = __k, D = __D, T = __bc.THREE, v = new T.Vector3(), w = new T.Vector3(); let seat = ${F.train ?? -1};
@@ -90,6 +90,7 @@ try {
           const b = D.boss(), p = g.player.pos;
           if (b && !D.on) { D.on = true; D.t0 = D.T; b.setAggro(true); b.alerted = true; }
           // the bosses' own shots (game/boss-stage.ts): an intro is watched, and the last blow is pressed as somebody new would
+          const LS = g.queen?.lift?.state; if (LS && LS !== D.ls) { D.ls = LS; (D.stage ??= []).push(['lift ' + LS, +(D.T - (D.t0 ?? 0)).toFixed(1)]); }
           const S = g.bossStage?.playing;
           ${SPEED && WILD[name] ? `const Y = ${PIECE[name]}; D.did ??= {}; ${Object.entries(WILD[name]).map(([k, on]) => `if (!D.did.${k} && (${on})) { D.did.${k} = 1; D.wild = '${k}'; return false; }`).join(' ')}` : ''}
           if (S) { D.stage ??= []; const n = S.boss + ':' + S.phase; if (D.stage.at(-1)?.[0] !== n) D.stage.push([n, +(D.T - D.t0).toFixed(1)]); D.wait = 0; if (S.phase === 'hold' && S.t > 1.5) __bc.input.inject.tap('attack'); return; }
@@ -126,6 +127,7 @@ try {
             if (mine) { bossUp = ok; bossSeen = ok && line; }
             if (ok && (line || d < 14) && d < 60) can = true;
           }
+          if (g.queen?.lift?.target || g.queen?.lift?.state === 'last') can = true;
           if (D.on) {
             if (b?.burrowed) D.under += dt; if (b?.invulnerable) D.shut += dt; if (bossUp) D.up += dt; if (bossSeen) D.seen += dt;
             if (!can) { D.wait += dt; if (D.wait > D.longest) { D.longest = D.wait; D.waitAt = (b ? (b.burrowed ? 'under' : b.invulnerable ? 'shut' : 'out of sight') : 'gone') + ' at ' + (D.T - D.t0).toFixed(0) + ' s'; } }
@@ -166,6 +168,11 @@ try {
           }
           if (${name === 'deacon'} && g.combat.lent === 'bare') { how.run = { x: 92, z: 243.4 }; D.lostT = (D.lostT ?? 0) + dt; }
           if (H && H.state !== D.st) { D.st = H.state; (D.states ??= []).push([H.state, +(D.T - D.t0).toFixed(1), g.state.hp]); }
+          // the Queen: where she is torn open, once the line on the glass has been read; then the brass on the empty car
+          const Q = ${name === 'queen'} ? g.queen?.lift : null;
+          D.gripT = Q?.state === 'held' || Q?.state === 'last' ? (D.gripT ?? 0) + dt : 0;
+          if (Q?.target && D.gripT > ${PERSON ? 2.5 : 0.5}) how.gong = Q.target;
+          if (Q?.state === 'last') { D.lastT = (D.lastT ?? 0) + dt; if (D.lastT > ${PERSON ? 6 : 1}) for (const [x, y] of g.combat.gongs) if (x.v === g.train.vehicles[7]) { how.gong = y; break; } }
           k.fight({ ...how, boss: '${F.id}', roll: ${ROLL}, person: ${PERSON}, sight: ${F.train === undefined}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
           ${F.crew ? `// forward along the roofs, when nobody is near
           const near = g.mobs.list.some((m) => !m.dead && m.aggro && !m.invulnerable && m.wpos.distanceTo(p) < 26); const c = g.train.riding; if (c && !near) { const y = c.yaw - g.cam.yaw; __bc.input.inject.look(-Math.max(-0.1, Math.min(0.1, Math.atan2(Math.sin(y), Math.cos(y)))), 0); __bc.input.inject.move(0, 1); D.gap = g.train.toLocal(c, p, v).z; const half = (c.model?.length ?? 9) / 2; if (D.gap > half - 1.6) __bc.input.inject.tap('jump'); }` : ''}
@@ -207,6 +214,22 @@ try {
       if (SPEED) res.speed = speed;
       res.wall = Math.round((Date.now() - t0) / 1000); res.load = load(); res.lines = P.lines.filter((l) => !/favicon|index count of 0|solid crowds/.test(l)).slice(0, 5);
       put(tag, res);
+      // Ma Hobb down: Wen Li is cut loose at the door of the cage, on foot and from outside, with the wharf as the fight left it
+      if (name === 'hobb' && res.dead && !SPEED) {
+        res.wen = await P.eval(`(async () => { try {
+          const g = __bc.game, Q = g.rpg.quests, p = g.player.pos, inj = __bc.input.inject, q = () => g.state.save.quests.mq09;
+          await __jc.step(60 * 12, { draw: 4 });
+          for (let i = 0; i < 6 && q().objective < 4; i++) Q.advance('mq09');
+          const from = q().objective, tr = [], shut = [];
+          const walk = async (x, z, secs, near) => { for (let i = 0; i < secs * 10 && Math.hypot(x - p.x, z - p.z) > near; i++) { await __jc.step(6, { draw: 4, each: () => { const y = g.cam.yaw, dx = x - p.x, dz = z - p.z, n = Math.hypot(dx, dz) || 1; inj.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); } }); } inj.move(0, 0); tr.push([p.x, p.y, p.z].map((v) => +v.toFixed(2)).join(' ')); };
+          await walk(85, 338.2, 8, 0.6); await walk(89.6, 337.6, 8, 0.6); await walk(89.6, 335.6, 6, 0.5);
+          await walk(87.5, 335.5, 3, 0.3); shut.push(+p.x.toFixed(2));
+          const it = g.rpg.interact.get('wen_cage'), reach = it ? +Math.hypot(it.pos.x - p.x, it.pos.z - p.z).toFixed(2) : null, on = it?.enabled?.() ?? null;
+          for (let i = 0; i < 4 && q().state === 'active' && q().objective === from; i++) { inj.tap('interact'); await __jc.step(60, { draw: 4 }); }
+          return { from, walked: tr, doorHeldAt: shut[0], reach, on, after: [q().state, q().objective] };
+        } catch (e) { return 'BROKE ' + e.message; } })()`);
+        console.log('wen', JSON.stringify(res.wen));
+      }
       res.trace = JSON.parse(await P.eval('JSON.stringify(__D.trace ?? [])'));
       console.log(tag, JSON.stringify(res));
       // (a fight nobody won is not a check that passed)

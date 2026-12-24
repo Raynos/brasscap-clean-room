@@ -107,7 +107,7 @@ export function deckFrame(model: VehicleModel, deck: number, inset = INSET): Omi
     if (b.c[2] + b.h[2] <= d.minZ || b.c[2] - b.h[2] >= d.maxZ) continue;
     solids.push({ x: b.c[0], z: b.c[2], hx: b.h[0], hz: b.h[2] });
   }
-  return { y: d.y, minX, maxX, minZ, maxZ, solids };
+  return { y: d.y, minX, maxX, minZ, maxZ, solids, falls: d.falls };
 }
 
 /** The deck of a car under a local point, nearest in height to it (null if none). */

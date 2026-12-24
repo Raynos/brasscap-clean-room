@@ -24,6 +24,8 @@ export class Batch {
   private dirty = true;
   private t = 0;
   private sig = -1;
+  /** All of it out of the picture for now, whatever is near (a scene). */
+  private away = false;
 
   constructor(
     scene: THREE.Object3D,
@@ -97,6 +99,12 @@ export class Batch {
     return this.live[i] === 1;
   }
 
+  /** The whole of it in the picture or out of it, and what is near goes on being counted. */
+  putAway(off: boolean): void {
+    this.away = off;
+    this.mesh.visible = this.mesh.count > 0 && !off;
+  }
+
   /** Hide every instance. */
   clear(): void {
     for (let i = 0; i < this.n; i++) this.live[i] = 0;
@@ -141,7 +149,7 @@ export class Batch {
       this.mesh.setMatrixAt(k++, _m);
     }
     this.mesh.count = count;
-    this.mesh.visible = count > 0;
+    this.mesh.visible = count > 0 && !this.away;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 

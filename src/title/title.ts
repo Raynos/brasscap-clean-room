@@ -35,6 +35,8 @@ export interface TitleOpts {
   still?: Still;
   /** Given once. The title stays up, taking nothing more, until close(). */
   onAnswer(a: TitleAnswer): void;
+  /** The credits, sent for when they are asked for: a line each, and what sort of line it is. Without it there is no word for them. */
+  credits?(): Promise<readonly { cls: string; words: string }[]>;
   /** The page has turned (a live world may move its camera). */
   onPage?(p: TitlePage): void;
 }
@@ -78,6 +80,7 @@ export function openTitle(o: TitleOpts): Title {
     <div class="ts-who"></div>
     <button type="button" class="ts-back" data-front="back">Back</button>
     <nav><div class="msg"></div><button type="button" data-front="continue">Continue</button><button type="button" data-front="new">New game</button></nav>
+    <button type="button" class="ts-credits" data-front="credits">Credits</button>
     <div class="ts-wait boarding">${boarding}</div>`;
   const $ = <T extends HTMLElement>(q: string): T => el.querySelector<T>(q)!;
   const progress = ticket($('.ts-wait'));
@@ -104,6 +107,7 @@ export function openTitle(o: TitleOpts): Title {
   const who = $('.ts-who');
   who.dataset.cards = cards === 'tintype' || cards === 'cameo' ? cards : 'cabinet';
   if (!o.hasSave) cont.remove();
+  if (!o.credits) $('.ts-credits').hidden = true;
   for (const w of WHO) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -161,6 +165,34 @@ export function openTitle(o: TitleOpts): Title {
     show();
     o.onAnswer(a);
   };
+  // The names, and what it is made with: a page of its own over this one, sent for when it is asked for.
+  let page: HTMLElement | null = null;
+  const credits = (on: boolean): void => {
+    if (!on) {
+      page?.remove();
+      page = null;
+      $('.ts-credits').focus({ preventScroll: true });
+      return;
+    }
+    void o.credits?.().then((lines) => {
+      if (page || !el.isConnected || logic.page !== 'title') return;
+      page = document.createElement('div');
+      page.className = 'ts-page';
+      for (const { cls, words } of lines) {
+        const p = document.createElement('p');
+        p.className = cls;
+        p.textContent = words;
+        page.append(p);
+      }
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.dataset.front = 'close';
+      back.textContent = 'Back';
+      page.append(back);
+      el.append(page);
+      back.focus({ preventScroll: true });
+    }, () => {});
+  };
   // Count from the frame with the warning. A press begun earlier cannot
   // confirm on release, even if the pointer or Space was held down.
   let confirmAfter = Infinity;
@@ -170,6 +202,7 @@ export function openTitle(o: TitleOpts): Title {
     const b = (e.target as Element).closest<HTMLElement>('button');
     if (!b) return;
     if (b.dataset.drifter) return answer(logic.pick(Number(b.dataset.drifter)));
+    if (b.dataset.front === 'credits' || b.dataset.front === 'close') return credits(b.dataset.front === 'credits');
     if (b.dataset.front === 'continue') return answer(logic.carryOn());
     if (b === fresh) {
       const began = pressedAt ?? e.timeStamp; // assistive clicks may have no down event
@@ -193,7 +226,9 @@ export function openTitle(o: TitleOpts): Title {
       }
       if (e.target === fresh) pressedAt = e.timeStamp;
     }
-    if (logic.page === 'who') {
+    if (page) {
+      if (e.key === 'Escape') credits(false);
+    } else if (logic.page === 'who') {
       const n = /^Digit([123])$/.exec(e.code);
       if (n) answer(logic.pick(Number(n[1]) - 1));
       else if (e.key === 'Escape') {

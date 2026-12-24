@@ -1,0 +1,94 @@
+# The game broken on purpose, in a page without drawing: is the player back in it, on the same spot, with what he had?
+# (docs/v3/checks/unbreak.mjs; what is about the graphics chip itself runs on a machine that has one.) By a push to ci/unbreak.
+name: unbreak
+on:
+  push:
+    branches: ['ci/unbreak']
+permissions:
+  contents: read
+concurrency:
+  group: unbreak-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: public/world
+          key: world-${{ github.sha }}
+          restore-keys: world-
+      - run: npx tsx tools/bake/bake.ts --if-stale
+      - run: npx vite build
+      - run: tar cf game.tar dist
+      - uses: actions/upload-artifact@v4
+        with: { name: game, path: game.tar, retention-days: 1, compression-level: 1, if-no-files-found: error }
+  # does every sound let go of its nodes?
+  sound:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JUDGE_URL: http://127.0.0.1:5310/
+      JUDGE_CHROME: google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: game }
+      - run: tar xf game.tar && rm game.tar
+      - run: |
+          node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
+          sleep 2
+          node docs/v3/checks/sound-leak.mjs nothing decode sfx loops lines calls places train stings hands music
+  # do the checks say so when nothing was broken? Each of these has to fail, and for the right reason.
+  honest:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JUDGE_URL: http://127.0.0.1:5310/
+      JUDGE_CHROME: google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: game }
+      - run: tar xf game.tar && rm game.tar
+      - run: |
+          node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
+          sleep 2
+          for w in hidden sleep net; do
+            node docs/v3/checks/unbreak.mjs $w --unbroken --nodraw --screen=small | tee said.txt
+            grep -q "^FAIL .* really" said.txt || { echo "$w was not broken, and nothing was said"; exit 1; }
+          done
+          if node docs/v3/checks/unbreak.mjs nosuch --nodraw --screen=small; then echo "a case nobody knows, and all is well"; exit 1; fi
+  break:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ['throw hero still', 'reload horse quit', 'train', 'scene', 'boss', 'bess', 'cut', 'talk tabs empty', 'end', 'card storage', 'net sizes', 'hidden sleep clock']
+    env:
+      JUDGE_URL: http://127.0.0.1:5310/
+      JUDGE_CHROME: google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: game }
+      - run: tar xf game.tar && rm game.tar
+      - run: |
+          node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
+          sleep 2
+          node docs/v3/checks/unbreak.mjs ${{ matrix.what }} --nodraw --screen=small

@@ -65,8 +65,8 @@ describe('what the scenes are made of', () => {
     expect(scenesDue(at('mq12', 5), () => false)).toEqual(['crowe', 'wakes']); // (on the way down to him)
     expect(scenesDue(() => -1, () => false)).toEqual([]);
   });
-  it('names every scene there is, but the three that have nothing of their own', () => {
-    expect(SCENES.map((s) => s.id).filter((id) => !NEEDS[id]).sort()).toEqual(['catch', 'deed', 'homecoming']);
+  it('names every scene there is, but the four that have nothing of their own', () => {
+    expect(SCENES.map((s) => s.id).filter((id) => !NEEDS[id]).sort()).toEqual(['catch', 'credits', 'deed', 'homecoming']);
   });
   it('has each at the step its quest asks for it', () => {
     for (const q of QUESTS)

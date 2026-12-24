@@ -34,16 +34,15 @@ export const ROADS: Road[] = [
   // cross street: gallery and the mine head to the west, the telegraph hill trail east
   { id: 'cross_west', pts: [[228, 68], [200, 68], [186, 68]], width: 6 },
   { id: 'mine_road', pts: [[228, 98], [204, 99], [188, 96]], width: 6.5 },
-  { id: 'livery_lane', pts: [[214, 99], [204, 108], [200, 112]], width: 5 },
+  { id: 'livery_lane', pts: [[214, 99], [204, 108], [202.4, 109.6]], width: 5 },
   { id: 'east_lane', pts: [[228, 86], [258, 88], [286, 80]], width: 5, wear: 0.7 },
-  // the long road east along the rim to the Lazy K and the east trail head
+  // the road east along the rim to the Longrope (it was painted on over a butte, a hundred metres up its side)
   {
     id: 'rim_east',
     pts: [
       [286, 80],
       [330, 62],
       [380, 50],
-      [432, 44],
     ],
     width: 5,
     wear: 0.7,

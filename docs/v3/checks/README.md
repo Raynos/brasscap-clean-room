@@ -32,6 +32,8 @@ written in `../build/judge/`. Bake and build first, then serve the build:
 | `stops.mjs`                      | pictures of where a straight run stopped |
 | `leak.mjs [--tours=2]`           | what holds bodies after a tour, by chain |
 | `gallery.mjs [people] [foes] ..` | every face, foe, place and panel         |
+| `unbreak.mjs [card] [reload] ..` | breaks it on purpose: is he back?         |
+| `sound-leak.mjs [loops] ..`      | which sound does the browser never drop   |
 | `menus.mjs [title] [shops] ..`   | menus on 3 screens: words cut, clashes   |
 | `seat.mjs start phone new`       | a game held open, played by hand         |
 | `seat.mjs do - < lib/lanes.js`   | seven lanes over the gap on the train    |

@@ -220,7 +220,7 @@ export class CroweRoom implements System {
     this.had = step;
     const again = this.fell;
     this.fell = false;
-    if (again) this.lame = limps(this.reached, this.falls);
+    if (again) this.lame = limps(this.reached);
     if (st.bestTonic() || (!again && (step < STEP.shut || st.save.hp > st.maxHp * 0.6))) return;
     const n = again ? Math.min(4, 1 + this.falls) : 1;
     st.giveItem(tonicOf(st.save.level), n);

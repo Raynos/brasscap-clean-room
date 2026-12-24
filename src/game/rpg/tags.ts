@@ -86,6 +86,14 @@ export class Tag {
     layer.append(this.el);
   }
 
+  /** It goes to somebody else: their name from now on. */
+  call(name: string): void {
+    const b = this.nm.firstElementChild!;
+    if (b.textContent === name) return;
+    b.textContent = name;
+    this.lw = this.bw = 0;
+  }
+
   update(cam: THREE.Camera, w: number, h: number, fight = false): void {
     this.on.right = 0;
     const d = this.dist;

@@ -6,12 +6,14 @@
 // badge: only lines meant for the drifter count.
 
 import { bus } from '../../core/events';
+import { npcName } from '../../story/names';
+import { scriptLine } from '../../story/script';
 import { ownTalk, voiceOfLook } from '../../story/small-talk';
 import { idleOf } from '../data/npcs';
 import type { Game } from '../game';
 import type { NpcActor } from './npcs';
 import type { Drifter } from './townlife';
-import { AmbientClock, answer, ChatLog, HEAR, moneyText, pickSpeaker, QUICK, replyDelay, type Channel } from './chat-logic';
+import { AmbientClock, answer, ChatLog, earshot, HEAR, moneyText, pickSpeaker, QUICK, replyDelay, type Channel } from './chat-logic';
 
 const rand = () => Math.random();
 /** A quest-giver calls the drifter over at most this often, and only this close. */
@@ -48,6 +50,12 @@ export class Chat {
     private readonly people: () => readonly NpcActor[],
   ) {
     this.clock = new AmbientClock(rand, 0);
+    // whatever is called out near the drifter: a foe's shout, a warning, a remark in passing
+    bus.on('heard', ({ who, text }) => this.hear(who, text));
+    bus.on('remark', ({ id }) => {
+      const l = scriptLine(id);
+      this.hear(npcName(l.who), l.text);
+    });
     // the ledger: money as it changes hands, loot as it is picked up
     bus.on('money:changed', (e) => {
       if (e.delta) this.add({ who: '', text: moneyText(e.delta), channel: 'money', forYou: false });
@@ -63,6 +71,15 @@ export class Chat {
     this.log.add({ ...l, at: this.t });
     if (this.open) this.log.markSeen();
     this.revision++;
+  }
+
+  private hear(who: string, text: string): void {
+    if (!this.log.has(text, this.t - 2)) this.add({ who, text, channel: 'say', forYou: false });
+  }
+
+  /** Who is within earshot, in words. */
+  get near(): string {
+    return earshot(this.voices());
   }
 
   /** Everyone near enough to be heard, with a way to put words over their head. */
@@ -107,8 +124,8 @@ export class Chat {
         const talk = this.game.extras?.talk;
         const text = !talk ? undefined : v.street ? talk.street(this.game.train, rand, v.voice) : talk.say(v.lines, rand, v.voice);
         if (text) {
-          v.say(text);
           this.add({ who: v.name, text, channel: 'say', forYou: false });
+          v.say(text);
         }
       }
     }
@@ -133,8 +150,8 @@ export class Chat {
       const s = this.pending[i]!;
       if (this.t < s.at) continue;
       this.pending.splice(i, 1);
-      if (!s.emote) s.say?.(s.text);
       this.add({ who: s.who, text: s.text, channel: s.channel, forYou: s.forYou, emote: s.emote });
+      if (!s.emote) s.say?.(s.text);
     }
     // the badge on the chat button
     const n = this.log.badge;

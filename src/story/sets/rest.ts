@@ -6,11 +6,13 @@ import { BellSet } from './bell';
 import { BessSet } from './bess';
 import { CatchSet, DeedSet } from './catch';
 import { CountSet } from './count';
+import { CreditsSet } from './credits';
 import { CroweSet } from './crowe';
 import { DaylightSet } from './daylight';
 import { DeaconSet } from './deacon';
 import { DollarSet } from './dollar';
 import { EmptySet } from './empty';
+import { FallsSet } from './falls';
 import { HatSet } from './hat';
 import { HobbSet } from './hobb';
 import { HomecomingSet } from './homecoming';
@@ -29,7 +31,7 @@ export const REST: Record<string, SetOf> = {
   wakes: WakesSet,
   aboard: AboardSet,
   rises: TrestleSet,
-  falls: TrestleSet,
+  falls: FallsSet,
   lift: LiftSet,
   hat: HatSet,
   rim: RimSet,
@@ -43,6 +45,7 @@ export const REST: Record<string, SetOf> = {
   knock: KnockSet,
   count: CountSet,
   homecoming: HomecomingSet,
+  credits: CreditsSet,
 };
 
 Object.assign(SETS, REST);

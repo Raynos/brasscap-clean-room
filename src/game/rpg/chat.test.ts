@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { AmbientClock, answer, ChatLog, moneyText, pickSpeaker, QUICK, REPLY_MAX, replyDelay, tabOf, type Channel } from './chat-logic';
+import { bus } from '../../core/events';
+import type { Game } from '../game';
+import { Chat } from './chat';
+import { AmbientClock, answer, ChatLog, earshot, moneyText, pickSpeaker, QUICK, REPLY_MAX, replyDelay, tabOf, type Channel } from './chat-logic';
 
 /** A small seeded generator so the rate test is stable. */
 function lcg(seed = 7) {
@@ -93,5 +96,36 @@ describe('chat as a log', () => {
     for (let i = 0; i < 400; i++) log.add(line('say', false, i));
     expect(log.lines.length).toBe(150);
     expect(log.lines[0]!.at).toBe(250);
+  });
+});
+
+describe('what is called out near the drifter', () => {
+  const chat = new Chat({ hud: { chatBadge() {} }, player: { pos: { x: 0, z: 0 } } } as unknown as Game, () => []);
+  const talk = () => chat.log.tab('talk').map((l) => `${l.who}: ${l.text}`);
+
+  it('is written down: a shout, a warning, a remark in passing, and none of it asks for an answer', () => {
+    bus.emit('heard', { who: 'Tin Rider', text: "It's the sheriff's dog!" });
+    bus.emit('remark', { id: '71.01', pos: { x: 0, y: 0, z: 0 } });
+    expect(talk()).toEqual(["Tin Rider: It's the sheriff's dog!", 'Ada Larkin: A dollar a day and all the trouble you can carry. Pay is the same either way.']);
+    expect(chat.log.badge).toBe(0);
+  });
+
+  it('is written down once, though it comes by two ways, and again when it is said again later', () => {
+    const n = talk().length;
+    bus.emit('heard', { who: 'Tin Rider', text: 'Over here!' });
+    bus.emit('heard', { who: 'Tin Rider', text: 'Over here!' });
+    expect(talk().length).toBe(n + 1);
+    chat.tick(5);
+    bus.emit('heard', { who: 'Tin Rider', text: 'Over here!' });
+    expect(talk().length).toBe(n + 2);
+  });
+
+  it('names who is within earshot, nearest first, and says so when there is nobody', () => {
+    const p = (name: string, dist: number) => ({ name, dist });
+    expect(earshot([])).toBe('Nobody within earshot');
+    expect(earshot([p('Mags', 40)])).toBe('Nobody within earshot');
+    expect(earshot([p('Mags', 9), p('Rosa', 4)])).toBe('Near you: Rosa, Mags');
+    expect(earshot([p('Mags', 9), p('Rosa', 4), p('A miner', 12), p('A miner', 13), p('Pim', 20)])).toBe('Near you: Rosa and 3 more');
+    expect(earshot([p('Brother Ignacio Vela', 9), p('Big Mags Dolan', 4)]), 'too long for the row').toBe('Near you: Big Mags Dolan and 1 more');
   });
 });
