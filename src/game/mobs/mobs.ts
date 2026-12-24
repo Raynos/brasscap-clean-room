@@ -1095,6 +1095,8 @@ export class Mobs implements System, MobHost {
   /** When the next blow may land (game time, so a pause or a hit-stop holds it too). */
   readonly blows = new BlowClock();
 
+  readonly bed = (x: number, z: number): number => this.game.terrain.heightAt(x, z);
+
   mayAttack(m: Mob, a: Attack): boolean {
     const now = this.game.time;
     if (!this.unseen.may(m.uid, a, inSight(a, m.center(_a).project(this.game.gfx.camera)), now)) return false;

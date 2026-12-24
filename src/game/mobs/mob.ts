@@ -6,6 +6,8 @@ import { bus } from '../../core/events';
 import type { Impact } from '../../chars/impact';
 import { Rng } from '../../core/noise';
 import type { Physics } from '../../physics/physics';
+import { RIVER_Y } from '../../world/layout';
+import { borne } from '../wade-logic';
 import type { EnemyDef } from '../defs';
 import { enemyBaseHp } from '../rules';
 import { ruledFoe } from '../rpg/daily-logic';
@@ -51,6 +53,8 @@ export interface MobHost {
    * attack start now? If so it is booked. Left out (a test's host): always.
    */
   mayAttack?(m: Mob, a: Attack): boolean;
+  /** The bare land's height there (the river's bed). Left out (a test's host): there is no river. */
+  bed?(x: number, z: number): number;
   /** Keeps out of somebody else's fight (a happening beside its camp) unless it is hit itself. */
   hushed?(m: Mob): boolean;
   /** Running in a charge along (dx, dz): has it run into something that stops it for good? */
@@ -1620,8 +1624,10 @@ export class Mob implements MobView {
   private ground(x: number, z: number): number {
     const ph = this.host.physics;
     const y = this.pos.y;
-    const gy = ph.groundY(x, y + 1.3, z, 12);
+    let gy = ph.groundY(x, y + 1.3, z, 12);
     this.roofed = false;
+    // (the river bears them too: they came along its bed, four metres down, where nobody sees them)
+    if (gy < RIVER_Y && this.host.bed) gy = borne(gy, this.host.bed(x, z), RIVER_Y);
     if (gy > y + KNEE) {
       const floor = ph.groundY(x, y + KNEE, z, KNEE + 1);
       if (floor > -Infinity) {
