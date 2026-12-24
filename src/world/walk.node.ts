@@ -120,6 +120,17 @@ export function walkMap({ physics, heightAt }: Pick<HeadlessWorld, 'physics' | '
         if (Math.abs(mid - (y + f) / 2) > 0.28) {
           if (up > HOP) continue;
           by = 'hop';
+        } else {
+          // (a slope from afar may be a rock's steps: steeper anywhere than the 54 degrees a drifter climbs is no walk)
+          let was = y;
+          for (const t of [0.25, 0.5, 0.75, 1]) {
+            const g = t === 1 ? f : t === 0.5 ? mid : physics.groundY(x + dx * t, y + HOP + 0.6, z + dz * t, 4);
+            if (g - was > 0.36 && up <= HOP) by = 'hop';
+            was = g;
+          }
+          // (nor up a bank steeper than that on the slant, which only looks gentle along the way gone)
+          const at2 = (a: number, b: number): number => physics.groundY(x + dx / 2 + a, y + HOP + 0.6, z + dz / 2 + b, 4);
+          if (up <= HOP && Math.hypot(at2(0.25, 0) - at2(-0.25, 0), at2(0, 0.25) - at2(0, -0.25)) > 0.5 * 1.3) by = 'hop';
         }
       }
       if (!open(x, y, z, nx, f, nz)) continue;

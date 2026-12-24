@@ -6,7 +6,7 @@ import { Rng } from '../../core/noise';
 import { MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { bedColour, rock } from '../props/nature';
 import type { Dresser } from '../dress';
-import { fracture } from './fracture';
+import { fracture } from '../props/fracture';
 import type { V3 } from '../props/joinery';
 
 type Section = [rim: V3, foot: V3];
