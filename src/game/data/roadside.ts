@@ -79,7 +79,7 @@ const W = -Math.PI / 2;
 export const ROADSIDE: readonly Roadside[] = [
   // ---------------------------------------------------------------- quest 2: home by the rim, with Amos
   {
-    id: 'amos_horses', kind: 'wildlife', on: ['mq02.5'], x: 142, z: 96, r: 5, amos: { say: '64.01', wait: 5 },
+    id: 'amos_horses', kind: 'wildlife', on: ['mq02.5'], x: 149, z: 101, r: 12, amos: { say: '64.01', wait: 5 },
     // up from behind on the rim side, across in front, and away north past the Pruitt place
     play: { t: 'herd', n: 5, path: [[116, 90], [119, 104], [131, 117], [146, 128], [161, 132], [172, 125], [175, 108], [171, 84], [166, 60], [160, 34], [150, 12]] },
   },
