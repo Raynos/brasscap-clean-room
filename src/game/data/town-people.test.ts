@@ -1,3 +1,4 @@
+import { passesAt } from '../rpg/townlife-logic';
 import { describe, expect, it } from 'vitest';
 import { STREET_CLIPS } from '../../chars/streetClips';
 import { CLIP_NAMES } from '../../chars/humanAnim';
@@ -16,6 +17,22 @@ describe('who has a place in town', () => {
 
   it('has two children wait at the well until they come home, and all the others only then', () => {
     expect(PARTS.filter((p) => p.child && p.from < 4).map((p) => [p.id, p.from, p.to])).toEqual([['at-the-well', 1, 3], ['at-the-well-too', 1, 3]]);
+  });
+
+  it('sends nobody through somebody who stands', () => {
+    const bad: string[] = [];
+    for (const n of [1, 2, 3, 4] as const) {
+      const all = partsAt(n);
+      for (const w of all.filter((p) => p.way)) {
+        const way = w.round ? [...w.way!, w.way![0]!] : w.way!;
+        for (const s of all.filter((p) => !p.way && !p.dance && (p.place ?? 'street') === (w.place ?? 'street') && Math.abs((p.y ?? 0) - (w.y ?? 0)) < 2)) {
+          const near = passesAt(way[0]!, way, 1, s.at);
+          // (two bodies of 0.3 m, and a hand between)
+          if (near < 0.7) bad.push(`stage ${n}: ${w.id} comes within ${near.toFixed(2)} m of ${s.id}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
   });
 
   it('puts the knot of life where the town is first seen from, and nobody between the lens and the drifter', () => {
