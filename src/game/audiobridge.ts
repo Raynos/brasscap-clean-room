@@ -301,6 +301,7 @@ export class AudioBridge implements System {
   private raf = 0;
 
   constructor(private readonly game: Game) {
+    audio.prepare();
     const at = (id: string): AudioBridge['town'] => {
       try {
         const p = poi(id);
