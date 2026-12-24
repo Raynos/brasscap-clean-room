@@ -238,7 +238,7 @@ class Loose {
     this.empty();
   }
   private empty(): void {
-    for (const s of this.stands) (s as unknown as THREE.InstancedMesh).dispose?.();
+    for (const s of this.stands) (s as unknown as THREE.InstancedMesh | undefined)?.dispose?.(); // (a depth nothing was drawn at has none)
     this.geo?.dispose();
     this.stands = [];
     this.shapes.clear();

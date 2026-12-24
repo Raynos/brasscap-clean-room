@@ -196,6 +196,25 @@ describe('still pieces drawn together', () => {
     expect(draw([odd])[0]!.mesh).toBe(odd);
   });
 
+  it('begins again with more room when the small things of a material fill it, also when only the picture has drawn them', () => {
+    const lit = new MeshStandardNodeMaterial();
+    const shape = box(0);
+    const ms = Array.from({ length: 300 }, (_, x) => {
+      const m = new THREE.Mesh(shape, lit);
+      m.position.x = x;
+      m.updateMatrixWorld();
+      return m;
+    });
+    // (the game's picture is drawn one deep, so the place for depth 0 stays empty: clearing the room fell over that)
+    renderer._callDepth = 1;
+    draw(ms);
+    const got = draw(ms);
+    renderer._callDepth = 0;
+    const at = new THREE.Matrix4();
+    const seen = got.flatMap(({ mesh, runs }) => runs.filter((_, i) => i % 5 === 4).map((copy) => ((mesh as THREE.InstancedMesh).getMatrixAt(copy, at), at.elements[12])));
+    expect(seen.sort((a, c) => a! - c!)).toEqual(ms.map((_, x) => x));
+  });
+
   it('draws a far block with bands of its own from the same list of triangles', () => {
     const b = new Blocks();
     const ms = [0, 20, 40].map((x) => new THREE.Mesh(box(x), mat));
