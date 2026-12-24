@@ -216,7 +216,7 @@ export class Train implements System {
     // A save puts the rider on open ground, even in the middle of the hunt.
     const start = this.underhaltStep();
     if (start) this.waitAtUnderhalt(start === 'signal' ? this.underhaltA : this.underhaltB);
-    else if (this.bessJob()) {
+    else if (this.wantsRider()) {
       this.returning = 'halt';
       this.jump(this.haltStop - HALT_FROM);
     } else this.jump(this.s);
@@ -226,6 +226,7 @@ export class Train implements System {
       if (step === 'signal') this.waitAtUnderhalt(this.underhaltA);
       else if (step === 'board') this.waitAtUnderhalt(this.underhaltB);
       else if (questId === 'mq13' && !step) this.leaveUnderhalt();
+      else if (questId === 'mq12' && this.wantsRider() && !this.riding && !this.holds.has('halt')) this.returning = 'halt';
     };
     bus.on('quest:accepted', station);
     bus.on('quest:objective', station);
@@ -236,7 +237,7 @@ export class Train implements System {
     // TrainFight counts a landing on the dirt, never a leap between cars.
     const returnForRider = () => {
       if (this.underhaltStep() === 'hunt' && !this.holds.has('underhalt')) this.returning = 'underhalt';
-      if (this.bessJob() && !this.holds.has('halt')) this.returning = 'halt';
+      if (this.wantsRider() && !this.holds.has('halt')) this.returning = 'halt';
     };
     bus.on('train:left', () => {
       const known = this.returning;
@@ -422,9 +423,19 @@ export class Train implements System {
     return step === 'board' || step === 'hunt';
   }
 
-  /** Quest 8 from the leap aboard to the whistle: whoever is off the train has to get back on it. */
-  private bessJob(): boolean {
+  /**
+   * Quest 8 from the leap aboard to the whistle, and quest 12 from Sato's word till she is at Underhalt: whoever is off
+   * the train has to get on it, and it comes to the Halt and waits. (In quest 12 it went by at a walk once a lap, and
+   * a bot stood there for a quarter of an hour.)
+   */
+  private wantsRider(): boolean {
     const q = this.g.rpg.quests;
+    const j = q?.objectiveIndex('mq12') ?? -1;
+    if (j >= 0) {
+      const steps = q.def('mq12')!.objectives;
+      const board = steps.findIndex((o) => o.type === 'event' && o.event === 'train:boarded');
+      return j === board || j === board + 1;
+    }
     const i = q?.objectiveIndex('mq08') ?? -1;
     return i > 0 && i > q.def('mq08')!.objectives.findIndex((o) => o.type === 'event' && o.event === 'train:boarded');
   }
@@ -892,7 +903,7 @@ export class Train implements System {
       }
     }
 
-    if ((this.returning === 'halt' || this.holds.has('halt')) && !this.bessJob()) this.leaveHalt();
+    if ((this.returning === 'halt' || this.holds.has('halt')) && !this.wantsRider()) this.leaveHalt();
     this.hurryBack();
 
     // ---- the engineer
