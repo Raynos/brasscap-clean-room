@@ -19,7 +19,7 @@ describe('people fetched ahead', () => {
     // who a set brings, read from the sets themselves
     const dir = new URL('./sets/', import.meta.url);
     const brought = new Map(readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => [f.slice(0, -3), [...readFileSync(new URL(f, dir), 'utf8').matchAll(/\.bring\('(\w+)'/g)].map((m) => m[1]!).filter((w) => bodyOf(w))]));
-    const plays: [string, string][] = [['mq05.4', 'deacon'], ['mq08.3', 'bess'], ['mq09.3', 'hobb'], ['mq11.5', 'scales'], ['mq12.7', 'crowe'], ['mq13.2', 'aboard']];
+    const plays: [string, string][] = [['mq05.4', 'deacon'], ['mq08.3', 'bess'], ['mq09.3', 'hobb'], ['mq11.5', 'scales'], ['mq12.7', 'crowe'], ['mq12.10', 'wakes'], ['mq13.2', 'aboard']];
     for (const q of QUESTS) for (const [i, o] of q.objectives.entries()) if (o.type === 'event' && o.key?.startsWith('scene:')) plays.push([`${q.id}.${i}`, o.key.slice(6)]);
     expect(plays.length).toBeGreaterThan(8);
     for (const [step, id] of plays) {

@@ -35,8 +35,9 @@ import { getScene } from './scenes';
 import { heldSecs } from './held';
 import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
-import { comesOn } from '../chars/folk/cast';
-import { castAhead, headsFrom, linesAhead } from './ahead';
+import { letOthersGo } from '../chars/folk/cast';
+import { allHere, sendFor } from '../chars/folk/ready';
+import { castAhead, castOf, headsFrom, linesAhead } from './ahead';
 import { headsAhead } from '../chars/folk/heads';
 import { HEARD, idleTalk, scriptIds } from './heard';
 import { callAt } from './roll';
@@ -103,6 +104,8 @@ const WAIT = 2;
 const WORK = 40;
 /** And at most this long to make what it has put up ready to be drawn, seconds. */
 const SHOW = 0.5;
+/** The longest it waits for the people in it, s: then it is told in words, over the same black. They come again and again till then. */
+export const PEOPLE = 15;
 /** A scene that has thrown this often is told in words. */
 export const CRASHES = 3;
 /** What still happens in a scene told in words. */
@@ -248,8 +251,15 @@ export class Story implements System, Stage {
   /** What a step may call for: its lines, and who is in its scene. */
   private comes(step: string): void {
     this.ready(linesAhead(step));
-    for (const who of castAhead(step)) comesOn(who, this.g.gfx);
+    const who = castAhead(step);
+    if (who.length) letOthersGo(who);
+    void sendFor(who, this.g.gfx);
     if (headsFrom(step)) void headsAhead();
+  }
+
+  /** The people of the first ride's two scenes, one after another, on whatever line there is: once the country stands, never before. */
+  async bringFirst(scenes = ['hand', 'river']): Promise<void> {
+    for (const who of new Set(scenes.flatMap(castOf))) await sendFor([who], this.g.gfx, true);
   }
 
   private heard(on: string): void {
@@ -335,7 +345,7 @@ export class Story implements System, Stage {
   /** What the black is falling for. */
   private next = '';
   /** A scene that is on, and black, until what it is made of is ready. */
-  private soon: { id: string; steps: (() => void)[]; left: number; made: boolean; frames: number } | null = null;
+  private soon: { id: string; steps: (() => void)[]; left: number; people: number; made: boolean; frames: number } | null = null;
   /** How often each scene has thrown, since this page was opened. */
   private readonly crashes = new Map<string, number>();
   /** The scene that is on is told in words alone (it would not play). */
@@ -405,7 +415,7 @@ export class Story implements System, Stage {
         build();
         enter();
       } else {
-        this.soon = { id, steps: [build, enter], left: WAIT, made: false, frames: 2 };
+        this.soon = { id, steps: [build, enter], left: WAIT, people: PEOPLE, made: false, frames: 2 };
         this.page.black(1, this.page.dark ? 0 : 0.1);
       }
       return true;
@@ -440,10 +450,21 @@ export class Story implements System, Stage {
     const s = this.soon;
     if (!s) return 1;
     s.left -= this.g.realDt;
+    s.people -= this.g.realDt;
     if (!this.page.dark && s.left > 0) return null;
     const { samples } = this.g;
     // (mostly they are made: asked for when the step before this one began)
-    if (!s.made && s.left > 0 && !(s.made = samples!.hasten(s.id, WORK))) return null;
+    if (!s.made && s.left > 0) s.made = samples!.hasten(s.id, WORK);
+    // Nobody is ever filmed in the old body: black, and the scene's words over it if theirs will not come at all.
+    if (s.steps.length === 2 && !allHere(castOf(s.id), this.g.gfx)) {
+      if (s.people > 0) return null;
+      const def = this.director.scene!;
+      this.soon = null;
+      this.director.cancel();
+      this.tell(def);
+      return null;
+    }
+    if (!s.made && s.left > 0) return null;
     if (s.steps.length) {
       s.steps.shift()!();
       if (!s.steps.length) s.left = SHOW;
@@ -1009,7 +1030,7 @@ export class Story implements System, Stage {
     const want = street || this.step('mq04') === 0 || this.step('mq04') === 1;
     if (want && (!this.jimShown || this.jimStreet !== street)) {
       const a = street ? this.jimWaits() : this.porch();
-      if (!a) return;
+      if (!a || !allHere(castOf('hat'), g.gfx)) return;
       this.jimShown = true;
       this.jimStreet = street;
       const jim = this.cast.bring('jim', lookFor('dandy_jim'), 77, g.gfx.scene).at(a.x, a.y, a.z, a.yaw);

@@ -2,7 +2,7 @@
 // coach, Jim on the porch. Built when wanted, gone after. (Who stands about in
 // the world for good is an NPC: game/rpg/npcs.ts.)
 import * as THREE from 'three';
-import { bodyOf, handOver, newBody } from '../chars/folk/cast';
+import { bodyNow, bodyOf, handOver, newBody } from '../chars/folk/cast';
 import { foeWithout } from '../chars/folk/foe';
 import type { Folk } from '../chars/folk/folk';
 import { headed, headOf } from '../chars/folk/heads';
@@ -26,7 +26,8 @@ export class Actor {
     this.human = ready ?? buildHumanoid(look, seed, true);
     this.anim = new HumanAnim(this.human);
     this.anim.seed = seed * 1.7;
-    castsDynamic(this.human.root);
+    // (one plain body of theirs casts the shadow, and knows it)
+    if (!('forStage' in this.human)) castsDynamic(this.human.root);
     parent.add(this.human.root);
     if (ready) this.anim.loose = 1;
     else if (noName) {
@@ -118,22 +119,6 @@ const SITS = /^(nine|coach)\d/;
 export class Cast {
   private readonly on = new Map<string, Actor>();
   constructor(private readonly seen?: () => Seen) {}
-  private readonly made = new Map<string, Folk>();
-  /**
-   * Make somebody's own body now, for a scene that begins before long: they stand in it from the first picture. (Their
-   * files alone were not enough. The body was not made till the scene had begun, and by then the lens was on them: it
-   * is never changed while it is looked at, so Sato was one man on the bank and another a minute later at the Halt.)
-   */
-  ahead(key: string, look: HumanLook, seed: number): void {
-    if (!this.seen || !bodyOf(key) || this.on.has(key) || this.made.has(key)) return;
-    void newBody(key, look, seed, this.seen()).then((h) => {
-      if (!h) return;
-      const a = this.on.get(key);
-      // (he is on already, and has asked for one himself)
-      if (a || this.made.has(key)) h.dispose?.();
-      else this.made.set(key, h);
-    });
-  }
   get(key: string): Actor | undefined {
     return this.on.get(key);
   }
@@ -141,7 +126,11 @@ export class Cast {
   bring(key: string, look: HumanLook, seed: number, parent: THREE.Object3D, speaker?: Folk, name = ''): Actor {
     this.off(key);
     // (Crowe is a foe, with a helmet of the scene's own that opens)
-    const made = key === 'crowe' ? foeWithout('boss_crowe', ['beak helm', 'plume'], look, seed) : null;
+    // (all that a scene's people are made of is here before it begins, story.ts `rolls`: they are never seen in another body)
+    const made = key === 'crowe' ? foeWithout('boss_crowe', ['beak helm', 'plume'], look, seed)
+      : !this.seen || !bodyOf(key) ? null
+      : speaker?.who === key ? speaker.forStage({ look, seed, tier: this.seen().tier.name })
+      : bodyNow(key, look, seed, this.seen());
     const a = new Actor(look, seed, parent, bodyOf(key) || look.tin ? undefined : { sits: SITS.test(key) }, made);
     this.on.set(key, a);
     if (this.seen && headOf(name)) {
@@ -151,17 +140,9 @@ export class Cast {
         a.dress(h);
       });
     }
-    if (this.seen && bodyOf(key)) {
-      const made = this.made.get(key);
-      this.made.delete(key);
-      if (made) {
-        a.dress(made);
-        a.change();
-        return a;
-      }
+    if (this.seen && bodyOf(key) && !made) {
       awaits(a);
-      if (speaker?.who === key) a.dress(speaker.forStage({ look, seed, tier: this.seen().tier.name }));
-      else void newBody(key, look, seed, this.seen()).then((h) => a.dress(h));
+      void newBody(key, look, seed, this.seen()).then((h) => a.dress(h));
     }
     return a;
   }

@@ -4,7 +4,6 @@
 // kept off. Until the hand on the cord has been seen nobody dies and nobody
 // leaves: a fall is caught. Then Bess, the river, and Sato's bank.
 import { ease } from '../game/frames';
-import { comesOn } from '../chars/folk/cast';
 import * as THREE from 'three';
 import { disposeTree, retire } from '../render/dispose';
 import { bus } from '../core/events';
@@ -132,7 +131,7 @@ export class Opening {
     this.mouth = g.world.rail.portals.find((p) => p.out < 0)?.s ?? 527;
     if (mode === 'river') {
       this.wet = true;
-      this.st.cast.ahead?.('sato_bank', lookFor('sato'), 31);
+      void this.st.bringFirst(['river']);
       this.st.later(less(3.4), () => {
         this.st.commit('hand');
       });
@@ -171,7 +170,7 @@ export class Opening {
     // who this is, and who is up front; then somebody sees them
     this.st.later(cue + 0.2, () => this.st.bark('103.01'));
     this.st.later(cue + 2.9, () => this.st.bark('1.01'));
-    this.st.later(cue + 5, () => comesOn('sato_bank', this.g.gfx));
+    this.st.later(cue + 5, () => void this.st.bringFirst());
   }
 
   private hang(): void {
@@ -481,7 +480,6 @@ export class Opening {
   /** The hand on the whistle cord. The train is over the river when Bess swings. */
   private hand(): void {
     if (!this.st.play('hand')) return;
-    this.st.cast.ahead('sato_bank', lookFor('sato'), 31);
     for (const m of this.fighters) m.gone = true;
     this.fighters.length = 0;
     this.wet = true;

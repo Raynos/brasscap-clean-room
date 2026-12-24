@@ -8,6 +8,8 @@ import { getScene, SCENES } from './scenes';
 import { CRASHES, Story } from './story';
 
 vi.mock('./sets', () => ({ makeSet: () => null }));
+// (who is in them: no-dolls.test.ts)
+vi.mock('../chars/folk/ready', () => ({ TOWN: 'town', allHere: () => true, sendFor: async () => {} }));
 const spoken: unknown[] = [];
 vi.mock('./voices', () => ({ readyLines: () => {}, speak: (id: unknown) => spoken.push(id) }));
 

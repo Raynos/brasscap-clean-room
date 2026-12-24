@@ -36,24 +36,57 @@ const BODIES: Record<string, string> = {
 /** the files of somebody's new body, or null */
 export const bodyOf = (look: string): string | null => (new URLSearchParams(globalThis.location?.search ?? '').has('oldbody') ? null : (BODIES[look] ?? null));
 
+type Gfx = { tier: { name: string }; renderer: unknown };
+type Make = (o: { tier: string; look: HumanLook; seed: number }) => Folk;
+/** Whose bodies can be made in the frame that asks: their files are here, and read. */
+const held = new Map<string, { make: Make | null; coming: Promise<void> | null; again: number }>();
+/** a file that would not come is asked for again after this, ms */
+const AGAIN = 2000;
+
 /**
- * Somebody comes on before long: have their files here by then. (Met cold on the bank, Sato stood there in his old
- * body for ten seconds, and a minute later was another man at the Halt.)
+ * Somebody comes on before long: have all that they are made of here by then. (Met cold on the bank, Sato stood there in
+ * his old body for ten seconds, and a minute later was another man at the Halt.) Done when it is, or will not come this time.
+ * `light`: their two pictures as WebP, a tenth of the bytes and 1 MB more on the card: for the first ride, on any line.
  */
-export function comesOn(who: string, gfx: { renderer: unknown }): void {
+export function comesOn(who: string, gfx: Pick<Gfx, 'renderer'>, light = false): Promise<void> {
   const id = bodyOf(who);
-  if (!id) return;
-  const astc = (gfx.renderer as { hasFeature(name: string): boolean } | undefined)?.hasFeature('texture-compression-astc') ?? false;
-  void import('./file').then((f) => f.loadFolk(id, astc)).then((f) => {
-    for (const t of [f.color, f.detail, f.locks]) t.dispose();
-  }).catch(() => {});
+  if (!id) return Promise.resolve();
+  let h = held.get(id);
+  if (!h) held.set(id, (h = { make: null, coming: null, again: 0 }));
+  if (h.make || h.coming) return h.coming ?? Promise.resolve();
+  if (performance.now() < h.again) return Promise.resolve();
+  const mine = h;
+  const astc = !light && ((gfx.renderer as { hasFeature?(name: string): boolean } | undefined)?.hasFeature?.('texture-compression-astc') ?? false);
+  return (h.coming = import('./folk').then((f) => f.folkMaker(id, astc)).then((make) => void (mine.make = make), (e) => {
+    console.warn(`${id} could not be loaded`, e);
+    mine.again = performance.now() + AGAIN;
+  }).finally(() => (mine.coming = null)));
+}
+/** they can be made now (or have no body but the plain one) */
+export const isHere = (who: string): boolean => !bodyOf(who) || !!held.get(bodyOf(who)!)?.make;
+/** nobody but these is wanted for a while: the others' files need not be kept */
+export function letOthersGo(keep: readonly string[]): void {
+  const ids = new Set(keep.map(bodyOf));
+  for (const [id, h] of held) if (h.make && !ids.has(id)) held.delete(id);
+}
+
+/** their body at once, if all that it is made of is here */
+export function bodyNow(who: string, look: HumanLook, seed: number, gfx: Gfx): Folk | null {
+  const id = bodyOf(who), make = id ? held.get(id)?.make : null;
+  if (!make) return null;
+  const f = make({ tier: gfx.tier.name, look, seed });
+  f.who = who;
+  f.root.scale.setScalar(look.height ?? 1);
+  return f;
 }
 
 /** a new body for a speaker of the script, as tall as they always were; null if there is none, or it cannot be had */
-export async function newBody(who: string, look: HumanLook, seed: number, gfx: { tier: { name: string }; renderer: unknown }): Promise<Folk | null> {
+export async function newBody(who: string, look: HumanLook, seed: number, gfx: Gfx): Promise<Folk | null> {
   const id = bodyOf(who);
   if (!id) return null;
   try {
+    const now = bodyNow(who, look, seed, gfx);
+    if (now) return now;
     const f = await (await import('./folk')).makeFolk(id, { tier: gfx.tier.name, look, seed, renderer: gfx.renderer as { hasFeature(name: string): boolean } });
     f.who = who;
     f.root.scale.setScalar(look.height ?? 1);

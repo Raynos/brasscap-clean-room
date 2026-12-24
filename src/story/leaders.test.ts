@@ -86,8 +86,7 @@ it.each(roles)('%s keeps the fight capsule, height and weapon when dressed', asy
   const cast = new Cast(() => ({ camera: new PerspectiveCamera(), renderer: {}, tier: { name: 'phone' } }));
   const actor = cast.bring(name, { ...lookFor(id), height: 1, pack: undefined }, 51, new Group(), body.speaker());
   actor.stage(clip, .36);
-  expect(actor.ready(), 'the fighter already has the file').toBe(true);
-  actor.changeAtCut();
+  expect('forStage' in actor.human, 'the fighter already has the file').toBe(true);
   expect(actor.human.rig).not.toBe(h.rig);
   expect(actor.root.scale.y).toBe(1);
   if (name === 'hobb') {
