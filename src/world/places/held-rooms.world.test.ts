@@ -63,6 +63,25 @@ describe.skipIf(!hasBake())('the three houses that were held', () => {
   };
   const near = (seen: Map<string, THREE.Vector3>, p: { x: number; y: number; z: number }, r: number, up = 2.5) => [...seen.values()].some((q) => Math.hypot(q.x - p.x, q.z - p.z) <= r && Math.abs(q.y - p.y) < up);
 
+  /** From there a body can walk, or step down off what it woke on, straight to somewhere the flood has been. */
+  const walksOff = (seen: Map<string, THREE.Vector3>, from: { x: number; y: number; z: number }): boolean => {
+    for (let a = 0; a < 16; a++) {
+      let y = from.y;
+      for (let r = 0; r <= 1.8; r += 0.15) {
+        const [x, z] = [from.x + Math.sin((a / 8) * Math.PI) * r, from.z + Math.cos((a / 8) * Math.PI) * r];
+        const hit = ph.world.castRay(new RAPIER.Ray({ x, y: y + 0.5, z }, { x: 0, y: -1, z: 0 }), 2.5, true, undefined, QUERY_WORLD_ONLY);
+        if (!hit) break;
+        const down = y + 0.5 - hit.timeOfImpact;
+        const free = (fy: number) => ph.world.intersectionWithShape({ x, y: fy + 1.08, z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.45, 0.29), undefined, QUERY_WORLD_ONLY) === null;
+        // (over an edge: still as high as it was, until there is room to come down)
+        if (free(down)) y = down;
+        else if (r > 0 && !free(y + 0.02)) break;
+        if (near(seen, { x, y, z }, 0.16, 0.3)) return true;
+      }
+    }
+    return false;
+  };
+
   beforeAll(async () => {
     w = await headlessWorld();
     ph = w.physics;
@@ -81,7 +100,8 @@ describe.skipIf(!hasBake())('the three houses that were held', () => {
       const y = w.heightAt(x, z) + 0.34;
       expect(near(seen, { x, y, z }, 0.35, 0.8), 'to the front door from inside').toBe(true);
       // (outside it on the boardwalk, reached through the door: the flood does not go round the house, its sides are left out)
-      const through = [...seen.keys()].some((k) => k.startsWith('0,0,') || k.startsWith('0,1,'));
+      const mat = world(h, 0, 0);
+      const through = near(seen, { ...mat, y }, 0.15, 1);
       expect(through, 'through the front door').toBe(stage >= HOUSES[h].opens);
     });
     it(`${h}, stage ${stage}: whatever there is to use can be got to`, () => {
@@ -95,6 +115,7 @@ describe.skipIf(!hasBake())('the three houses that were held', () => {
     it(`${h}, stage ${stage}: a save made in a wall or a counter of it wakes beside it, and can walk away`, () => {
       const seen = been.get(`${h}-${stage}`)!;
       const { w: wide, d } = HOUSES[h];
+      w.stage(stage);
       const lost: string[] = [];
       for (let i = -4; i <= 4; i++) for (let j = 0; j <= 9; j++) {
         const [lx, lz] = [(i / 4) * (wide / 2 - 0.2), -0.1 - (j / 9) * (d - 0.2)];
@@ -102,10 +123,10 @@ describe.skipIf(!hasBake())('the three houses that were held', () => {
         const y = w.heightAt(p.x, p.z) + 0.36;
         const got = placeLoaded({ physics: ph, heightAt: w.heightAt }, [p.x, y, p.z]);
         if (!got.at) lost.push(`${lx.toFixed(1)}, ${lz.toFixed(1)}: nowhere`);
-        else if (got.at.y < y + 1.5 && !near(seen, got.at, 0.45, 1)) {
+        else if (!walksOff(seen, got.at)) {
           // (or outside the house altogether, where the street and the yard are)
           const [ox, oz] = [(got.at.z - HOUSES[h].z) * HOUSES[h].into, -(got.at.x - HOUSES[h].x) * HOUSES[h].into];
-          if (Math.abs(ox) < wide / 2 && oz < 0 && oz > -d) lost.push(`${lx.toFixed(1)}, ${lz.toFixed(1)}: shut in at ${ox.toFixed(1)}, ${oz.toFixed(1)}`);
+          if (Math.abs(ox) < wide / 2 && oz < 0 && oz > -d) lost.push(`${lx.toFixed(1)}, ${lz.toFixed(1)}: shut in at ${ox.toFixed(1)}, ${oz.toFixed(1)}, ${(got.at.y - y).toFixed(2)} up`);
         }
       }
       expect(lost).toEqual([]);

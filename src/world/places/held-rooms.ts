@@ -514,7 +514,7 @@ export function hotel(c: RoomCtx): void {
     groundBed(m, -4.35, fl, -7.0, Math.PI / 2, 0x5a4a44, 0x8a7a60, 7);
     boots(m, -3.2, fl, -7.4, 0.5, 3);
     piece(c, 'enamel_cup', -3.5, fl, -6.85, 1);
-    c.light(DX + 0.7, fl + 1.35, DZ - 0.35, 5, 0.85);
+    c.light(DX + 0.7, fl + 1.35, DZ - 0.35, 5, 0.85, 0);
     c.light(1.6, fl + 1.9, -3.0, 6, 0.32, 0);
     for (let i = 0; i < 7; i++) crumpled(m, -1.5 + 3.2 * hash1(i * 3), fl, -1.2 - 7 * hash1(i * 7), i, 0.05);
     pane(m.push().translate(0.35, fl, -6.4).rotate(-Math.PI / 2, 0, 0), -0.24, 0.24, -0.4, 0.4, 0.006, 0x8e7c66), m.pop();
@@ -535,7 +535,7 @@ export function hotel(c: RoomCtx): void {
     company(c, 'hotel', 'work', 0, 2.9, -3.0, 0.12);
     put(m, -2.6, fl, -1.6, 0.3, () => dustSheet(m, 0.7, 0.22, 0.5, 3));
     shadeLamp(m, -0.6, fl + 2.2, -5.0, G - 0.35);
-    c.light(DX + 0.7, fl + 1.75, DZ, 6.5, 1.05);
+    c.light(DX + 0.7, fl + 1.75, DZ, 6.5, 1.05, 0);
     c.light(2.4, fl + 1.9, -2.4, 4.5, 0.5, 0);
   } else {
     board(-3.3, -2.3, full ? [0.5, 2.3, 4.0, 5.4] : [0.6, 3.9], meal(0));
@@ -563,7 +563,7 @@ export function hotel(c: RoomCtx): void {
     put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, 4.5, fl + 1.72, full ? 4 : 2, 8));
     shadeLamp(m, -0.4, fl + 2.35, -2.6, G - 0.16);
     c.light(-0.4, fl + 2.2, -2.6, 6, 1.0);
-    c.light(DX + 0.7, fl + 1.75, DZ, 6.5, 1.15);
+    c.light(DX + 0.7, fl + 1.75, DZ, 6.5, 1.15, 0);
     for (const x of [-4.6, -1.35]) sconce(m.push().translate(0, fl, KZ + 0.02), x, 1.95), m.pop();
   }
 
@@ -635,7 +635,7 @@ export function hotel(c: RoomCtx): void {
 export const BANK: Omit<RoomDef, 'build'> = {
   wall: 0xc2b79a, dado: 0x4a5a5c, trim: 0x5a3220, floor: 0x7a5a42, ceiling: 0x9a8a70, beams: 0x5a3826, rail: 1.05, boards: 'clap', sides: 'all',
   way: -0.8,
-  flue: [3.55, -5.9],
+  flue: [4.02, -5.98],
   fill: [0.74, 0.5],
   worn: { wall: 0x8c8572, dado: 0x4e504c, trim: 0x4e4036, floor: 0x6a5a4a, ceiling: 0x786c5a, fill: [0.4, 0.36] },
   mending: { wall: 0x9a927c, trim: 0x54382a, floor: 0x72584a, fill: [0.44, 0.44] },
