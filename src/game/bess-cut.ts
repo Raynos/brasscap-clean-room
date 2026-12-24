@@ -661,6 +661,7 @@ export class BessCut {
       this.t = 0;
       // (his feet and a look at it, before anything comes over)
       m.mem.cd = m.time + 2;
+      m.mem.steamAt = m.time + 3;
       if (this.pin) this.pin.visible = false;
       g.combat.lend(null);
       g.player.anim.stop('stagger_back');
@@ -703,7 +704,7 @@ export class BessCut {
         this.g.cam.shake(0.22);
       }
       this.vent(m, dt, 0.16);
-      this.lens(s, LOCO, [4.9, 1.95, -4.3 + 0.12 * Math.sin(t * 0.7)], [0, 2, -3.95], 64, 78, t <= 0);
+      this.lens(s, LOCO, [4.9, 1.95, -4.3 + 0.12 * Math.sin(t * 0.7)], [0, 2.4, -4.1], 66, 82, t <= 0);
     },
     blow: (m, t, dt, _n, s) => {
       const g = this.g;
@@ -741,7 +742,7 @@ export class BessCut {
       const cut = this.beat;
       if (t < LAST.look) {
         this.beat = 1;
-        this.lens(s, LOCO, [4.9, 1.95, -4.3], [0, 2, -3.95], 64, 78, cut !== 1);
+        this.lens(s, LOCO, [4.9, 1.95, -4.3], [0, 2.4, -4.1], 66, 82, cut !== 1);
       } else {
         this.beat = 2;
         // out of the cab, past him, down the line

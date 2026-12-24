@@ -12,6 +12,7 @@ import { MeshBuilder } from '../chars/build';
 import type { Wyrm } from '../chars/creatures';
 import { bus } from '../core/events';
 import { input } from '../input';
+import { atmo } from '../render/atmosphere';
 import { makeLit } from '../render/lit';
 import type { Finish, Intro, Stage } from './boss-stage';
 import type { Shot } from './director-logic';
@@ -48,20 +49,27 @@ interface Tooth {
   solid: unknown;
 }
 
-/** A tooth of the rim's own red rock, a metre tall: broad at the root, broken planes, bent in at the top. */
+/** A tooth of the rock under the meadow, a metre tall: dark and broad at the root, bone pale at the point, two smaller ones leaning off it. */
 function toothShape(): THREE.BufferGeometry {
   const m = new MeshBuilder();
-  const R: [number, number, number, number, number, number][] = [
-    // y, how far in, half width, half depth, twist, shade
-    [-0.12, 0, 0.27, 0.24, 0, 0x6d2f22], [0.1, 0, 0.25, 0.21, 0.1, 0x8a3d28], [0.3, 0.01, 0.2, 0.18, 0.22, 0xa04a2e],
-    [0.52, 0.035, 0.165, 0.14, 0.3, 0xb4583a], [0.74, 0.08, 0.11, 0.1, 0.42, 0xc2694a], [0.92, 0.135, 0.05, 0.05, 0.5, 0xd58a64], [1, 0.165, 0.012, 0.012, 0.6, 0xe0a27c],
-  ];
-  m.loft(R.map(([y, z, rx, rz, twist, col]) => ({ p: [0, y, -z] as [number, number, number], rx, rz, twist, col, gloss: 0.08 })), 6, false, true);
+  const spire = (sides: number, bend: number, seed: number) => {
+    const R: [number, number, number][] = [[-0.12, 0.25, 0x3a1717], [0.08, 0.235, 0x4c1f1b], [0.26, 0.2, 0x6b2a20], [0.44, 0.165, 0x8c3d27], [0.62, 0.125, 0xb5653c], [0.79, 0.08, 0xe0aa72], [0.92, 0.04, 0xf6dcae], [1, 0.006, 0xfff0cc]];
+    m.loft(R.map(([y, w, col], k) => {
+      const rough = 1 + 0.16 * Math.sin(k * 2.7 + seed);
+      return { p: [0.03 * Math.sin(k * 1.9 + seed), y, -bend * y * y] as [number, number, number], rx: w * rough, rz: w * (0.84 / rough), twist: k * 0.17 + seed, col, gloss: 0.1 };
+    }), sides, false, true);
+  };
+  spire(5, 0.2, 0);
+  for (const [x, z, lean, roll, size, seed] of [[0.24, 0.05, 0.16, -0.42, 0.5, 1.3], [-0.21, 0.1, 0.24, 0.36, 0.36, 2.9], [0.02, 0.25, 0.5, 0.05, 0.27, 4.1]] as const) {
+    m.push().translate(x, -0.02, z).rotate(lean, 0, roll).scale(size, size, size);
+    spire(5, 0.1, seed);
+    m.pop();
+  }
   // the slabs that came up with it
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + 0.4;
-    m.push().translate(Math.sin(a) * 0.27, -0.03, Math.cos(a) * 0.25).rotate(0.5 * Math.cos(a), a, -0.5 * Math.sin(a));
-    m.taper(0, 0.06, 0, 0.15, 0.17 + 0.05 * Math.sin(i * 3), 0.07, 0.6, 0.6, i % 2 ? 0x7a3524 : 0x964430, 0.06);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.4;
+    m.push().translate(Math.sin(a) * 0.33, -0.03, Math.cos(a) * 0.31).rotate(0.6 * Math.cos(a), a, -0.6 * Math.sin(a));
+    m.taper(0, 0.05, 0, 0.17, 0.15 + 0.05 * Math.sin(i * 3), 0.07, 0.6, 0.6, i % 2 ? 0x7a3524 : 0x964430, 0.06);
     m.pop();
   }
   return m.geometry();
@@ -203,7 +211,7 @@ export class ThunderRide implements System {
   /** Coming under the ground he meets one: it breaks, and he comes up stunned. */
   private ownTeeth(m: Mob): void {
     if (!m.burrowed || m.busy || this.own >= TEETH.own) return;
-    const i = this.teeth.findIndex((k) => k.up && Math.hypot(k.x - m.wpos.x, k.z - m.wpos.z) < 2.6);
+    const i = this.teeth.findIndex((k) => k.up && Math.hypot(k.x - m.wpos.x, k.z - m.wpos.z) < 3.2);
     if (i < 0) return;
     this.own++;
     this.breaks(i);
@@ -535,8 +543,9 @@ export class ThunderRide implements System {
       this.last = false;
       this.beat = 0;
       this.plant();
-      // the two of them, inside of it
-      this.dir = Math.atan2(TEETH.x - g.player.pos.x, TEETH.z - g.player.pos.z);
+      // the two of them, inside of it, he with the sun behind him
+      this.from = this.gate();
+      this.dir = this.from + Math.PI;
       const put = (d: number) => {
         const [x, z] = [TEETH.x + Math.sin(this.dir) * d, TEETH.z + Math.cos(this.dir) * d];
         const y = g.physics.groundY(x, 262, z, 40);
@@ -569,14 +578,23 @@ export class ThunderRide implements System {
      });
       if (past(3)) m.body.attack({ kind: 'charge', windup: 0.5, recover: 0.6, speed: 0, seconds: 0, width: 0, mult: 0 });
       const was = this.beat;
-      if (t < 3) {
+      if (t < 1.35) {
         this.beat = 1;
-        // over the drifter's head, high, the whole ring of it coming up
-        const k = t / 3;
-        this.lens(s, m, [3 + k * 2, 9.5 + k * 2.5, 25 - k * 1.5], [0, 2.6, -1], 58, 78, was !== 1);
+        // at the drifter's back, and him coming down on the ground
+        this.lens(s, m, [1.9, 1.5, 15.6 - t * 0.5], [-0.2, 3.7, 0], 56, 76, was !== 1);
+      } else if (t < 3.4) {
+        this.beat = 3;
+        // in between two of them, and the whole ring of it comes up round the two
+        const k = (t - 1.35) / 2.05;
+        const a = this.from;
+        const far = 29 - k * 2.5;
+        const [x, z] = [TEETH.x + Math.sin(a) * far, TEETH.z + Math.cos(a) * far];
+        const y = g.physics.groundY(x, 270, z, 60);
+        const floor = this.teeth[0]?.y ?? m.wpos.y;
+        s.look(_a.set(x, Math.max(floor, Number.isFinite(y) ? y : floor) + 2.1 + k * 0.8, z), _b.set(TEETH.x, floor + 5.6, TEETH.z), 48, 66, was !== 3);
       } else {
         this.beat = 2;
-        this.lens(s, m, [2.6, 1.7, 13.5 - (t - 3) * 0.7], [0, 6.4, 0], 52, 72, was !== 2);
+        this.lens(s, m, [2.6, 1.7, 13.5 - (t - 3.4) * 0.7], [0, 6.4, 0], 52, 72, was !== 2);
       }
     },
     over: () => {
@@ -614,10 +632,7 @@ export class ThunderRide implements System {
       // (he hangs there as long as it takes)
       const h = 5.4 + 0.25 * Math.sin(t * 1.1);
       this.float(m, h);
-      const p = this.g.player.pos;
-      const [sn, c] = [Math.sin(m.yaw), Math.cos(m.yaw)];
-      // from beside and above him, down past his boots into it
-      s.look(_a.set(p.x + c * 2.5 - sn * 1.5, p.y + 2.9, p.z - sn * 2.5 - c * 1.5), _b.set(_c.x * 0.75 + p.x * 0.25, _c.y + 1.2, _c.z * 0.75 + p.z * 0.25), 56, 72, t <= 0);
+      this.down(m, s, t <= 0);
     },
     blow: (m, t, dt, _n, s) => {
       const g = this.g;
@@ -652,9 +667,7 @@ export class ThunderRide implements System {
       if (t < 1.1) {
         this.float(m, 5.4 - t * 0.6);
         this.fall.copy(pl.pos);
-        const p = pl.pos;
-        this.skull(m, _c);
-        s.look(_a.set(p.x + c * 2.5 - sn * 1.5, p.y + 2.9, p.z - sn * 2.5 - c * 1.5), _b.set(_c.x * 0.75 + p.x * 0.25, _c.y + 1.2, _c.z * 0.75 + p.z * 0.25), 56, 72, false);
+        this.down(m, s, false);
         return;
       }
       const ly = g.physics.groundY(lx, m.wpos.y + 5, lz, 14);
@@ -705,6 +718,35 @@ export class ThunderRide implements System {
     pl.carry(_c.x + sn * 0.7, _c.y + h, _c.z + c * 0.7, 0);
     pl.yaw = m.yaw + Math.PI;
     pl.vel.set(0, 0, 0);
+  }
+
+  /** Between which two teeth the ring is looked into, radians: toward the sun, so that all of it stands dark against the light, and with nothing in the way. */
+  private gate(): number {
+    const sun = atmo.uSunDir.value;
+    const from = Math.atan2(-sun.x, -sun.z);
+    const floor = this.teeth[0]?.y ?? this.g.player.pos.y;
+    let best = from;
+    let most = -Infinity;
+    for (let i = 0; i < TEETH.n; i++) {
+      const [p, q] = [toothAt(i), toothAt((i + 1) % TEETH.n)];
+      const a = Math.atan2((p.x + q.x) / 2 - TEETH.x, (p.z + q.z) / 2 - TEETH.z);
+      _a.set(TEETH.x + Math.sin(a) * 28, floor + 2.6, TEETH.z + Math.cos(a) * 28);
+      const y = this.g.physics.groundY(_a.x, 270, _a.z, 60);
+      const clear = Math.abs((Number.isFinite(y) ? y : floor) - floor) < 2 && this.g.physics.lineOfSight(_a, _b.set(TEETH.x, floor + 4, TEETH.z));
+      const score = Math.cos(a - from) + (clear ? 1.2 : 0);
+      if (score > most) [most, best] = [score, a];
+    }
+    return best;
+  }
+  private from = 0;
+
+  /** From over the drifter's head, straight past him and down into it: he hangs in the top of the picture, the mouth is under him. */
+  private down(m: Mob, s: Stage, cut: boolean): void {
+    const p = this.g.player.pos;
+    this.skull(m, _c);
+    const [sn, c] = [Math.sin(m.yaw), Math.cos(m.yaw)];
+    const [ox, oz] = [c * 0.8 - sn * 0.6, -sn * 0.8 - c * 0.6];
+    s.look(_a.set(p.x + ox * 3, p.y + 5.4, p.z + oz * 3), _b.set(p.x - ox * 0.35, _c.y + 1.2, p.z - oz * 0.35), 58, 72, cut);
   }
 
   /** The way across the ring with the most broken stones in it. */

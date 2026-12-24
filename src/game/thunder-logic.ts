@@ -6,7 +6,7 @@ export const THUNDER_AT = { teeth: 0.6, bows: 0.3, crash: [0.21, 0.12, 0.04], la
 
 export const TEETH = {
   /** Middle of the level of his meadow, how far out they stand and how many, how tall and how thick (m). */
-  x: 346, z: 411, out: 14, n: 8, tall: 5.2, thick: 1.15,
+  x: 346, z: 411, out: 14, n: 8, tall: 8.6, thick: 1.7,
   /** This many he may break by himself, coming at the drifter under the ground: three more are for the ride. */
   own: 3,
 } as const;
@@ -31,7 +31,7 @@ export const RIDE = {
   /** How fast he runs, turns by the reins and turns by himself towards a stone (rad/s); seconds till he throws a rider who finds none. */
   speed: 11.5, turn: 1.75, help: 1.1, long: 15,
   /** He is turned back this far from the middle, m, and strikes a tooth this near. */
-  edge: 18, hits: 3.1,
+  edge: 18, hits: 3.6,
   /** Seconds he is stunned on a stone before he runs on. */
   stun: 0.85,
 } as const;

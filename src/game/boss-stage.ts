@@ -45,7 +45,8 @@ const CSS = `
 .bstage .press .left u.did{background:#ffcf70}
 .bstage .white{position:absolute;inset:0;background:#fff3d6;opacity:0}
 .bstage .white.go{animation:bstageWhite .34s ease-out}
-@keyframes bstageWhite{0%{opacity:.8}100%{opacity:0}}
+@keyframes bstageWhite{0%{opacity:.4}100%{opacity:0}}
+#ui.portrait.bstage-on #story .sub{bottom:calc(9vh + var(--sb,0px) + 12px)}
 .bstage-on>*:not(.bstage):not(#story){opacity:0!important;pointer-events:none!important;transition:opacity .2s}
 @media (orientation:landscape){.bstage .press{top:66%}.bstage .name{bottom:calc(12vh + var(--sb,0px))}}
 `;
