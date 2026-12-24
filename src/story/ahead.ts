@@ -22,8 +22,10 @@ const OVER: Readonly<Record<string, readonly string[]>> = {
   'mq11.6': ['11.10'],
   'mq12.7': ['12.34', '12.36'],
   'mq13.2': ['13.07', '13.10', '13.11', '13.12', '13.13'],
+  // the Queen: what is called along the roofs, and the roll in the coach she holds up, with those who answer it
+  'mq13.3': SCRIPT.filter((l) => /^99\.[0-3]/.test(l.id)).map((l) => l.id),
   // the count: every name in the book, and who answers
-  'mq13.5': SCRIPT.filter((l) => /^13\.[2-5]/.test(l.id)).map((l) => l.id),
+  'mq13.5': SCRIPT.filter((l) => /^(13\.[2-5]|99\.[014])/.test(l.id)).map((l) => l.id),
   // the raid on Main Street: its first shout is the first anybody knows of it, and the others follow from that
   'shout:14.01': ['14.02', '14.03'],
 };
