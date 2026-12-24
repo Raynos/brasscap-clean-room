@@ -80,6 +80,19 @@ export const WALK_HOME: readonly string[] = (() => {
   const placed = new Set(PARTS.map((p) => p.who));
   return ROSTER.filter((r) => !r.dead && !placed.has(r.name) && homeTalk(r.name)).map((r) => r.name);
 })();
+/** Whose turn it is to walk the street: those the drifter has not heard yet, one after another; then each keeps their walk. */
+export class Home {
+  private readonly line: string[];
+  constructor(names: readonly string[]) {
+    this.line = [...names];
+  }
+  /** Who comes out of the door where `was` went in. */
+  next(was: string | undefined, met: boolean): string | undefined {
+    if (!this.line.length) return was;
+    if (was && !met) this.line.push(was);
+    return this.line.shift();
+  }
+}
 const boughtBy = (name: string | undefined): Bought | undefined => (name ? ROSTER.find((r) => r.name === name) : undefined);
 
 const _a = new THREE.Vector3();
@@ -479,13 +492,14 @@ export class TownLife {
   }
 
   /** A body for one who has none yet. */
-  private homes = 0;
+  private readonly home = new Home(WALK_HOME);
   private clothe(f: Folk): void {
     const g = this.game;
-    // (for good, the first time they come out of a door once everybody is home: a new body is not made at every walk)
-    if (!f.part && !f.who && this.stage === 4 && this.homes < WALK_HOME.length) {
+    // (out of a door comes the next of them, until the drifter has had a line from every one: twelve walk, more came home)
+    const next = !f.part && this.stage === 4 ? this.home.next(f.who, !!f.met) : undefined;
+    if (next && next !== f.who) {
       const { human } = f;
-      f.who = WALK_HOME[this.homes++]!;
+      f.who = next;
       f.met = f.faced = false;
       f.human = f.anim = null;
       if (human) disposeTree(human.root, [human.material]);
