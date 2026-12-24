@@ -11,6 +11,9 @@ function band(camp: string, def: string, at: P[], extra: Partial<SpawnDef> = {})
   return at.map(([x, y, z, yaw], i) => ({ id: `${camp}.${i}`, def, x, z, y, yaw, camp, ...extra }));
 }
 
+/** Camps on a deck hung over a drop: nobody of theirs steps off it (those called in to them too). */
+export const isDeck = (camp: string): boolean => /^hanging_houses\.(deck|landing)/.test(camp);
+
 const ACO = 'acolyte';
 /** The flock are gone for good once the bell is silenced. */
 const FLOCK = { unlessFlag: 'script:mission:bell_silenced' };

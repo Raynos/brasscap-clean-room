@@ -6,7 +6,8 @@
 import type { EnemyDef } from '../defs';
 import { BRASS, QUEEN_LAST } from '../queen-logic';
 import { throughLanding } from '../siege-logic';
-import { LAST, LASTS, NEED } from '../crowe-logic';
+import { LAST, LASTS, MEN, NEED, PAR, PIPES, STEP, STEPS } from '../crowe-logic';
+import { WARN } from './fair-logic';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
 import { inVoice, leaveLines, spotLines } from './shouts';
 import type { Attack, Hazard, MobBrain, MobView } from './types';
@@ -582,7 +583,8 @@ function gunShot(m: MobView): Attack {
     case 'coachgun':
       return { kind: 'shot', windup: 0.75, recover: 0.9, shots: rare(m.def) && chance(m, 0.5) ? 2 : 1, interval: 0.4, spread: 9, pellets: 6, mult: 1.6 };
     case 'buffalo':
-      return { kind: 'shot', windup: 1.2, recover: 0.9, shots: 1, interval: 0, spread: 0.6, mult: 1.9, sight: 0.45 };
+      // (the spot is painted, and the aim stops, a whole warning before the ball comes: it was 0.45 s)
+      return { kind: 'shot', windup: 1.35, recover: 0.9, shots: 1, interval: 0, spread: 0.6, mult: 1.9, sight: WARN };
     case 'revolvers':
       return { kind: 'shot', windup: 0.6, recover: 0.5, shots: 3, interval: 0.28, spread: 4, mult: 0.7 };
     default:
@@ -1376,7 +1378,7 @@ const hobbFight: Fight = (m) => {
 };
 
 // (the last is for when his boiler splits; he shuts the second time without a word)
-const CROWE_LINES = ['12.32 12.33', '54.01', '', '12.34'];
+const CROWE_LINES = ['12.32 12.33', '54.01', '*the shift whistle*', '', '*his boiler is running over*', '12.34'];
 
 /** Out of the dark, the length of the hall: a second and a bit of his furnace blazing, and then he cannot turn. */
 const croweRush = (d: number): Attack => ({ kind: 'charge', windup: 1.25, recover: 0.9, speed: 14, seconds: clamp((d + 7) / 14, 0.8, 1.7), width: 2.2, mult: 1.5, knockback: 9 });
@@ -1442,17 +1444,97 @@ function croweLast(m: MobView): void {
   if (m.attack({ kind: 'charge', windup: 1.05, recover: 0.3, speed: 15, seconds: clamp((m.dist + 6) / 15, 0.8, 1.8), width: 2.4, mult: 1.4, knockback: 9 })) mem.runs--;
 }
 
+/** One or two of his men, in by the doors. */
+function callMen(m: MobView): void {
+  m.mem.calls!--;
+  m.mem.menAt = m.time;
+  delete m.mem.menLeft;
+  for (let i = 0; i < m.mem.each!; i++) m.spawn(MEN.who[i]!, MEN.doors[i]!.x, MEN.doors[i]!.z);
+}
+
+/**
+ * At the shift whistle his men come in by the doors, and he keeps off behind them with his plate shut and the
+ * boiler gun out, till they are down or it has gone on long enough. True while it has the fight.
+ */
+function croweMen(m: MobView): boolean {
+  const mem = m.mem;
+  if (mem.men !== 1) return false;
+  const on = m.time - mem.menAt!;
+  const down = on > MEN.least && (mem.menLeft ?? m.allies) <= 0;
+  if (down && mem.calls! > 0) callMen(m);
+  else if (down || on > MEN.most) {
+    mem.men = mem.shut = 0;
+    return false;
+  }
+  mem.shut = 1;
+  if (m.busy || m.staggered) return true;
+  if (m.dist < 3.4 && m.time >= (mem.shoveAt ?? 0)) {
+    if (m.attack({ kind: 'aoe', anim: 'slam', windup: 1.1, recover: 0.7, radius: 4.2, mult: 1.3, at: 'self', knockback: 10, armored: true })) mem.shoveAt = m.time + 6;
+    return true;
+  }
+  if (ready(m) && m.los && m.dist >= 4 && m.dist <= 18 && fire(m, { kind: 'shot', windup: 1.0, recover: 0.9, shots: 1, interval: 0, spread: 9, pellets: 6, mult: 1.3 }, 2.2)) return true;
+  holdRange(m, 8, 13, m.def.speed * 0.8, m.def.speed * 0.4);
+  return true;
+}
+
+/**
+ * The boiler runs over: he stands where he is with steam fanning out before him and turns after the drifter as
+ * fast as so much iron can (`turnRate`). The fan is all in front, and what there is to hit is all behind
+ * (crowe-room.ts counts the pipes). True while it has the fight.
+ */
+function crowePipes(m: MobView): boolean {
+  const mem = m.mem;
+  if (!((mem.pipes ?? 0) > 0)) return false;
+  if (m.time >= mem.pipesEnd!) {
+    mem.pipes = mem.shut = mem.turnRate = 0;
+    return false;
+  }
+  mem.shut = 1;
+  if (m.staggered) return true;
+  // (one has just gone, and he swings round on whoever did it)
+  mem.turnRate = m.time < (mem.jerk ?? 0) ? 4 : PIPES.turn;
+  if (m.busy) return true;
+  m.facePlayer();
+  if (m.dist < 3.2 && m.time >= (mem.shoveAt ?? 0)) {
+    if (m.attack({ kind: 'aoe', anim: 'slam', windup: 1.2, recover: 0.8, radius: 4, mult: 1.3, at: 'self', knockback: 10, armored: true })) mem.shoveAt = m.time + 5;
+    return true;
+  }
+  if (m.time < (mem.fanAt ?? 0)) return true;
+  mem.fanAt = m.time + 2.6;
+  for (const off of [-0.62, 0, 0.62])
+    for (let k = 1; k <= 3; k++) {
+      const [a, r] = [m.yaw + off, 2.7 * k];
+      m.hazard({ kind: 'steam', x: m.x + Math.sin(a) * r, z: m.z + Math.cos(a) * r, radius: 1 + 0.22 * k, delay: 1 + 0.12 * k, mult: 0.6, linger: 0.8, knockback: 4 });
+    }
+  return true;
+}
+
 const croweFight: Fight = (m) => {
   const mem = m.mem;
-  const ph = bossPhase(m, [0.7, 0.42, 0.2], CROWE_LINES, (m, p) => {
-    if (p === 4) m.mem.vent = m.mem.shut = 0;
-    if (!NEED[p]) return;
-    m.mem.vent = NEED[p]!;
-    m.mem.ventEnd = m.time + LASTS[p]!;
-    m.mem.shut = 0;
+  mem.began ??= m.time;
+  const step = bossPhase(m, STEPS, CROWE_LINES, (m, p) => {
+    // (whatever he was at when the last of it went out of him, he is done with)
+    mem.vent = mem.shut = mem.men = mem.pipes = mem.turnRate = 0;
+    const much = m.time - mem.began! < PAR[p]! ? 'more' : 'plain';
+    if (NEED[p]) {
+      mem.vent = NEED[p]![much];
+      mem.ventEnd = m.time + LASTS[mem.vent]!;
+    } else if (p === STEP.men) {
+      mem.men = 1;
+      mem.calls = MEN.times[much];
+      mem.each = MEN.each[much];
+      callMen(m);
+    } else if (p === STEP.pipes) {
+      mem.pipes = PIPES.n[much];
+      mem.pipesEnd = m.time + PIPES.most;
+      mem.fanAt = m.time + 0.6;
+      mem.shoveAt = m.time + 4;
+    } else if (p === STEP.last) mem.rounds = LAST.rounds[much];
   });
-  if (croweShut(m)) return;
-  if (ph >= 4) return croweLast(m);
+  if (croweShut(m) || croweMen(m) || crowePipes(m)) return;
+  if (step >= STEP.last) return croweLast(m);
+  // how hard he fights between: the coach gun and the steam from the first time he shuts, the roof and the slam from the second
+  const ph = step >= STEP.dark ? 3 : step >= STEP.shut ? 2 : 1;
   const e = ph >= 3 ? 0.8 : 1;
   const sp = m.def.speed * (ph >= 3 ? 1.2 : 0.85);
   const r = m.def.range;
