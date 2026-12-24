@@ -2,6 +2,7 @@
 // the player is back in it: the same spot, what they had, and how long it took.
 //   JUDGE_URL=http://127.0.0.1:5374/ node docs/v3/checks/unbreak.mjs [name ..] [--screen=mac] [--shots]
 // --nodraw: without a graphics chip, as .github/workflows/unbreak.yml does (not draw, cardload, webgl: they are about the chip).
+// --unbroken: hides, freezes and cuts off nothing. `hidden`, `sleep` and `net` must then fail: they prove that they broke something.
 // The table of what each must do is docs/v3/build/unbreakable.md. Ends 1 if any fails.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,6 +15,7 @@ const screen = args.find((a) => a.startsWith('--screen='))?.slice(9) ?? 'mac';
 const SHOTS = join(HERE, '../../../../.shots/unbreak');
 mkdirSync(SHOTS, { recursive: true });
 const nodraw = args.includes('--nodraw'), shots = args.includes('--shots') && !nodraw;
+const unbroken = args.includes('--unbroken');
 let bad = 0;
 const say = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
 
@@ -21,7 +23,7 @@ const say = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}
 const B = await launch({ flags: ['--autoplay-policy=no-user-gesture-required', '--disable-domain-blocking-for-3d-apis', '--disable-gpu-process-crash-limit'] });
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { await B.close().catch(() => {}); process.exit(1); });
 
-const STATE = `JSON.stringify((() => { const g = window.__bc?.game, c = document.querySelector('.lost-card'); return {
+const STATE = `JSON.stringify((() => { const g = window.__bc?.game, c = document.querySelector('.lost-card, .lost-note'); return {
   born: performance.timeOrigin, frames: g?.frames ?? 0, pictures: g?.pictures ?? 0, title: [...document.querySelectorAll('[data-front]')].some((b) => b.checkVisibility()), card: c?.textContent ?? '',
   at: g && [g.player.pos.x, g.player.pos.y, g.player.pos.z], yaw: g?.player.yaw, money: g?.state?.save.money, car: g?.train?.riding ? g.train.vehicles.indexOf(g.train.riding) : -1, s: g?.train?.s,
   mounted: !!g?.horse?.mounted, scene: g?.story?.director.scene?.id ?? null, aside: g?.nets?.aside ?? [], caught: g?.nets?.caught, paused: g?.paused, scale: g?.gfx?.resScale, quests: g && JSON.stringify(g.state.save.quests) }; })())`;
@@ -285,8 +287,11 @@ const TRY = {
     await P.send('Network.setCacheDisabled', { cacheDisabled: true });
     await P.send('Page.reload');
     await sleep(1200);
-    await line(true);
-    await sleep(6000);
+    if (!unbroken) await line(true);
+    await sleep(3000);
+    const cut = await P.eval(`fetch('./manifest-nobody-has?' + Math.random(), { cache: 'no-store' }).then(() => 'answered', () => 'no answer')`).catch((e) => e.message);
+    say(cut === 'no answer', `  the net really is gone: a request got ${cut}`);
+    await sleep(3000);
     const mid = await state().catch(() => null);
     say(!!mid?.card || mid?.pictures > 0, `the net is gone while it loads: the page says "${mid?.card ?? ''}"`);
     if (shots) await P.shot(join(SHOTS, 'no-net.jpg'), { px: 0.5 }).catch(() => {});
@@ -297,13 +302,14 @@ const TRY = {
   },
   async talk() {
     await start();
-    await P.eval(`(() => { const g = __bc.game, a = g.rpg.npcs.get('amos') ?? g.rpg.npcs.get('fitch'); g.player.teleport(a.pos.x + 1.3, a.pos.y + 0.1, a.pos.z + 0.6, 0, true); })()`);
+    // (whoever stands about and can be talked to)
+    await P.eval(`(() => { const g = __bc.game, a = window.__who = ['fitch', 'odalys', 'jubal', 'doc', 'amos', 'larkin'].map((k) => g.rpg.npcs.get(k)).find((a) => a && a.root?.visible !== false); g.player.teleport(a.pos.x + 1.3, a.pos.y + 0.1, a.pos.z + 0.6, 0, true); })()`);
     await sleep(900);
-    for (const [name, open] of [['a talk', `__bc.game.rpg.talkTo(__bc.game.rpg.npcs.get('amos') ?? __bc.game.rpg.npcs.get('fitch')), 1`], ['a shop', `__bc.game.rpg.panels.openShop('shop_gunsmith', 'fitch'), 1`]]) {
+    for (const [name, open] of [['a talk', `__bc.game.rpg.talkTo(__who), 1`], ['a shop', `__bc.game.rpg.panels.openShop('shop_gunsmith', 'fitch'), 1`]]) {
       await P.eval(open);
       await sleep(1200);
       const was = await state();
-      console.log(`       ${name} is open: ${await P.eval('__bc.game.rpg.panels.isOpen')}`);
+      say(await P.eval('__bc.game.rpg.panels.isOpen'), `${name} is open`);
       if (shots) await P.shot(join(SHOTS, `${name.replace(/\W+/g, '-')}.jpg`), { px: 0.5 });
       const t0 = Date.now();
       await P.send('Page.reload');
@@ -389,10 +395,14 @@ const TRY = {
   async sleep() {
     await start();
     const was = await state();
-    await P.send('Page.setWebLifecycleState', { state: 'frozen' });
+    // (a tick every tenth of a second: a page that was frozen has a hole in them)
+    await P.eval(`(() => { window.__hole = 0; let at = performance.now(); setInterval(() => { const t = performance.now(); __hole = Math.max(__hole, t - at); at = t; }, 100); })()`);
+    if (!unbroken) await P.send('Page.setWebLifecycleState', { state: 'frozen' });
     await sleep(12000);
-    await P.send('Page.setWebLifecycleState', { state: 'active' });
+    if (!unbroken) await P.send('Page.setWebLifecycleState', { state: 'active' });
     await sleep(500);
+    const hole = await P.eval('__hole');
+    say(hole > 10000, `the page really was frozen: ${(hole / 1000).toFixed(1)} s without a tick`);
     const n = await goes(2), s = await state();
     say(n > FEW && s.born === was.born, `frozen 12 s and woken: ${n} pictures in 2 s, the same page: ${s.born === was.born}`);
     say(off(s.at, was.at) < 0.5, `  he stands where he stood (${off(s.at, was.at).toFixed(2)} m)`);
@@ -413,18 +423,35 @@ const TRY = {
     lines();
   },
   async hidden() {
-    // another tab in front, for as long as a turn allows
+    // behind another tab, for as long as a turn allows; or, where that does not hide it, in a window put away
     await start();
     const was = await state();
-    const { targetId } = await B.send('Target.createTarget', { url: 'about:blank' });
-    await B.send('Target.activateTarget', { targetId });
+    await P.eval(`(() => { window.__hid = 0; let from = 0; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') from = performance.now(); else if (from) __hid = performance.now() - from; }); })()`);
+    const hidden = async () => (await P.eval('document.visibilityState')) === 'hidden';
+    await P.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+    let other = null, away = null;
+    if (!unbroken) {
+      other = (await B.send('Target.createTarget', { url: 'about:blank' })).targetId;
+      await B.send('Target.activateTarget', { targetId: other });
+      await sleep(1000);
+      if (!(await hidden())) {
+        away = (await B.send('Browser.getWindowForTarget', { targetId: P.targetId })).windowId;
+        await B.send('Browser.setWindowBounds', { windowId: away, bounds: { windowState: 'minimized' } });
+        await sleep(1000);
+      }
+    }
+    const put = await hidden(), from = await state();
     await sleep(20000);
-    const mid = await state().catch(() => null);
-    await B.send('Target.closeTarget', { targetId });
+    const mid = await state();
+    if (away) await B.send('Browser.setWindowBounds', { windowId: away, bounds: { windowState: 'normal' } });
+    if (other) await B.send('Target.closeTarget', { targetId: other });
     await P.send('Page.bringToFront');
+    await P.send('Emulation.setFocusEmulationEnabled', { enabled: true });
     await sleep(800);
+    const hid = await P.eval('__hid');
+    say(put && hid > 15000 && mid.pictures - from.pictures < 5, `the page really was hidden (${away ? 'window put away' : 'another tab'}): ${(hid / 1000).toFixed(1)} s, ${mid.pictures - from.pictures} pictures meanwhile`);
     const n = await goes(2), s = await state();
-    say(n > FEW && s.born === was.born && off(s.at, was.at) < 0.5, `behind another tab for 20 s (${(mid?.pictures ?? 0) - was.pictures} pictures there): ${n} pictures in 2 s after it, ${off(s.at, was.at).toFixed(2)} m away`);
+    say(n > FEW && s.born === was.born && off(s.at, was.at) < 0.5, `back in front: ${n} pictures in 2 s, the same page: ${s.born === was.born}, ${off(s.at, was.at).toFixed(2)} m away`);
     lines();
   },
   async storage() {
@@ -438,6 +465,8 @@ const TRY = {
     lines();
   },
 };
+const strange = want.filter((k) => !TRY[k]);
+if (strange.length) say(false, `no such case: ${strange.join(' ')} (there are: ${Object.keys(TRY).join(' ')})`);
 try {
   for (const [k, f] of Object.entries(TRY)) if (on(k)) {
     try { await f(); } catch (e) { say(false, `${k}: ${e.message.slice(0, 300)}`); }

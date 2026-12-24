@@ -38,9 +38,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { tag: new, from: '' }
-          - { tag: q05, from: '--save=public/chapters/05.json' }
-          - { tag: q09, from: '--save=public/chapters/09.json' }
+          - { tag: new, from: '', minutes: 135 }
+          - { tag: q09, from: '--save=public/chapters/09.json', minutes: 135 }
+          # (the first word on it, long before the others are done)
+          - { tag: short, from: '--save=public/chapters/05.json', minutes: 40 }
     env:
       JUDGE_URL: http://127.0.0.1:5310/
       JUDGE_CHROME: google-chrome
@@ -54,8 +55,9 @@ jobs:
       - run: |
           node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
           sleep 2
-          node tools/bots/run.mjs --nodraw --count ${{ matrix.from }} --tag=${{ matrix.tag }} --minutes=135
-          node tools/bots/flat.mjs .shots/run/${{ matrix.tag }}/counts.jsonl
+          node tools/bots/run.mjs --nodraw --count --soak ${{ matrix.from }} --tag=${{ matrix.tag }} --minutes=${{ matrix.minutes }} || true
+          tail -n 1 .shots/run/${{ matrix.tag }}/counts.jsonl
+          node tools/bots/flat.mjs .shots/run/${{ matrix.tag }}/counts.jsonl --minutes=$((${{ matrix.minutes }} - 5))
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.tag }}", path: .shots/run, retention-days: 14, include-hidden-files: true }

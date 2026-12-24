@@ -20,9 +20,11 @@ export async function counter(P) {
       let things = 0; const shapes = new Set(), looks = new Set();
       g.gfx.scene.traverse((o) => { things++; if (o.geometry) shapes.add(o.geometry); if (o.material) for (const m of [o.material].flat()) looks.add(m); });
       return { played: Math.round(g.state.save.playSeconds), bodies: w.bodies.len(), colliders: w.colliders.len(), things, shapes: shapes.size, looks: looks.size, mobs: g.mobs.list.length, systems: g.systems.length + g.uiSystems.length,
-        geometries: i.geometries, textures: i.textures, buffers: i.attributes + i.uniformBuffers, targets: i.renderTargets, bytes: i.total ? +(i.total / 1048576).toFixed(1) : null, frames: g.frames, pictures: g.pictures, caught: g.nets?.caught ?? 0, aside: g.nets?.aside ?? [], unsent: g.gfx.renderer.unsent?.times ?? 0, born: Math.round(performance.timeOrigin) };
+        geometries: i.geometries, textures: i.textures, buffers: i.attributes + i.uniformBuffers, targets: i.renderTargets, bytes: i.total ? +(i.total / 1048576).toFixed(1) : null, frames: g.frames, pictures: g.pictures, caught: g.nets?.caught ?? 0, aside: g.nets?.aside ?? [], unsent: g.gfx.renderer.unsent?.times ?? 0, playing: g.sound.stats?.() ?? null, born: Math.round(performance.timeOrigin) };
     })())`, 20000));
-    return { heap: +(usedSize / 1048576).toFixed(1), dom: dom.nodes, hears: dom.jsEventListeners, sound: nodes.size, ...g };
+    const kinds = {};
+    for (const k of nodes.values()) kinds[k] = (kinds[k] ?? 0) + 1;
+    return { kinds, heap: +(usedSize / 1048576).toFixed(1), dom: dom.nodes, hears: dom.jsEventListeners, sound: nodes.size, ...g };
   };
   return { take, off };
 }

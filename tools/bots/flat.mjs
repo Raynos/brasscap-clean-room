@@ -1,5 +1,6 @@
 // Is what the page holds flat? Reads the counts of a long run (run.mjs --count: one line a minute).
-//   node tools/bots/flat.mjs .shots/run/<tag>/counts.jsonl
+//   node tools/bots/flat.mjs .shots/run/<tag>/counts.jsonl [--minutes=120]
+// --minutes: how long it must have been played. A shorter run says nothing about that long, and fails.
 // The first ten minutes are left out: everything is met for the first time there. What is left is cut into four; a
 // count climbs if every quarter's lowest is higher than the one's before it (what is only visited comes and goes), and the last
 // quarter's is more than a tenth above the first's. Ends 1 if anything climbs, or the page was not one and the same.
@@ -9,6 +10,8 @@ const rows = readFileSync(process.argv[2], 'utf8').trim().split('\n').map((l) =>
 export const LEAST = { heap: 12, dom: 150, hears: 40, sound: 12, bodies: 8, colliders: 20, things: 150, shapes: 60, looks: 30, geometries: 60, textures: 12, buffers: 200, bytes: 30, mobs: 12, systems: 1 };
 const from = rows[0].minute + 10, kept = rows.filter((r) => r.minute >= from), span = kept.length / 4;
 let bad = 0;
+const long = rows.at(-1).minute - rows[0].minute, asked = Number(process.argv.find((a) => a.startsWith('--minutes='))?.slice(10) ?? 0);
+if (long < asked) { bad++; console.log(`played ${long.toFixed(0)} minutes, asked for ${asked}: too short to say`); }
 console.log(`${rows.length} counts over ${(rows.at(-1).minute - rows[0].minute).toFixed(0)} minutes; ${kept.length} used`);
 if (kept.length < 16) { console.log('too few to say'); process.exit(1); }
 console.log('| Count      |  1st |  2nd |  3rd |  4th | Most |      |');

@@ -4,7 +4,7 @@
 // low-health heartbeat from where the player is.
 import { ease } from './frames';
 import * as THREE from 'three';
-import { audio, SFX_NAMES, type LoopHandle, type LoopName, type MusicState, type SfxName } from '../audio';
+import { audio, audioStats, SFX_NAMES, type LoopHandle, type LoopName, type MusicState, type SfxName } from '../audio';
 import { HITS, type StingId } from '../audio/stings';
 import { bus, type V3 } from '../core/events';
 import { hushOf, isUnder, soundscape, type Threat } from '../audio/place';
@@ -257,6 +257,8 @@ const OWN_CRY = [1.12, 0.8, 0.92];
 const LOUD = /^(shot_|enemy_shot|explosion|dynamite)/;
 
 export class AudioBridge implements System {
+  /** What is sounding, for whoever counts (tools/bots/count.mjs). */
+  readonly stats = audioStats;
   private readonly last = new Map<string, number>();
   private frameCount = 0;
   private offs: (() => void)[] = [];
