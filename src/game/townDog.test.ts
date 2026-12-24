@@ -30,15 +30,18 @@ function street() {
 it('trots clear of the well and the trough, sniffs the road and sits on both sides', () => {
   const { dog } = street();
   let sniff = 0,
+    children = 100,
     crossing = false,
     eastTrough = 100,
     west = false,
     east = false,
     closest = 100,
     trough = 100;
-  for (let j = 0; j < 30 * 56; j++) {
+  // (one whole round; the first thing he does, in the town as it is first seen, is go to the children at the well)
+  for (let j = 0; j < 30 * 72; j++) {
     dog.update(1 / 30);
     const { x, z } = dog.pos;
+    if (j < 30 * 6 && dog.body.sniff > 0.85) children = Math.min(children, Math.hypot(x - 229.9, z - 90.5));
     crossing ||= x > 229 && x < 231 && z < 60 && dog.body.sniff > 0.85;
     eastTrough = Math.min(eastTrough, Math.hypot(x - 234.2, Math.max(0, Math.abs(z - 68.5) - 1.15)));
     closest = Math.min(closest, Math.hypot(x - 228, z - 88));
@@ -49,6 +52,7 @@ it('trots clear of the well and the trough, sniffs the road and sits on both sid
       east ||= x > 235;
     }
   }
+  expect(children).toBeLessThan(1.8);
   expect(closest).toBeGreaterThan(2);
   expect(trough).toBeGreaterThan(0.65);
   expect(eastTrough).toBeGreaterThan(0.65);
@@ -92,7 +96,8 @@ it('offers a pet through the ordinary interaction, gives way to gunfire and come
   expect(g.player.anim.pet).toHaveLastReturnedWith(false);
   run(114);
   expect(dog.body.hide).toBeGreaterThan(0.95);
-  expect(dog.pos.x).toBeGreaterThan(235);
+  // (behind the trough on his own side of the street, where he starts: the west)
+  expect(dog.pos.x).toBeLessThan(221);
   expect(dog.body.wag).toBeLessThan(0.01);
   g.mobs.inCombat = 1;
   run(300);
@@ -101,6 +106,7 @@ it('offers a pet through the ordinary interaction, gives way to gunfire and come
   pos.set(228, 0, 65);
   run(420);
   expect(dog.body.hide).toBeLessThan(0.01);
+  expect(dog.pos.x).toBeGreaterThan(222);
   expect(dog.pos.x).toBeLessThan(234);
   expect(offer!.enabled!()).toBe(true);
   expect(dog.body.dead).toBe(false);
