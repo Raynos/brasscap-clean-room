@@ -296,6 +296,8 @@ function rollingEchoes(S: Fx, times: readonly number[], amp: number, f: number, 
 
 /** G, B flat and E flat: her three pipes, in the key of the main theme, which plays while she blows. */
 const WHISTLE = [392, 466, 622] as const;
+/** The train's own tune, on its top pipe: C, E flat, F, G, and under each two more of C minor, the key of the main theme. */
+const TUNED = [[311, 392, 523], WHISTLE, [415, 523, 698], [466, 587, 784]] as const;
 /** One pull of the engine's chime whistle: `notes` for `d` seconds. */
 function chime(S: Fx, t: number, notes: readonly number[], d: number): void {
   const bus = S.ahr(t, 0.12, 1, d, 0.4);
@@ -709,6 +711,11 @@ const R: Record<SfxName, Recipe> = {
   // Sam's hand on the cord: the same notes, long or short (story.ts has the pattern)
   whistle_long: (S) => chime(S, 0, WHISTLE, 0.85),
   whistle_short: (S) => chime(S, 0, WHISTLE, 0.22),
+  // the four notes: long, short, short, long
+  whistle_1: (S) => chime(S, 0, TUNED[0], 0.85),
+  whistle_2: (S) => chime(S, 0, TUNED[1], 0.3),
+  whistle_3: (S) => chime(S, 0, TUNED[2], 0.3),
+  whistle_4: (S) => chime(S, 0, TUNED[3], 1.7),
   // a hammer on a guide rail, a long way off down the iron
   knock_iron: (S) => {
     S.metal({ t: 0, f: 196, r: [1, 2.76, 5.4, 8.9], amps: [1, 0.55, 0.3, 0.12], amp: 0.5, d: 0.9, click: 0.7 });
@@ -1410,9 +1417,12 @@ const META: Partial<Record<SfxName, Meta>> = {
   hoof: { ...STEP, prio: 3, range: 60, ref: 4, vol: 0.8 }, hoof_rock: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.8, send: 0.12 }, hoof_wood: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.85, send: 0.1 },
   whinny: { ...CREATURE, range: 120 }, snort: { ...CREATURE, range: 40, ref: 3 }, mount: { ...MECH, range: 30 },
   mare_bell: { ...STEP, prio: 2, range: 34, ref: 3, vol: 0.7, pv: 0.01, send: 0.1 }, piano_roll: { prio: 6, range: 44, ref: 5, send: 0.2, pv: 0, loose: 0, vol: 0.8 },
-  fiddle_reel: { prio: 5, range: 40, ref: 5, send: 0.25, pv: 0, loose: 0, vol: 0.55 }, fiddle_tune: { prio: 6, range: 44, ref: 6, send: 0.3, pv: 0, loose: 0, duck: 0.35, vol: 0.7 },
+  // (both stand at three metres where the piano does, so that a line spoken beside them is clear)
+  fiddle_reel: { prio: 5, range: 40, ref: 5, send: 0.25, pv: 0, loose: 0, vol: 0.31 }, fiddle_tune: { prio: 6, range: 44, ref: 6, send: 0.3, pv: 0, loose: 0, duck: 0.35, vol: 0.29 },
   tack: { ...STEP, prio: 1, range: 14 }, breath: { ...STEP, prio: 1, range: 18, pv: 0.12 },
   whistle_long: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 },
+  whistle_1: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 }, whistle_2: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 },
+  whistle_3: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 }, whistle_4: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 },
   whistle_short: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.1, loose: 0, vol: 0.8 },
   knock_iron: { prio: 9, range: 60, ref: 12, send: 1, pv: 0.02, loose: 0.15 },
   whistle: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0.01, duck: 0.15, loose: 0 },

@@ -185,6 +185,8 @@ export class Mobs implements System, MobHost {
   private calmFor = 0;
   /** Enemies fighting the player right now (music, regen, saving). */
   inCombat = 0;
+  /** Enemies that have just looked up and are making sure: a breath before the fight. */
+  noticing = 0;
   /** Called for every drop of a kill; the pickups system makes them real. */
   onDrops: (m: Mob, drops: { id: string; count: number }[]) => void = () => {};
   /**
@@ -461,6 +463,11 @@ export class Mobs implements System, MobHost {
   /** Remove everything (zone reset, death far from home). */
   calm(): void {
     for (const m of this.list) if (!m.dead && m.aggro) m.setAggro(false);
+  }
+
+  /** Whoever has not seen the drifter yet looks the other way for so long (s); a shot into one still rouses it. */
+  overlook(secs: number): void {
+    for (const m of this.list) if (!m.dead && !m.aggro && !m.def.boss) m.mem.letGo = Math.max(m.mem.letGo ?? 0, m.time + secs);
   }
 
   // ================================================================ MobHost
@@ -1040,6 +1047,7 @@ export class Mobs implements System, MobHost {
     this.siege.update(g, dt);
     this.assignSlots();
     let fighting = 0;
+    let noticing = 0;
     const L = this.list;
     for (let i = 0; i < L.length; i++) {
       const m = L[i]!;
@@ -1050,8 +1058,10 @@ export class Mobs implements System, MobHost {
       const drip = m.bled(t);
       if (drip > 0) this.bleed(m, drip);
       if (m.aggro && !m.dead) fighting++;
+      else if (m.state === 'notice' && !m.dead) noticing++;
     }
     this.inCombat = fighting;
+    this.noticing = noticing;
     this.updateLeaving();
     this.updateIncoming(dt);
     // keep bodies from standing inside each other, and off the player
