@@ -21,7 +21,7 @@ export const STRIPS = {
     }
     await go(P, `await S.until(() => !g.bossStage.active && !S.boss('${F.id}').burrowed, 25)`);
     await go(P, `await S.until(() => { S.hurt('${F.id}', 0.55); return ${playing('intro')}; }, 25)`);
-    if (from === 'turn') { await film('teeth', [0.5, 1.3, 1.9, 2.5, 3.1, 4]); await go(P, `await S.until(() => !g.bossStage.active, 9)`); await film('ring', [0.4]); }
+    if (from === 'turn') { await film('teeth', [0.5, 1.3, 1.9, 2.5, 3.1, 3.9]); await go(P, `await S.until(() => !g.bossStage.active, 9)`); await film('ring', [0.4]); }
     await go(P, `await S.until(() => { if (!g.bossStage.active) S.hurt('${F.id}', 0); return g.rpg.interact.get('thunder:rope').enabled(); }, 60)`);
     await film('bow', [0.1]);
     await go(P, `g.rpg.interact.get('thunder:rope').use()`);

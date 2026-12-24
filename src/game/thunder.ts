@@ -476,8 +476,8 @@ export class ThunderRide implements System {
       const w = 1.7 * (1 - h);
       c.p.set(k.x + Math.sin(a) * w, k.y + 0.6 + h * top * 0.9, k.z + Math.cos(a) * w);
       const out = 2.5 + 5 * ((i * 0.618) % 1);
-      c.v.set(Math.sin(a) * out + Math.sin(this.yaw) * go, 7 + 9 * ((i * 0.37) % 1), Math.cos(a) * out + Math.cos(this.yaw) * go);
-      c.size = (2.5 - 1.5 * h) * (0.75 + 0.5 * ((i * 0.77) % 1));
+      c.v.set(Math.sin(a) * out + Math.sin(this.yaw) * go * 1.5, 7 + 9 * ((i * 0.37) % 1), Math.cos(a) * out + Math.cos(this.yaw) * go * 1.5);
+      c.size = (1.9 - 1.1 * h) * (0.75 + 0.5 * ((i * 0.77) % 1));
       c.spin = 3 + ((i * 1.7) % 6);
       c.t = 2.2 + 0.8 * ((i * 0.43) % 1);
     }
@@ -744,7 +744,7 @@ export class ThunderRide implements System {
   };
 
   private readonly turn: Intro = {
-    boss: ID, name: '', sub: '', long: 4.8, named: Infinity,
+    boss: ID, name: '', sub: '', long: 4.4, named: Infinity,
     begin: (m) => {
       const g = this.g;
       this.state = 'turn';
@@ -790,21 +790,19 @@ export class ThunderRide implements System {
         this.beat = 1;
         // at the drifter's back, and him coming down on the ground
         this.lens(s, m, [1.9, 1.5, 13 - t * 0.5], [-0.2, 3.7, 0], 56, 76, was !== 1);
-      } else if (t < 3.4) {
+      } else {
         this.beat = 3;
         this.pose(m, { rear: 0.4, gape: 1 }, Math.min(1, dt * 7));
         // in between two of them, and the whole ring of it comes up round the two
-        const k = (t - 1.35) / 2.05;
+        const k = Math.min(1, (t - 1.35) / 3);
         const a = this.from;
         const far = 29 - k * 2.5;
-        const [x, z] = [TEETH.x + Math.sin(a) * far, TEETH.z + Math.cos(a) * far];
+        // (an upright picture is too narrow for both of the near ones: it stands off to the side, and has one of them, whole)
+        const side = g.gfx.camera.aspect < 1 ? 4.2 : 0;
+        const [x, z] = [TEETH.x + Math.sin(a) * far + Math.cos(a) * side, TEETH.z + Math.cos(a) * far - Math.sin(a) * side];
         const y = g.physics.groundY(x, 270, z, 60);
         const floor = this.teeth[0]?.y ?? m.wpos.y;
         s.look(_a.set(x, Math.max(floor, Number.isFinite(y) ? y : floor) + 1.9 + k * 0.6, z), _b.set(TEETH.x, floor + 6.2, TEETH.z), 48, 64, was !== 3);
-      } else {
-        this.beat = 2;
-        this.pose(m, {}, Math.min(1, dt * 7));
-        this.lens(s, m, [2.4, 1.7, 11 - (t - 3.4) * 0.6], [0, 6.4, 0], 52, 72, was !== 2);
       }
     },
     over: (m) => {
@@ -958,10 +956,12 @@ export class ThunderRide implements System {
   private down(m: Mob, s: Stage, t: number, cut: boolean): void {
     void m;
     const p = this.g.player.pos;
-    const a = this.from + 0.16 * Math.sin(t * 0.5);
+    // (the sun at our backs: he, the mouth and the country over them are all in the light)
+    const sun = atmo.uSunDir.value;
+    const a = Math.atan2(sun.x, sun.z) + 0.16 * Math.sin(t * 0.5);
     const [ox, oz] = [Math.sin(a), Math.cos(a)];
-    // (34 degrees down)
-    s.look(_a.set(p.x + ox * 6.8, p.y + 3.5, p.z + oz * 6.8), _b.set(p.x - ox * 3.2, p.y + 3.5 - 6.7, p.z - oz * 3.2), 74, 84, cut);
+    // (29 degrees down: the horizon is in the top of it, on a phone too)
+    s.look(_a.set(p.x + ox * 6.6, p.y + 3.3, p.z + oz * 6.6), _b.set(p.x - ox * 3.4, p.y + 3.3 - 5.5, p.z - oz * 3.4), 74, 84, cut);
   }
 
   /** The way across the ring with the most broken stones in it. */
