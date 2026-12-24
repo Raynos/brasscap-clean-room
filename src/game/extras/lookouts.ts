@@ -3,6 +3,7 @@ import { MeshBuilder } from '../../chars/build';
 import { someone, townSettled } from '../../chars/folk/town';
 import { HumanAnim } from '../../chars/humanAnim';
 import type { Game } from '../game';
+import { neckTurn } from '../rpg/logic';
 import { NPC_LOOKS } from '../rpg/looks';
 import { extrasMaterial, requestSave } from './common';
 import type { TownTalk } from './town-talk';
@@ -127,7 +128,10 @@ class Lookout {
     }
     if (!this.table || !this.actor) return;
     this.table.visible = this.actor.root.visible = d < 64 * 64;
-    if (this.table.visible) this.anim!.update(dt);
+    if (!this.table.visible) return;
+    const to = g.rpg.gaze(this.sitter);
+    this.anim!.attend = to ? neckTurn(this.yaw, Math.atan2(to.x - this.sitter.x, to.z - this.sitter.z)) : null;
+    this.anim!.update(dt);
   }
 }
 

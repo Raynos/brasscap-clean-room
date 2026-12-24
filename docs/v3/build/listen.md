@@ -5,6 +5,7 @@ entries at most, the most doubtful first. Files are in `public/`.
 
 | File                          | What is in doubt                          |
 |-------------------------------|-------------------------------------------|
+| `voice/4_13.mp3`, `4_14.mp3`  | "Ada's", "Bets"; or "Eight is", "Bits"?  |
 | `audio/tune_count.mp3`        | Open, not glad: warm enough for the Halt? |
 | `audio/tune_hum.mp3`          | A harmonica built from single notes       |
 | `audio/tune_sorrow.mp3`       | The canyon: grit, from 142 mended peaks   |

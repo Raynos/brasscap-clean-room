@@ -43,14 +43,14 @@ FIRST = ("larkin", "sam", "sato", "nettie")
 # (words that wait for something)
 NOT_YET = ()
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
-ROOM = {"1.10": 3.8, "4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6, "52.14": 2.2, "52.15": 2.3,
+ROOM = {"1.10": 3.8, "4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "13.05": 1.65, "12.33": 1.6, "52.14": 2.2, "52.15": 2.3,
         # (Amos on the road, and a dead man who gets up)
         "102.01": 4.5, "102.02": 6, "102.04": 4.5, "102.05": 2.8, "102.41": 2.8}
 # (the ending: a name and its answer are over before the next name)
 ROOM |= {f"99.{n:02}": 0.9 for n in (*range(1, 15), 48)} | {f"99.{n}": 1.7 for n in range(24, 30)} | {f"99.{n}": 1.9 for n in range(40, 48)}
 ROOM |= {"99.20": 3.5, "99.21": 3.5, "99.22": 2, "99.23": 3.9, "99.30": 3.2, "99.31": 2.6, "103.02": 3.3}
 # (what a model is told instead of the script's own direction, where that took somebody out of their voice or their shot)
-HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22": "calm, plain, slow", "12.43": "low, quiet, very slow", "13.05": "low, thoughtful, slow",
+HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22": "calm, plain, slow", "12.43": "low, quiet, very slow", "13.05": "plain, a question",
        "13.30": "low, even, slow, reading a name", "13.35": "low, even, slow and clear, reading a name", "13.51": "low, calm, plain, slow", "23.03": "low, flat, a question", "41.01": "dry, slow, very clear", "41.02": "low, dry, unhurried"}
 # (a growl the pitch finder reads an octave or two too high: measured again by hand, 83 to 92 Hz, where their others are.
 # And who is excited there, though the words have no mark for it: a dust storm, a whole river, a cave of silver)
@@ -72,6 +72,10 @@ HOW |= {f"99.{n}": "low, even, slow, reading a name" for n in range(40, 47)} | {
 HOW |= {"99.23": "frightened, holding himself steady for the others, firm"} | {f"99.{n}": "calling out a name, frightened, holding himself steady" for n in range(24, 30)}
 HOW |= {"12.42": "easy, warm, unhurried", "12.45": "brisk, warm, every word clear"}
 HOW |= {"1.10": "brisk, exact, not unkind", "13.12": "a firm, deep shout", "2.21": "low, slow, quietly amazed", "2.23": "a low hoarse call", "2.28": "low, easy, dry", "1.06": "a hoarse, low roar", "42.01": "low, easy, plain", "42.02": "easy, plain", "42.21": "low, easy, dry", "12.10": "reading numbers off a list, exact, even"}
+HOW |= {"1.04": "a deep, gruff call", "1.11": "firm, clear, breathing hard", "1.43": "low, slow, dry", "2.33": "low, quiet, slow", "3.22": "low, slow, plain", "4.23": "firm, dry, clear",
+        "7.11": "low, a plain question", "9.22": "deep, gruff, slow", "11.10": "deep, low, slow, counting", "10.31": "deep, low, dry", "12.41": "deep, low, dry", "5.22": "deep, low, slow",
+        "13.51": "deep, low, calm", "31.03": "firm, dry, clear", "52.14": "a deep, gruff laugh", "52.15": "a deep, gruff growl", "95.01": "low, dry, plain", "95.02": "dry, slow, plain", "95.05": "dry, slow, very clear",
+        "95.10": "warm, slow, very clear", "103.01": "firm, plain, clear"}
 LOUD = re.compile(r"\bloud\b|shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -491,7 +495,11 @@ def last_sound(take, file, tempo=1.0):
     # (the file is evened out, which lifts what is soft: only what it lacks counts)
     end = (db(x, b - 1280, b) - db(x, b - 9280, b - 1280)) - (db(y, b - 1280 - at, b - at) - db(y, b - 9280 - at, b - 1280 - at))
     start = (db(x, a, a + 640) - db(x, a + 640, a + 8640)) - (db(y, a - at, a + 640 - at) - db(y, a + 640 - at, a + 8640 - at))
-    return round(end, 1), round(start, 1)
+    # (and against the loudest of all: what comes no softer in the file than in the take is not lost, whatever stood before it)
+    top = lambda v: 20 * np.log10(np.sqrt((v[: len(v) // 160 * 160].reshape(-1, 160) ** 2).mean(1)).max() + 1e-7)
+    whole_end = (db(x, b - 1280, b) - top(x)) - (db(y, b - 1280 - at, b - at) - top(y))
+    whole_start = (db(x, a, a + 640) - top(x)) - (db(y, a - at, a + 640 - at) - top(y))
+    return round(min(end, whole_end), 1), round(min(start, whole_start), 1)
 
 
 def files(*args):
@@ -513,7 +521,7 @@ def files(*args):
             bad.append(f"is {secs:.2f} s, and {table[k]['secs']} in the game's table")
         if v and v["text"] == l["text"] and (OUT / v["take"]).exists():
             end, start = last_sound(OUT / v["take"], f, TEMPO.get(l["id"], 1))
-            if end > 6:
+            if end > 3:
                 bad.append(f"its last sound is {end:.0f} dB down")
             if start > 9:
                 bad.append(f"its first sound is {start:.0f} dB down")

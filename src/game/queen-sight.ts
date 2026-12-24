@@ -40,9 +40,9 @@ export const SIGHT = {
   long: 14,
   /** Her head is this far along the line when it breaks the water, and beside the engine at the hit. */
   first: 380,
-  last: 475,
-  /** The lens of the poster stands by the line here, and the train comes on. */
-  poster: 512,
+  last: 467,
+  /** The lens of the poster stands by the line here, and goes back before the train: 19 m, and the stone of the tunnel's mouth is at 526 (it went into it, and her name stood on a wall). */
+  poster: 504,
 } as const;
 
 const ease = THREE.MathUtils.smoothstep;
@@ -70,6 +70,12 @@ export function road(s: number, out = { lat: 0, y: 0 }): { lat: number; y: numbe
   // (swimming, her back is just out of the water)
   out.y = mix(RIVER_Y - 3.9 + 0.9 * Math.sin(s / 4.2), RAIL_Y + 0.6 + 7.4 * wave, up);
   return out;
+}
+
+/** Where the lens of the poster is at `t`: along the line, off it, and how high. */
+export function posterAt(t: number): { s: number; lat: number; y: number } {
+  const u = (t - SIGHT.hit) / (SIGHT.long - SIGHT.hit);
+  return { s: SIGHT.poster + 0.8 * SIGHT.speed * (t - SIGHT.hit), lat: -4.3, y: RAIL_Y + 1.8 - 0.3 * u };
 }
 
 export class QueenSight implements Intro {
@@ -196,7 +202,8 @@ export class QueenSight implements Intro {
       // from before the engine: the train on one side of the picture, all of her on the other
       const u = (t - S.hit) / (S.long - S.hit);
       // (the lens goes back before them, so that all of her head stays in the picture while the name is on it)
-      this.by(S.poster + 0.8 * S.speed * (t - S.hit), -5.5, RAIL_Y + 1.8 - 0.3 * u, this.from);
+      const l = posterAt(t);
+      this.by(l.s, l.lat, l.y, this.from);
       this.by(s - 4, -6, RAIL_Y + 8.6 + 0.6 * u, this.to);
       stage.look(this.from, this.to, 54, 78, cut);
     }

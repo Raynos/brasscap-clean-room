@@ -1,7 +1,7 @@
-# The fights: Lariat Lou and Tinplate Crowe, as release 3 has them
+# The fights: Lariat Lou and Tinplate Crowe, as V3.1 has them
 
-Both have their big moment switched on (`src/game/boss-on.ts`). To see one
-that is switched off, open the game with `?bosses=all`.
+Lou's big moment is on. Crowe's is off (`src/game/boss-on.ts`): he is fought as
+before, and it is release 4. To see it, open the game with `?bosses=all`.
 
 | Boss  | Five words                     | Code                        |
 |-------|--------------------------------|-----------------------------|
@@ -10,12 +10,24 @@ that is switched off, open the game with `?bosses=all`.
 
 ## Won by the bot
 
-A bot with a person's hands, on GitHub, at 6da36a9b. Nobody fell.
+A bot with a person's hands, on GitHub. Seconds, and deaths where there were any.
 
-| Boss  | Weak gear | Right gear | Strongest |
-|-------|----------:|-----------:|----------:|
-| Lou   |     220 s |      190 s |     200 s |
-| Crowe |     285 s |      230 s |     215 s |
+| Boss, build     | Weak gear       | Right gear |  Strongest |
+|-----------------|----------------:|-----------:|-----------:|
+| Lou, 6da36a9b   |             220 |        190 |        200 |
+| Lou, 99da32d5   |      not played |        210 |        190 |
+| Crowe, 6da36a9b |             285 |        230 |        215 |
+| Crowe, 99da32d5 |     lost 3 of 3 | not played | not played |
+
+Lou with weak gear was also won at 516a783d, in 230 s.
+
+**Why Crowe is off.** With the gear of four levels under, the bot fell three
+times in each of the three fights (345, 385 and 255 s; runs 51552535011,
+51552560826, 51552589149). Of nine deaths the logs name eight killers: Crowe
+four times, his guards twice, his captains twice. He had this much left, in the
+100: 61, 14 and 33; 42, 7 and 14; 47, 46 and 44. So at least four came before
+his new end begins, and turning that off does not make him easy. **The old fight has not been
+played with weak gear since.** Begin there.
 
 To ask again: put the names in `docs/v3/checks/bosses-ci.json` and push the
 commit, without `[skip ci]`, to `ci/bosses-<anything>`. Read `dead` and
@@ -28,13 +40,22 @@ commit, without `[skip ci]`, to `ci/bosses-<anything>`. Read `dead` and
 - **He runs at whoever stands behind his silver**, though he cannot see them.
   Running into it is what opens him. Without that he walked round it for 25 s.
 - **Whoever fell to Crowe finds him hurt** (`limps`): at the step
-  where they fell, though never under 43 in the 100, with one bottle more each
-  time, four at most. The help after a third fall is `boss-again.ts`, for all.
+  where they fell, though never under 43 in the 100. If they have no
+  bottle left they get two after the first fall, then three, then four. All of
+  this holds in the old fight too. The help after a third
+  fall is `boss-again.ts`, for all.
 - **Lou's shut ring holds both of them or neither.** He rides back over the
   fire if he strays (`STRAY`); whoever leaves the ring is thrown back in once.
 - **The rope he pulls with is not the one he drags the log with.** It is pale
   and thick and comes off the hip on his side of the picture: on a phone the
   dark one could not be seen.
+- **A shot with bars has no hands or guns in it** (`filmed` in `camera.ts`):
+  whatever asks for the lens with the rank `scene`. Nothing fires in it either,
+  and the press that ends it fires nothing. `filmed.test.ts` asks every boss.
+- **Lou's fire thins within about 5 m of the eye** (`flames` in `lou-ring.ts`),
+  but its foot stays bright, so that it is seen where it burns.
+- **A burn of Lou's ring is not a blow.** It passes `stood`, how long it has
+  burnt there, and `kit.js` counts that as its warning.
 - **A phone held upright is too narrow for a fall.** In both last blows the
   lens goes down with the one who falls.
 - **The first shot of a duelist's fan goes at the drifter** (Ash, the Judge).

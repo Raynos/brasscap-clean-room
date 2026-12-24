@@ -84,7 +84,7 @@
   const inView = (m) => { v.set(m.wpos.x, m.wpos.y + m.height * 0.6, m.wpos.z); const clear = g.physics.lineOfSight(cam.position.clone(), v.clone()); v.project(cam); return clear && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; };
   const hurt = g.mobs.hurtPlayer.bind(g.mobs);
   let by = null;
-  g.mobs.hurtPlayer = (m, k, o) => { by = m; const r = hurt(m, k, o); by = null; if (r) { const w = (K.seen.get(m) ?? []).filter((e) => g.time - e.t < 1.5); const sum = (q) => +w.filter((e) => e[q]).reduce((a, e) => a + e.dt, 0).toFixed(2); K.hits.push({ t: +g.time.toFixed(1), id: m.def.id, inPicture: sum('see'), warned: sum('any'), kind: o?.kind, mult: k, me: [+g.player.pos.x.toFixed(1), +g.player.pos.z.toFixed(1)] }); } return r; };
+  g.mobs.hurtPlayer = (m, k, o) => { by = m; const r = hurt(m, k, o); by = null; if (r) { const w = (K.seen.get(m) ?? []).filter((e) => g.time - e.t < 1.5); const sum = (q) => +w.filter((e) => e[q]).reduce((a, e) => a + e.dt, 0).toFixed(2); K.hits.push({ t: +g.time.toFixed(1), id: m.def.id, inPicture: sum('see'), warned: Math.max(sum('any'), +(o?.stood ?? 0).toFixed(2)), kind: o?.stood === undefined ? o?.kind : 'fire', mult: k, me: [+g.player.pos.x.toFixed(1), +g.player.pos.z.toFixed(1)] }); } return r; };
   K.watch = (dt) => {
     const marked = new Set(g.mobs.incoming.map((i) => i.uid));
     for (const m of g.mobs.list) {
