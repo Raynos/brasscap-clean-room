@@ -1101,6 +1101,7 @@ export class Mobs implements System, MobHost {
 
   mayAttack(m: Mob, a: Attack): boolean {
     const now = this.game.time;
+    if (now < (this.game.bossStage?.quietTill ?? 0)) return false;
     if (!this.unseen.may(m.uid, a, inSight(a, m.center(_a).project(this.game.gfx.camera)), now)) return false;
     this.blows.rest = restFor(this.game.state.level);
     if (!this.blows.open(now, a)) return false;

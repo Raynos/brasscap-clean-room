@@ -121,6 +121,29 @@ describe("Ma Hobb's wharf", () => {
     expect(['the back of the wharf', 'her hat', 'all she had left'].map(seen)).toEqual([false, false, false]);
   });
 
+  it('whoever of hers stands by is off their feet when it goes up, and nobody begins a blow for three seconds after', () => {
+    const big = a.foe('tin_bruiser', 81, 337, { idle: true });
+    big.setAggro(true);
+    w.again(0.4);
+    w.gone = 2;
+    (w as unknown as { chained: boolean }).chained = true;
+    until(() => stage.playing?.phase === 'hold', 8, () => {
+      big.hp = big.maxHp;
+      hurt();
+    });
+    step(1);
+    input.inject.tap('attack');
+    until(() => stage.playing?.phase === 'blow', 2);
+    until(() => w.last.since > 0.3, 4);
+    expect(big.down).toBe(true);
+    until(() => !stage.active, 9);
+    a.player.teleport(big.pos.x + 1.2, DECK.y, big.pos.z, 0);
+    let first = 0;
+    until(() => big.busy, 12, () => void (first += DT));
+    expect(first).toBeGreaterThan(2.9);
+    expect(a.mobs.incoming.length).toBe(0);
+  });
+
   it('nobody walks or rolls off it where there is a drop; from the bank side it is open', () => {
     for (const [x, z, yaw] of [[80, 338, -Math.PI / 2], [94, 336, Math.PI / 2], [86, 340, 0], [94, 330, Math.PI]] as const) {
       a.player.teleport(x, DECK.y, z, yaw);

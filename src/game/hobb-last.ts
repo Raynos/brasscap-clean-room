@@ -265,6 +265,8 @@ export class HobbLast {
         m.body.root.visible = false;
         // (what she had on her is where her hat comes down, and not in the fire)
         this.put(m, HAT, HE);
+        // (and whoever of hers still stood on it does not stand)
+        for (const o of g.mobs.list) if (o !== m && !o.dead && o.wpos.distanceTo(m.wpos) < 18) o.thrown(SHE.x, SHE.z, LAST.end - LAST.goes + 1.5);
         s.white(true);
         lights.add(_a.set(SHE.x, DECK.y + 3, SHE.z - 1), 0xff8a2a, 30, { ttl: 4.5, priority: 9, intensity: 3 });
       }

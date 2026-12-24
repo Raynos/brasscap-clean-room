@@ -47,11 +47,13 @@ export function flameMaterial(): THREE.Material {
     .sub(smoothstep(0.7, 1, abs(q)).mul(0.9))
     .sub(smoothstep(0.78, 1, p.y));
   const heat = body.sub(p.y.mul(0.1)).sub(smoothstep(0.34, 0, p.y).mul(0.5));
-  let col = mix(vec3(1.2, 0.12, 0.025), vec3(2.5, 0.5, 0.05), smoothstep(0.14, 0.34, heat));
+  // (only the tips are dull red: low down every sheet's edge lies over another sheet, and a dark one was a crack in the fire)
+  const rim = mix(vec3(2.3, 0.42, 0.045), vec3(1.2, 0.12, 0.025), smoothstep(0.45, 0.95, p.y));
+  let col = mix(rim, vec3(2.5, 0.5, 0.05), smoothstep(0.14, 0.34, heat));
   col = mix(col, vec3(3.4, 1.25, 0.16), smoothstep(0.58, 0.86, heat));
   col = mix(col, vec3(4.1, 2.2, 0.46), smoothstep(1.06, 1.36, heat));
   m.colorNode = col;
-  m.opacityNode = smoothstep(0.02, 0.14, body).mul(smoothstep(0, 0.1, p.y.sub(wide.mul(0.07)))).mul(float(1).sub(smoothstep(0.35, 0.95, p.y).mul(0.5))).mul(own.z);
+  m.opacityNode = smoothstep(0.02, 0.26, body).mul(smoothstep(0, 0.1, p.y.sub(wide.mul(0.07)))).mul(float(1).sub(smoothstep(0.35, 0.95, p.y).mul(0.5))).mul(own.z);
   shared = m as unknown as THREE.Material;
   return shared;
 }
