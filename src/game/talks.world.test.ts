@@ -13,6 +13,7 @@ import type { World } from '../world/world-view';
 import { NPCS } from './data/npcs';
 import { during, STAGE_PLACES, type Stage, type StagePlace } from './data/town-stages';
 import { Director } from './director';
+import { passes } from './director-logic';
 import { built, clear, DrawnNear } from './drawn';
 import { Player } from './player';
 import { npcSpot, SCRIPT_SPOTS, talkShot } from './rpg/logic';
@@ -138,7 +139,8 @@ describe.skipIf(!hasBake())('every talk', () => {
     const t0 = performance.now();
     let pose = d.setShot(1 / 60)!;
     const ms = performance.now() - t0;
-    for (let i = 0; i < 40; i++) pose = d.setShot(1 / 60)!;
+    // (a picture that is not good is looked at again, and may be moved)
+    for (let i = 0; i < 40 && !passes(d.seen); i++) pose = d.setShot(1 / 60)!;
     const eye = pose.from;
     const there = !pose.alone;
     body.position.set(p.x, p.y, p.z);
