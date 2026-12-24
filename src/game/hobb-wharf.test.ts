@@ -9,6 +9,7 @@ import { BossStage } from './boss-stage';
 import { DECK, HOBB_AT, inStrip, MATCH, offFire, ROWS } from './hobb-logic';
 import { HobbWharf } from './hobb-wharf';
 import type { Mob } from './mobs/mob';
+import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
 
 const FWD = new THREE.Vector3(0, 0, 1);
@@ -52,7 +53,8 @@ describe("Ma Hobb's wharf", () => {
       w.update(dt);
       stage.update(dt);
     };
-    a.g.rpg.quests = { stateOf: () => 'none', objectiveIndex: () => -1 };
+    a.g.rpg.quests = new QuestLog(a.state);
+    a.g.rpg.props = { travelSpot: () => null };
     a.player.teleport(85, DECK.y, 337, 0);
     m = a.foe('boss_ma_hobb', 84.6, 332.4, { idle: true });
     m.setAggro(true);
@@ -125,6 +127,7 @@ describe("Ma Hobb's wharf", () => {
     a.player.mode = 'move';
     safe = true;
     a.player.teleport(85, DECK.y, 337, 0);
+    m.setAggro(true);
     step(0.1);
     hurt();
     until(() => w.gone === 1, 6);

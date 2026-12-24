@@ -18,7 +18,8 @@ import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
 import { makeLit } from '../render/lit';
 import type { Finish, Intro, Stage } from './boss-stage';
-import { BESS_AT, CUT, DAYLIGHT, draw, DROPS, fireAt, FIRE, gapAt, leapable } from './bess-logic';
+import type { Shot } from './director-logic';
+import { BESS_AT, CUT, draw, DROPS, fireAt, FIRE, gapAt, leapable, overDrop, PLACE } from './bess-logic';
 import { Fires } from './fires';
 import type { Game } from './game';
 import type { Mob, MobFrame } from './mobs/mob';
@@ -31,8 +32,11 @@ const ROOF = 4.07;
 const PLATE = [0.1, 1.58, -3.02] as const;
 /** Where the coupling is in the tender's own metres, behind it and before it. */
 const HITCH = { back: -3.45, front: 3.45, y: 1 } as const;
+/** The post at the back of her tender that the loop goes over, in its own metres; and the seconds the loop is in the air. */
+const POST = [0, 3.05, -3.12] as const;
+const ZIP = { thrown: 0.26 } as const;
 /** Seconds of the turn: the maul on the iron, the pin gone, and the whole of it. */
-const TURN = { clank: 0.4, breaks: 1, look: 1.3, long: 3.9 } as const;
+const TURN = { clank: 0.4, breaks: PLACE.breaks, look: 1.22, long: 2.95 } as const;
 /** And of the last: the pin out, the look back, her boiler. */
 const LAST = { pin: 0.5, look: 1.15, bursts: 3, end: 6.5 } as const;
 /** Seconds without her in the fight, or without him, before the train is put together again. */
@@ -80,7 +84,14 @@ export class BessCut {
   /** The rope across: seconds since it was thrown, or -1; and the seconds he is on it. */
   private zip = -1;
   private zipFor = 1;
-  private away = false;
+  private readonly jumped = new THREE.Vector3();
+  private readonly from = new THREE.Vector3();
+  private readonly to = new THREE.Vector3();
+  private readonly eye = new THREE.Vector3();
+  private readonly at = new THREE.Vector3();
+  private view: Shot | null = null;
+  private railT = 0;
+  private plankT = 0;
   private boomed = false;
   private readonly spot = { x: 0, y: 0, z: 0 };
   private readonly smokeAt = new THREE.Vector3();
@@ -132,7 +143,7 @@ export class BessCut {
     if (tr.scripted && this.state !== 'whole') return this.mend();
     if (b && b.hp >= b.maxHp && this.state === 'whole') this.done = false;
     if (b && g.bossStage) {
-      const at = this.state === 'whole' && !this.done ? BESS_AT.tears : this.state === 'turn' || this.state === 'apart' ? BESS_AT.apart : 0;
+      const at = this.state === 'whole' && !this.done ? BESS_AT.waits : this.state === 'turn' || this.state === 'apart' ? BESS_AT.apart : 0;
       b.least = Math.ceil(at * b.maxHp);
     }
     // nobody left to fight over it
@@ -144,10 +155,7 @@ export class BessCut {
     }
     switch (this.state) {
       case 'whole':
-        if (b && !shield && !this.done && b.aggro && on && !g.state.dead && !tr.driving && (b.mem.phase ?? 1) >= 2 && b.hp <= b.least) {
-          this.t += dt;
-          if (this.t > DAYLIGHT || this.open()) g.bossStage?.play(b, this.turn);
-        } else this.t = 0;
+        this.toward(b && !shield && !this.done && b.aggro && on && !g.state.dead && !tr.driving && (b.mem.phase ?? 1) >= 2 && b.hp <= BESS_AT.tears * b.maxHp ? b : null);
         break;
       case 'apart':
         this.apart(dt, b);
@@ -169,12 +177,27 @@ export class BessCut {
     this.burn(dt, b);
   }
 
-  /** Is the train under the sky here, and for as long as it takes to see it? */
-  private open(): boolean {
-    const { train, world } = this.g;
-    for (const on of [10, 0, -20, 40, 75]) if (world.rail.kindAt(train.s + on) === 'tunnel') return false;
-    return true;
+  /**
+   * She has had enough, and does it at the next good place: over a drop, in the light. She crowds on steam for it, and
+   * fights on as she is till then.
+   */
+  private toward(b: Mob | null): void {
+    const g = this.g;
+    const tr = g.train;
+    if (!b) return this.pace(null);
+    this.pace(PLACE.toward);
+    const { rail } = g.world;
+    if (!overDrop(tr.s, rail.spans, tr.path.length) && rail.spans.some((p) => p.kind === 'trestle')) return;
+    if (g.bossStage?.play(b, this.turn)) this.pace(PLACE.tearing);
   }
+
+  /** Her hand on the regulator, or off it. */
+  private pace(speed: number | null): void {
+    if (speed === this.held) return;
+    this.held = speed;
+    this.g.train.hold('bess', speed);
+  }
+  private held: number | null = null;
 
   private apart(dt: number, b: Mob | null): void {
     const g = this.g;
@@ -201,10 +224,7 @@ export class BessCut {
     const p = g.player.pos;
     const down = on < 0 && g.player.grounded && !g.state.dead;
     const chased = down && this.behind(tr.vehicles[TENDER]!.pos) < CHASE;
-    if (chased !== this.away) {
-      this.away = chased;
-      tr.hold('bess', chased ? CHASED : null);
-    }
+    this.pace(chased ? CHASED : PLACE.after_it);
     // between the rails with the other half coming: out from under it
     if (down) {
       const box = tr.vehicles[BOX]!;
@@ -248,8 +268,7 @@ export class BessCut {
   }
 
   private release(): void {
-    if (this.away) this.g.train.hold('bess', null);
-    this.away = false;
+    this.pace(null);
   }
 
   // ---------------------------------------------------------------- the rope
@@ -264,32 +283,74 @@ export class BessCut {
     g.sound.cue('lariat_throw', g.player.pos);
   }
 
+  /** The loop over the post at the back of her tender, and he goes after it: off the roof, down over the drop, and up. */
   private fly(dt: number): void {
     if (this.zip < 0) return;
     const g = this.g;
     const tr = g.train;
     const pl = g.player;
-    const thrown = 0.24;
+    const box = tr.vehicles[BOX]!;
+    const tender = tr.vehicles[TENDER]!;
     const was = this.zip;
     this.zip += dt;
-    if (was < thrown && this.zip >= thrown) {
-      this.zipFor = 0.5 + this.gap * 0.045;
+    const off = (g.state.dead || this.state !== 'apart') && this.zip < ZIP.thrown + this.zipFor;
+    if (off) return this.letGo();
+    tr.toWorld(tender, _v.set(...POST), _a);
+    if (this.zip < ZIP.thrown) {
+      tr.toLocal(box, pl.pos, this.jumped);
+      pl.human.sockets.handR.getWorldPosition(_hand);
+      this.rope!.draw(_hand, _a, 0.5, Math.min(1, this.zip / ZIP.thrown), 0.42);
+      return;
+    }
+    if (was < ZIP.thrown) {
+      this.zipFor = 0.72 + this.gap * 0.03;
       g.sound.cue('lariat_snap', pl.pos);
       g.cam.shake(0.25);
       pl.anim.stop('lasso_spin');
       pl.anim.play('haul');
-      tr.zipTo(tr.vehicles[TENDER]!, 0, 2.8, -1.5, this.zipFor);
+      pl.mode = 'ride';
+      this.view = null;
     }
-    const over = this.zip > thrown + 0.1 && (pl.mode !== 'leap' || g.state.dead);
-    if (over || this.zip > 3 || this.state === 'whole') {
-      this.zip = -1;
-      this.rope?.hide();
-      pl.anim.stop('haul');
-      return;
-    }
+    const u = Math.min(1, (this.zip - ZIP.thrown) / this.zipFor);
+    tr.toWorld(box, this.jumped, this.from);
+    tr.toWorld(tender, _v.set(0, 2.8, -1.7), this.to);
+    const k = u * u * (1.6 - 0.6 * u);
+    _b.lerpVectors(this.from, this.to, k);
+    // (a hop to clear the edge, the long drop of it, and up over her tail board)
+    _b.y += 0.7 * Math.sin(Math.min(1, u * 4) * Math.PI) - 1.25 * Math.sin(Math.max(0, (u - 0.12) / 0.88) * Math.PI) ** 2 + 0.9 * Math.sin(Math.max(0, (u - 0.7) / 0.3) * Math.PI);
+    pl.carry(_b.x, _b.y, _b.z, 0);
+    pl.yaw = tender.yaw;
+    pl.vel.set(0, 0, 0);
+    pl.platformVel.set(0, 0, 0);
+    pl.iframes = Math.max(pl.iframes, 0.4);
+    tr.riding = u < 1 ? box : tender;
     pl.human.sockets.handR.getWorldPosition(_hand);
-    tr.toWorld(tr.vehicles[TENDER]!, _v.set(0, 2.95, -2.95), _a);
-    this.rope!.draw(_hand, _a, this.zip < thrown ? 0.7 : 0.05, Math.min(1, this.zip / thrown));
+    this.rope!.draw(_hand, _a, 0, 1, 0.24);
+    // low beside him, looking up at her: the drop goes by under his boots
+    const [sn, c] = [Math.sin(tender.yaw), Math.cos(tender.yaw)];
+    this.eye.set(_b.x - sn * 4 + c * 2.7, _b.y + 0.95, _b.z - c * 4 - sn * 2.7);
+    this.at.set(_b.x + sn * 2.6, _b.y + 0.55, _b.z + c * 2.6);
+    this.view ??= { rank: 'boss', from: this.eye, subject: this.at, fixed: true, whole: true, fov: 60, fovTall: 80, blend: 0.12, out: 0.3 };
+    g.cam.director.ask('bess-rope', this.view);
+    if (u < 1) return;
+    this.letGo();
+    tr.riding = tender;
+    pl.grounded = true;
+    bus.emit('sfx', { name: 'land_hard', pos: { x: _b.x, y: _b.y, z: _b.z } });
+    g.vfx.sparks(_b, UP, 10);
+    g.hitstop(0.07);
+    g.cam.shake(0.8);
+  }
+
+  private letGo(): void {
+    const pl = this.g.player;
+    this.zip = -1;
+    this.view = null;
+    this.rope?.hide();
+    this.g.cam.director.drop('bess-rope');
+    pl.anim.stop('lasso_spin');
+    pl.anim.stop('haul');
+    if (pl.mode === 'ride' && !this.g.bossStage.active && !this.g.horse?.mounted) pl.mode = this.g.state.dead ? 'dead' : 'move';
   }
 
   // ---------------------------------------------------------------- what burns
@@ -306,7 +367,7 @@ export class BessCut {
   private burn(dt: number, b: Mob | null): void {
     const g = this.g;
     const tr = g.train;
-    const lit = this.state === 'apart' || this.state === 'won' || this.state === 'last';
+    const lit = this.state === 'turn' || this.state === 'apart' || this.state === 'won' || this.state === 'last';
     if (!lit) {
       if (this.fires?.mesh.visible) {
         this.fires.begin(dt);
@@ -314,10 +375,11 @@ export class BessCut {
       }
       return;
     }
+    this.breaksUp(dt);
     const F = (this.fires ??= new Fires(g.gfx.scene, 52, 'bess fire'));
     F.begin(dt);
     const eye = g.gfx.camera.position;
-    const front = this.state === 'apart' ? fireAt(this.t) : 4.6;
+    const front = this.state === 'turn' ? fireAt(0) + 0.9 : this.state === 'apart' ? Math.max(fireAt(0) + 0.9, fireAt(this.t)) : 4.6;
     const box = tr.vehicles[BOX]!;
     const wind = box.yaw + Math.PI;
     if (box.lag < 80) {
@@ -361,6 +423,34 @@ export class BessCut {
     g.player.impulse.addScaledVector(_v.set(Math.sin(box.yaw), 0, Math.cos(box.yaw)), 5);
   }
 
+  /** Nothing holds the loose half together: it leans and hunts from side to side, throws sparks off the rail, and sheds its planks. */
+  private breaksUp(dt: number): void {
+    const g = this.g;
+    const tr = g.train;
+    const loose = this.state === 'turn' ? Math.min(1, this.gap) : 1;
+    for (let i = BOX; i < tr.vehicles.length; i++) {
+      const v = tr.vehicles[i]!;
+      const more = i === BOX ? 1 : 1.8;
+      v.node.rotation.z = loose * more * (0.022 * Math.sin(g.time * 5.3 + i) + 0.026 * Math.sin(g.time * 2.1 + i * 2));
+    }
+    const box = tr.vehicles[BOX]!;
+    if (box.lag > 60) return;
+    this.railT -= dt;
+    if (this.railT <= 0) {
+      this.railT = 0.07;
+      const s = Math.sin(g.time * 31) > 0 ? 1 : -1;
+      tr.toWorld(box, _v.set(s * 0.72, 0.2, 3.9), _a);
+      g.vfx.sparks(_a, UP, 5);
+      if (box.lag > 0.2 && this.state === 'turn') g.vfx.sparks(tr.toWorld(box, _v.set(0.2 * s, 0.9, 5.2), _a), UP, 4);
+    }
+    this.plankT -= dt;
+    if (this.plankT > 0) return;
+    this.plankT = 0.42;
+    const s = Math.sin(g.time * 17) > 0 ? 1 : -1;
+    const front = this.state === 'apart' ? fireAt(this.t) : FIRE.back + 1;
+    g.vfx.burst(tr.toWorld(box, _v.set(s * 1.2, 3.4, Math.max(FIRE.back + 0.4, front - 0.5)), _a), PLANKS);
+  }
+
   // ---------------------------------------------------------------- whole again
 
   private goHome(): void {
@@ -388,6 +478,7 @@ export class BessCut {
       // (and never through the one before it)
       const to = Math.max(tr.vehicles[i - 1]!.lag, quick ? 0 : draw(v.lag, 0, CUT.home, dt));
       tr.setLag(i, to, quick ? 0 : dt);
+      v.node.rotation.z *= 0.96;
       if (to > 0) {
         left++;
         if (v.lag < 50) slow = true;
@@ -396,15 +487,19 @@ export class BessCut {
         if (tr.riding) g.cam.shake(0.18);
       }
     }
-    const hold = slow && !tr.driving && !!tr.riding;
-    if (hold !== this.away) {
-      this.away = hold;
-      tr.hold('bess', hold ? 6 : null);
-    }
+    this.pace(slow && !tr.driving && !!tr.riding ? 6 : null);
     if (left) return;
     this.release();
-    for (const [i] of tr.vehicles.entries()) tr.setLag(i, 0, 0);
+    this.whole();
+  }
+
+  private whole(): void {
+    this.g.train.vehicles.forEach((v, i) => {
+      this.g.train.setLag(i, 0, 0);
+      v.node.rotation.z = 0;
+    });
     this.state = 'whole';
+    this.t = 0;
   }
 
   private seen(p: THREE.Vector3): boolean {
@@ -418,10 +513,8 @@ export class BessCut {
   /** All of it back where it belongs, now (a set piece has the train). */
   mend(): void {
     this.release();
-    for (const [i] of this.g.train.vehicles.entries()) this.g.train.setLag(i, 0, 0);
-    this.state = 'whole';
-    this.zip = -1;
-    this.rope?.hide();
+    this.whole();
+    if (this.zip >= 0) this.letGo();
     if (this.pin) this.pin.visible = false;
   }
 
@@ -473,8 +566,9 @@ export class BessCut {
       this.boomed = false;
       g.trainFight.barrels.clear();
       m.board(this.frame(TENDER), 0, -2.35, BACK);
+      this.railT = this.plankT = 0;
       m.body.attack({ kind: 'aoe', anim: 'slam', windup: TURN.breaks, recover: 0.8, radius: 1, mult: 0, at: 'self' });
-      this.stand(BOX, 0, ROOF + 0.03, 2.4, 0);
+      this.stand(BOX, -0.55, ROOF + 0.03, 3.3, 0);
       g.combat.lend('bare');
       bus.emit('music:hit', { id: 'bess_turn' });
     },
@@ -482,7 +576,7 @@ export class BessCut {
       const g = this.g;
       const tr = g.train;
       const past = (at: number) => t >= at && t - dt < at;
-      this.stand(BOX, 0, ROOF + 0.03, 2.4, 0);
+      this.stand(BOX, -0.55, ROOF + 0.03, 3.3, 0);
       if (past(TURN.clank)) {
         this.sparks(TENDER, HITCH.back, HITCH.y, 1);
         g.sound.cue('coupler_clank', m.wpos);
@@ -514,8 +608,8 @@ export class BessCut {
       } else {
         this.beat = 2;
         const u = (t - TURN.look) / (TURN.long - TURN.look);
-        // over his shoulder, and down into it
-        this.lens(s, BOX, [1.05, ROOF + 2.15, -0.9 + u * 0.4], [-0.15, 3.5 - u * 0.5, 8.4], 54, 74, cut !== 2);
+        // low on the roof behind his boots, and out over the end of it: the rails, the drop, and her going
+        this.lens(s, BOX, [0.95 - u * 0.1, ROOF + 0.85 + u * 0.75, 1.3 + u * 1.5], [-0.05, 2.5 - u * 1.1, 8.6], 58, 82, cut !== 2);
         if (cut !== 2) g.mobs.bark(m, '52.14');
         m.yaw = BACK;
       }
@@ -632,4 +726,5 @@ export class BessCut {
   }
 }
 
+const PLANKS = { n: 4, speed: [3, 8] as [number, number], dir: UP, cone: 1.1, life: [0.7, 1.4] as [number, number], size: [0.1, 0.36] as [number, number], grow: 0.9, color: [0.42, 0.12, 0.08] as [number, number, number], vary: 0.4, gravity: 13, spread: 0.4 };
 const STEAM = { shape: 'steam' as const, n: 3, speed: [2.5, 6] as [number, number], dir: new THREE.Vector3(0, 1, 0), cone: 0.6, life: [0.4, 0.9] as [number, number], size: [0.14, 0.3] as [number, number], grow: 4, color: [1, 0.97, 0.94] as [number, number, number], alpha: 0.4, drag: 1.5, gravity: -1.2 };

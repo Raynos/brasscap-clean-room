@@ -7,6 +7,7 @@ import { input } from '../input';
 import { arena, DT, type Arena } from './arena.node';
 import { BossStage, introFlag } from './boss-stage';
 import type { Mob } from './mobs/mob';
+import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
 import { ThunderRide } from './thunder';
 import { rein, RIDE, risen, TEETH, THUNDER_AT, toothAt } from './thunder-logic';
@@ -67,7 +68,8 @@ describe('Old Thunder', () => {
       ride.update(dt);
       stage.update(dt);
     };
-    a.g.rpg.quests = { stateOf: () => 'none', objectiveIndex: () => -1 };
+    a.g.rpg.quests = new QuestLog(a.state);
+    a.g.rpg.props = { travelSpot: () => null };
     a.state.setFlag(introFlag(ID), 1);
     a.player.teleport(TEETH.x, Y, TEETH.z - 6, 0);
     m = a.foe(ID, TEETH.x, TEETH.z + 5);

@@ -156,6 +156,11 @@ export class BossStage implements System, Stage {
   get active(): boolean {
     return !!this.run;
   }
+  /** Nothing else is to be said over it: while one plays, and a few seconds after (hud.ts holds its cards and lines). */
+  get quiet(): boolean {
+    return !!this.run || this.g.time - this.endedAt < 3.5;
+  }
+  private endedAt = -99;
   /** Which, for tests and checks. */
   get playing(): { boss: string; phase: 'intro' | 'hold' | 'blow'; t: number } | null {
     const r = this.run;
@@ -340,6 +345,7 @@ export class BossStage implements System, Stage {
     if (!r) return;
     const g = this.g;
     this.run = null;
+    this.endedAt = g.time;
     if (r.fin) bus.emit('music:hit', { id: 'hold', on: false });
     this.root.classList.remove('on');
     g.hud.root.classList.remove('bstage-on');

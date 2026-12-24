@@ -736,20 +736,6 @@ export class Train implements System {
     this.g.sound.cue('swing_heavy', pl.pos);
   }
 
-  /** Over a gap on a rope, to a point of a car's own, in `T` seconds: it goes with the car whichever way that turns. */
-  zipTo(v: Vehicle, x: number, y: number, z: number, T: number): void {
-    const pl = this.g.player;
-    const to = new THREE.Vector3(x, y, z);
-    this.leapTo(v, to);
-    const from = this.toLocal(v, pl.pos, new THREE.Vector3());
-    const at = new THREE.Vector3();
-    let t = 0;
-    pl.launch((_d.x - pl.pos.x) / T, (_d.y - pl.pos.y) / T + 0.5 * MOVE.gravity * T, (_d.z - pl.pos.z) / T, T + 0.4, (dt) => {
-      t += dt;
-      return this.toWorld(v, at.lerpVectors(from, to, Math.min(1, t / T)), at);
-    });
-  }
-
   setDriving(on: boolean): void {
     if (on === this.driving) return;
     this.driving = on;

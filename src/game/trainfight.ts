@@ -516,7 +516,8 @@ export class TrainFight implements System {
    */
   private fallBack(b: Mob, dt: number): void {
     const g = this.g;
-    const mid = (b.mem.phase ?? 1) === 2 && !this.cut.hers;
+    // (and there she stays, however hurt, till she has torn the train in two: bess-cut.ts)
+    const mid = (b.mem.phase ?? 1) >= 2 && !this.cut.hers;
     const f = this.byCar[mid ? CAR.boxcar1 : CAR.tender]![0]!;
     b.mem.perch = mid ? 1 : 0;
     if (b.frame !== f) {

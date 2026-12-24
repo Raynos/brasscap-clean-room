@@ -19,7 +19,7 @@ const KIT = readFileSync(join(HERE, 'kit.js'), 'utf8');
 
 const HELP = `(() => { const g = __bc.game, T = __bc.THREE;
   const S = window.__s = { boss: (id) => g.mobs.list.find((m) => m.def.id === id && !m.dead),
-    hurt: (id, f) => { const b = S.boss(id); if (b) g.mobs.damage(b, Math.max(0, b.hp - f * b.maxHp), { kind: 'bullet', dir: new T.Vector3(0, 0, 1), flat: true }); },
+    hurt: (id, f) => { const b = S.boss(id); if (b) for (let i = 0; i < 40 && b.hp > Math.max(b.least, f * b.maxHp) + 1; i++) g.mobs.damage(b, b.hp - f * b.maxHp, { kind: 'bullet', dir: new T.Vector3(0, 0, 1), flat: true }); },
     each: () => { if (!g.state.dead) g.state.save.hp = g.state.maxHp; },
     run: (s, f) => __jc.step(Math.round(s * 60), { draw: 4, each: () => { S.each(); return f?.(); } }),
     until: async (f, most) => { for (let t = 0; t < most; t += 0.1) { if (f()) return +t.toFixed(1); await S.run(0.1); } throw new Error('not in ' + most + ' s: ' + f + ' ' + S.say()); },

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { arena, DT, type Arena } from './arena.node';
-import { BESS_AT, CUT, DROPS, draw, FIRE, fireAt, gapAt } from './bess-logic';
+import { BESS_AT, CUT, DROPS, draw, FIRE, fireAt, gapAt, overDrop, PLACE } from './bess-logic';
 import { BossStage } from './boss-stage';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
@@ -125,7 +125,7 @@ async function ride(from?: unknown): Promise<Ride> {
 
 /** To where she has just torn it and the drifter has his feet back. */
 function torn(r: Ride): void {
-  r.hurtTo(0.55);
+  r.hurtTo(0.58);
   r.until(() => r.bess().mem.phase === 2 && r.bess().frame !== null && r.bess().mem.perch === 1, 4);
   r.run(2);
   r.hurtTo(0);
@@ -149,7 +149,7 @@ describe('Bess tears the train in two', () => {
   it('goes no lower on the boxcar than the tear, plays it once, and leaves him on the wrong half with a floor under him', () => {
     torn(r);
     const b = r.bess();
-    expect(b.hp / b.maxHp).toBeCloseTo(BESS_AT.tears, 1);
+    expect(b.hp / b.maxHp).toBeCloseTo(BESS_AT.waits, 1);
     expect(r.heard).toContain('bess_turn');
     expect(r.fight.cut.gap).toBeCloseTo(CUT.least, 0);
     expect(r.tr.toLocal(r.tr.vehicles[CAR.tender]!, b.wpos, new THREE.Vector3()).y).toBeCloseTo(2.75, 0);
@@ -312,6 +312,14 @@ describe('the numbers of it', () => {
   it('the fire leaves him room at the front of the roof, however long he takes', () => {
     expect(fireAt(0)).toBe(FIRE.back);
     expect(fireAt(1e4)).toBeLessThan(1);
+  });
+  it('the pin goes as the coupling comes on to a trestle, once on each, on any lap', () => {
+    const spans = [{ kind: 'grade', s0: 22, s1: 92 }, { kind: 'trestle', s0: 92, s1: 150 }, { kind: 'tunnel', s0: 527, s1: 1172 }];
+    const at = Array.from({ length: 1150 }, (_, s) => s).filter((s) => overDrop(s, spans, 1150));
+    expect(at.length).toBe(10);
+    // the hitch, a second of travel later, is over the drop
+    for (const s of at) expect(s - PLACE.hitch + PLACE.tearing).toBeGreaterThan(90);
+    expect(at.at(-1)! - at[0]!).toBe(9);
   });
   it('a car goes no further than it is sent, either way', () => {
     expect(draw(0, 5, 10, 1)).toBe(5);
