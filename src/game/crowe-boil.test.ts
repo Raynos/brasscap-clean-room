@@ -10,7 +10,7 @@ import { arena, DT, type Arena } from './arena.node';
 import { BOSS_ON } from './boss-on';
 import { BossStage } from './boss-stage';
 import type { CroweBoil } from './crowe-boil';
-import { beat, BOIL, HALL, POSTS, SPEARS, STEP } from './crowe-logic';
+import { beat, BOIL, HALL, HEART, POSTS, sheltered, SPEARS, STEP } from './crowe-logic';
 import { CroweRoom } from './crowe-room';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
@@ -139,6 +139,7 @@ describe('his boiler with the valve shut', () => {
     m.mem.pipes = m.mem.shut = 0;
     m.hp = m.maxHp * 0.13;
     until(() => m.mem.phase === STEP.last, 3);
+    (boil as unknown as { heartT: number }).heartT = Infinity;
     m.openT = 0;
     let runs = 0;
     const spent = (): boolean => m.openT > 0;
@@ -155,12 +156,57 @@ describe('his boiler with the valve shut', () => {
     expect(runs).toBeLessThanOrEqual(2);
   });
 
+  /** At the last of him, the moment his heart begins. */
+  const toHeart = (): void => {
+    toDark();
+    m.mem.pipes = m.mem.shut = 0;
+    m.hp = m.maxHp * 0.13;
+    until(() => m.mem.heart === 1, 3);
+  };
+
+  it('his heart: behind the silver nothing touches them, it costs a spear a beat, and he is spent by it', () => {
+    toHeart();
+    let hurtBy = 0;
+    const seen = a.mobs.hurtPlayer.bind(a.mobs);
+    a.mobs.hurtPlayer = (who, mult, o) => { if (mult === HEART.mult) hurtBy++; return seen(who, mult, o); };
+    until(() => m.openT > 0, HEART.first + HEART.n * HEART.every + 2, () => {
+      const s = boil.shelter.find((x) => !x.down)!;
+      const d = Math.hypot(s.x - m.pos.x, s.z - m.pos.z) || 1;
+      a.player.teleport(s.x + ((s.x - m.pos.x) / d) * 1.2, HALL.y, s.z + ((s.z - m.pos.z) / d) * 1.2, 0);
+    });
+    expect(hurtBy).toBe(0);
+    expect(boil.shelter.filter((x) => !x.down).length).toBe(SPEARS.length - HEART.n);
+    expect(m.mem.shut).toBe(0);
+  });
+
+  it('his heart: stood out in the open it is every beat, and it still ends', () => {
+    toHeart();
+    let hurtBy = 0;
+    a.mobs.hurtPlayer = (_who, mult, o) => { if (mult === HEART.mult && o?.kind === 'blast') hurtBy++; return true; };
+    until(() => m.openT > 0, HEART.first + HEART.n * HEART.every + 2, () => a.player.teleport(HALL.x + Math.sin(0.35) * 5, HALL.y, HALL.z + Math.cos(0.35) * 5, 0));
+    expect(hurtBy).toBe(HEART.n);
+    expect(boil.shelter.every((x) => !x.down)).toBe(true);
+  });
+
+  it('from one spear to the next is a run of less than a beat', () => {
+    for (const s of SPEARS) {
+      const near = Math.min(...SPEARS.filter((o) => o !== s).map((o) => Math.hypot(o.x - s.x, o.z - s.z)));
+      expect(near / 5.5).toBeLessThan(HEART.every - 1);
+    }
+    expect(sheltered(0, 0, 0, 6, [{ x: 0, z: 4, down: false }])).toBe(0);
+    expect(sheltered(0, 0, 0, 3, [{ x: 0, z: 4, down: false }])).toBe(-1);
+    expect(sheltered(0, 0, 3, 6, [{ x: 0, z: 4, down: false }])).toBe(-1);
+    expect(sheltered(0, 0, 0, 6, [{ x: 0, z: 4, down: true }])).toBe(-1);
+  });
+
   it('nothing but the last blow takes the last of him, and it takes the silver with it', () => {
     toDark();
     m.mem.pipes = m.mem.shut = 0;
     m.hp = m.maxHp * 0.13;
     until(() => m.mem.phase === STEP.last, 3);
     until(() => stage.playing?.phase === 'hold', 60, () => {
+      (boil as unknown as { heartT: number }).heartT = Infinity;
+      m.mem.heart = 0;
       m.mem.round = (m.mem.rounds ?? 3) - 1;
       if (m.openT <= 0) m.mem.spent = 1;
       hurt();

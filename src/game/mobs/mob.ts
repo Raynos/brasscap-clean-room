@@ -707,9 +707,10 @@ export class Mob implements MobView {
   whistle(): void {
     this.body.whistle?.();
   }
-  remount(): boolean {
-    if (this.dead || this.busy || this.staggered) return false;
-    const yaw = this.body.remount?.(_a);
+  /** `now`: under a cut, wherever the horse has got to. */
+  remount(now = false): boolean {
+    if (this.dead || (!now && (this.busy || this.staggered))) return false;
+    const yaw = this.body.remount?.(_a, now);
     if (yaw === undefined || yaw === null) return false;
     this.pos.copy(_a);
     this.yaw = yaw;

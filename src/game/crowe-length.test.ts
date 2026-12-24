@@ -58,9 +58,14 @@ async function fights(level: number, seeds: readonly number[], boil = false): Pr
         const next = to + Math.max(-0.8, Math.min(0.8, off));
         return { x: c.x + Math.sin(next) * 5.5, z: c.z + Math.cos(next) * 5.5 };
       }
+      if (m.mem.heart === 1) {
+        const s = posts.boil!.shelter.filter((x) => !x.down).sort((x, y) => Math.hypot(x.x - at.x, x.z - at.z) - Math.hypot(y.x - at.x, y.z - at.z))[0];
+        const d = s ? Math.hypot(s.x - c.x, s.z - c.z) || 1 : 1;
+        return s ? { x: s.x + ((s.x - c.x) / d) * 1.3, z: s.z + ((s.z - c.z) / d) * 1.3 } : null;
+      }
       const last = (m.mem.phase ?? 0) >= 6 && !!posts.boil?.dark;
       if (!(m.mem.vent! > 0) && !last) return null;
-      const q = (last ? (posts.boil as unknown as { spears: { x: number; z: number; down: boolean }[] }).spears : posts.posts).filter((x) => !x.down).sort((x, y) => Math.hypot(x.x - at.x, x.z - at.z) - Math.hypot(y.x - at.x, y.z - at.z))[0];
+      const q = (last ? posts.boil!.shelter : posts.posts).filter((x) => !x.down).sort((x, y) => Math.hypot(x.x - at.x, x.z - at.z) - Math.hypot(y.x - at.x, y.z - at.z))[0];
       if (!q) return null;
       const d = Math.hypot(q.x - c.x, q.z - c.z) || 1;
       return { x: q.x + ((q.x - c.x) / d) * 2, z: q.z + ((q.z - c.z) / d) * 2 };

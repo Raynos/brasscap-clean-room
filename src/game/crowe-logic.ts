@@ -87,6 +87,31 @@ export function rammed(x: number, z: number, dx: number, dz: number, half: numbe
  */
 export const BOIL = { turn: 5.4, beats: [1.2, 2.2], maul: 3, fall: 0.5, stands: 8.6, pipes: 30, last: 0.02, bells: [1.2, 1.55, 1.95, 2.25, 2.6] } as const;
 
+/**
+ * And then he has them (crowe-boil.ts): he plants himself in the middle and it beats out of him, `n` times, each `every` s, the
+ * first after `first`; each time a wall of it goes out over the floor at `speed` m/s as far as `far`. Nothing stops
+ * it but the silver: whoever has one of the spears between them and him is out of it, and that spear is gone, so
+ * they run for the next with fewer left each time. (There are five, and one over for him to run into.) `mult` is what
+ * it takes off whoever is in the open: two of them can be stood, four cannot. A roll through it is as good. Then he is spent.
+ */
+export const HEART = { n: 4, first: 3.4, every: 3.3, speed: 20, far: 15, mult: 1.7, wide: 0.95, over: 4.5 } as const;
+
+/** Which of the spears is between (cx, cz) and somebody at (px, pz), or -1. */
+export function sheltered(cx: number, cz: number, px: number, pz: number, spears: readonly { x: number; z: number; down: boolean }[]): number {
+  const d = Math.hypot(px - cx, pz - cz);
+  if (d < 0.1) return -1;
+  const [ux, uz] = [(px - cx) / d, (pz - cz) / d];
+  let [best, at] = [-1, -Infinity];
+  spears.forEach((s, i) => {
+    if (s.down) return;
+    const along = (s.x - cx) * ux + (s.z - cz) * uz;
+    if (along < 0.5 || along > d + 0.25 || along <= at) return;
+    if (Math.abs((s.x - cx) * uz - (s.z - cz) * ux) > HEART.wide) return;
+    [best, at] = [i, along];
+  });
+  return best;
+}
+
 /** One beat of a heart, `t` seconds after it began and every second after: up at once, a second lesser one, and down. */
 export function beat(t: number): number {
   const u = ((t % 1) + 1) % 1;

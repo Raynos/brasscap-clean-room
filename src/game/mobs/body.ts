@@ -81,7 +81,7 @@ export interface Body {
   readonly afoot?: boolean;
   unseat?(): void;
   whistle?(): void;
-  remount?(out: THREE.Vector3): number | null;
+  remount?(out: THREE.Vector3, now?: boolean): number | null;
   /** Which way along the train it is working from, by the frame's z. */
   side?(): 1 | -1;
   update(dt: number, distance?: number, hidden?: boolean): void;
@@ -666,12 +666,13 @@ export class RiderBody implements Body {
   }
 
   /** Beside him: he is up. Where the horse stands goes in `out`, and which way it faces comes back. */
-  remount(out: THREE.Vector3): number | null {
-    if (!this.afoot || this.thrown || !this.called || !this.loose) return null;
+  remount(out: THREE.Vector3, now = false): number | null {
+    if (!this.afoot || this.thrown || !(this.called || now) || !this.loose) return null;
     const { at, yaw } = this.loose;
     this.root.getWorldPosition(_h);
-    if (Math.hypot(at.x - _h.x, at.z - _h.z) > MOUNTS || Math.abs(at.y - _h.y) > 1.2) return null;
-    out.copy(at);
+    if (now) out.copy(_h);
+    else if (Math.hypot(at.x - _h.x, at.z - _h.z) > MOUNTS || Math.abs(at.y - _h.y) > 1.2) return null;
+    if (!now) out.copy(at);
     this.afoot = this.called = false;
     this.loose = undefined;
     this.horse.load(1);

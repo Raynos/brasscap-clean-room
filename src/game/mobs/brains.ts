@@ -6,7 +6,7 @@
 import type { EnemyDef } from '../defs';
 import { BRASS, QUEEN_LAST } from '../queen-logic';
 import { throughLanding } from '../siege-logic';
-import { LAST, LASTS, MEN, NEED, PAR, PIPES, STEP, STEPS } from '../crowe-logic';
+import { HALL, LAST, LASTS, MEN, NEED, PAR, PIPES, STEP, STEPS } from '../crowe-logic';
 import { WARN } from './fair-logic';
 import { habitOf, lookedAt, MARCH, MINE, PLOD, RAVES, ROUT, type Habit } from './habits';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
@@ -1646,12 +1646,21 @@ function crowePipes(m: MobView): boolean {
   return true;
 }
 
+/** To the middle of his hall, and there he stands with it beating out of him (crowe-boil.ts counts the beats). True while it has the fight. */
+function croweHeart(m: MobView): boolean {
+  if (m.mem.heart !== 1) return false;
+  m.mem.shut = 1;
+  if (m.busy || m.staggered) return true;
+  if (m.moveTo(HALL.x, HALL.z, m.def.speed * 1.6, 0.5)) m.facePlayer();
+  return true;
+}
+
 const croweFight: Fight = (m) => {
   const mem = m.mem;
   mem.began ??= m.time;
   const step = bossPhase(m, STEPS, CROWE_LINES, (m, p) => {
     // (whatever he was at when the last of it went out of him, he is done with)
-    mem.vent = mem.shut = mem.men = mem.pipes = mem.turnRate = 0;
+    mem.vent = mem.shut = mem.men = mem.pipes = mem.turnRate = mem.heart = 0;
     const much = m.time - mem.began! < PAR[p]! ? 'more' : 'plain';
     if (NEED[p]) {
       mem.vent = NEED[p]![much];
@@ -1666,9 +1675,13 @@ const croweFight: Fight = (m) => {
       mem.pipesEnd = m.time + PIPES.most;
       mem.fanAt = m.time + 0.6;
       mem.shoveAt = m.time + 4;
-    } else if (p === STEP.last) mem.rounds = LAST.rounds[much];
+    } else if (p === STEP.last) {
+      mem.rounds = LAST.rounds[much];
+      // (with the silver down about them he does not run yet: crowe-boil.ts `heart`)
+      mem.heart = mem.silver === 1 ? 1 : 0;
+    }
   });
-  if (croweShut(m) || croweMen(m) || crowePipes(m)) return;
+  if (croweShut(m) || croweMen(m) || crowePipes(m) || croweHeart(m)) return;
   if (step >= STEP.last) return croweLast(m);
   // how hard he fights between: the coach gun and the steam from the first time he shuts, the roof and the slam from the second
   const ph = step >= STEP.dark ? 3 : step >= STEP.shut ? 2 : 1;

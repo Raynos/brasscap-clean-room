@@ -164,13 +164,13 @@ export class CroweRoom implements System {
     // the last of him: the fire shows through what is left of his plate, and when he has run himself out he stands open
     const last = on && step >= STEP.last;
     if (last) this.rounds(c);
-    if (c && !c.dead) c.least = Math.ceil(c.maxHp * keepsAt(step, c.openT <= 0 && (last || shut || men > 0 || pipes > 0), c.mem.round ?? 0, c.mem.rounds ?? LAST.rounds.plain));
+    if (c && !c.dead) c.least = Math.ceil(c.maxHp * keepsAt(step, c.openT <= 0 && (last || shut || men > 0 || pipes > 0 || c.mem.heart === 1), c.mem.round ?? 0, c.mem.rounds ?? LAST.rounds.plain));
     this.back(c, step < STEP.pipes || boil?.state === 'turn' ? ON_BACK.length : pipes);
     if (pipes > 0) this.jets(pipes, dt);
     this.furnace((shut && c.mem.shut === 1) || last || (c && !c.dead && boil?.dark) ? c : null, dt);
     const open = !!c && c.openT > 0;
     this.tell(
-      last ? (open ? 'He is spent. Hit him now' : boil?.dark ? 'He cannot stop. Run him into the silver' : 'He cannot stop. Three runs, and he is spent')
+      boil?.toCome && on ? `Get behind the silver: ${boil.toCome} more` : last ? (open ? 'He is spent. Hit him now' : boil?.dark ? 'He cannot stop. Run him into the silver' : 'He cannot stop. Three runs, and he is spent')
       : shut || pipes > 0 ? (open ? 'He is open. Hit him now' : shut ? 'Get a lamp post between you and Crowe' : pipes > 1 ? `His boiler is running over. Get behind him: ${pipes} pipes` : 'One pipe left. Get behind him')
       : men > 0 ? 'He keeps behind his plate. Put his men down first'
       : open && step === STEP.pipes ? 'He is open. Hit him now' : null,

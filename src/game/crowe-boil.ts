@@ -13,7 +13,7 @@ import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
 import { lights, makeLit, type PointLight } from '../render/lit';
 import type { Finish, Intro, Stage } from './boss-stage';
-import { BOIL, beat, HALL, POSTS, rammed, SPEARS, STEP } from './crowe-logic';
+import { BOIL, beat, HALL, HEART, POSTS, rammed, sheltered, SPEARS, STEP } from './crowe-logic';
 import { often } from './frames';
 import type { Game } from './game';
 import type { Mob } from './mobs/mob';
@@ -89,6 +89,17 @@ function star(): THREE.BufferGeometry {
   return m.geometry();
 }
 
+/** The lee of a spear: three warm chevrons on the floor behind it. */
+function lee(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  for (let i = 0; i < 3; i++) {
+    const z = 0.95 + i * 0.75;
+    const c: V3 = [2.6 - i * 0.7, 1.5 - i * 0.4, 0.35];
+    for (const s of [-1, 1]) m.poly([[0, 0, z], [s * 0.85, 0, z + 0.35], [s * 0.85, 0, z + 0.6], [0, 0, z + 0.25]], c, 0, undefined, true);
+  }
+  return m.geometry();
+}
+
 /** One plate of his armour, bent: it is his shoulders, his breast, his thighs, by its size. */
 function plate(): THREE.BufferGeometry {
   const m = new MeshBuilder();
@@ -141,6 +152,12 @@ export class CroweBoil {
   t = 0;
   heat = 0;
   private wait = 0;
+  /** His heart: seconds since he set himself, or -1 (not yet), or Infinity (done); beats gone; the wall of the last one, m out. */
+  private heartT = -1;
+  private beats = 0;
+  private wall = -1;
+  /** It has been past the drifter: once a beat. */
+  private met = false;
   private cut = 0;
   private yaw = 0;
   private who: Mob | null = null;
@@ -150,6 +167,7 @@ export class CroweBoil {
   private stand: THREE.InstancedMesh | null = null;
   private stars: THREE.InstancedMesh | null = null;
   private tin: THREE.InstancedMesh | null = null;
+  private lee: THREE.InstancedMesh | null = null;
 
   constructor(private readonly g: Game, private readonly hall: Hall) {
     g.bossStage.intro(this.meet);
@@ -178,7 +196,8 @@ export class CroweBoil {
     }
     if (this.state === 'dark') {
       const quick = c ? 1 + 0.9 * (1 - Math.min(1, c.hpFrac / 0.28)) : 1;
-      lodeLight.value = 0.45 + 1.25 * beat(this.t * quick);
+      lodeLight.value = this.heartT >= 0 && this.heartT < Infinity ? this.charge() : 0.45 + 1.25 * beat(this.t * quick);
+      if (step >= STEP.last && c && !g.bossStage.active && !g.state.dead) this.heart(c, dt);
       this.heat = Math.min(1, this.heat + dt);
     }
     this.draw(dt);
@@ -186,6 +205,7 @@ export class CroweBoil {
 
   /** All of it put away: he is gone, or called off, or nobody is here. */
   clear(): void {
+    if (this.who) this.who.mem.silver = this.who.mem.heart = 0;
     for (const s of this.spears) this.off(s);
     this.spears = [];
     this.plates = [];
@@ -194,7 +214,9 @@ export class CroweBoil {
     this.state = 'none';
     this.done = false;
     this.wait = this.heat = this.t = 0;
-    if (this.stand) this.stand.visible = this.stars!.visible = this.tin!.visible = false;
+    this.heartT = this.wall = -1;
+    this.beats = 0;
+    if (this.stand) this.stand.visible = this.stars!.visible = this.tin!.visible = this.lee!.visible = false;
   }
 
   /** Running along (dx, dz) he has met one of them: it goes, and there is nothing left in him to run with. */
@@ -208,6 +230,97 @@ export class CroweBoil {
     return true;
   }
 
+  // ---------------------------------------------------------------- his heart
+
+  /** Seconds till it beats next. */
+  private get next(): number {
+    return HEART.first + this.beats * HEART.every - this.heartT;
+  }
+  /** Up and up to the next of them, and white with it. */
+  private charge(): number {
+    const u = Math.max(0, 1 - this.next / 1.9);
+    return this.wall >= 0 && this.wall < 6 ? 2.6 : 0.28 + 1.5 * u * u;
+  }
+
+  /** The last of him begins with it: he sets himself in the middle, and there is nowhere to stand but behind his own silver. */
+  private heart(c: Mob, dt: number): void {
+    const g = this.g;
+    if (this.heartT === Infinity) {
+      // (it beats once in a fight: he does not stand and wait for another)
+      c.mem.heart = 0;
+      return;
+    }
+    if (this.heartT < 0) {
+      this.heartT = 0;
+      g.sound.cue('steam_shut', c.wpos);
+    }
+    const was = this.next;
+    this.heartT += dt;
+    const p = g.player.pos;
+    if (this.beats < HEART.n) {
+      if (was > 1.5 && this.next <= 1.5) g.sound.cue('steam_shut', c.wpos);
+      for (const at of [0.9, 0.45]) if (was > at && this.next <= at) bus.emit('sfx', { name: 'heartbeat' });
+      this.blast(Math.min(1, Math.max(0.15, 1.2 - this.next)), dt);
+      if (this.next <= 0) {
+        this.beats++;
+        this.wall = 0.6;
+        this.met = false;
+        c.body.attack({ kind: 'aoe', anim: 'slam', windup: 0.01, recover: 0.8, radius: 0, mult: 0, at: 'self' });
+        _v.copy(c.wpos).setY(c.wpos.y + 0.12);
+        g.vfx.ring(_v, 0.6, HEART.far, HEART.far / HEART.speed, [2.4, 3.6, 7]);
+        g.vfx.ring(_v.setY(_v.y + 1), 0.6, HEART.far, HEART.far / HEART.speed, [1.2, 2, 4.4]);
+        g.cam.shake(0.7);
+        bus.emit('sfx', { name: 'explosion', pos: { x: c.wpos.x, y: c.wpos.y, z: c.wpos.z }, vol: 0.55 });
+      }
+    }
+    if (this.wall >= 0) {
+      const d = Math.hypot(p.x - c.wpos.x, p.z - c.wpos.z);
+      const from = this.wall;
+      this.wall += HEART.speed * dt;
+      if (!this.met && d >= from && d < this.wall && Math.abs(p.y - c.wpos.y) < 4) {
+        this.met = true;
+        const i = sheltered(c.wpos.x, c.wpos.z, p.x, p.z, this.spears);
+        if (i >= 0) {
+          // (it takes that one, and what is left of it goes past them on both sides)
+          const s = this.spears[i]!;
+          this.shatter(s, (s.x - c.wpos.x) / d, (s.z - c.wpos.z) / d);
+          g.cam.shake(0.5);
+        } else g.mobs.hurtPlayer(c, HEART.mult, { kind: 'blast', knockback: 9 });
+      }
+      if (this.wall > HEART.far) this.wall = -1;
+    }
+    this.marks(c);
+    if (this.beats < HEART.n || this.wall >= 0) return;
+    this.heartT = Infinity;
+    this.lee!.visible = false;
+    c.mem.heart = c.mem.shut = 0;
+    c.mem.spent = 1;
+  }
+
+  /** How many beats are to come, or 0 (what to tell the drifter: crowe-room.ts). */
+  get toCome(): number {
+    return this.heartT >= 0 && this.heartT < Infinity ? HEART.n - this.beats || 1 : 0;
+  }
+  /** The spears, and which are gone. */
+  get shelter(): readonly { x: number; z: number; down: boolean }[] {
+    return this.spears;
+  }
+
+  /** In the lee of each that still stands, away from him, the floor says so. */
+  private marks(c: Mob): void {
+    const L = this.lee!;
+    const on = this.beats < HEART.n && this.next < HEART.every - 0.7;
+    L.visible = on;
+    if (!on) return;
+    const k = Math.min(1, (HEART.every - 0.7 - this.next) * 4);
+    this.spears.forEach((s, i) => {
+      if (s.down) return L.setMatrixAt(i, NONE);
+      _q.setFromAxisAngle(UP, Math.atan2(s.x - c.wpos.x, s.z - c.wpos.z));
+      L.setMatrixAt(i, _m.compose(_v.set(s.x, s.y + 0.05, s.z), _q, _s.set(1, 1, k)));
+    });
+    L.instanceMatrix.needsUpdate = true;
+  }
+
   // ---------------------------------------------------------------- the spears
 
   private hang(): void {
@@ -217,15 +330,16 @@ export class CroweBoil {
       this.stand = new THREE.InstancedMesh(spear(), mat, SPEARS.length);
       this.stars = new THREE.InstancedMesh(star(), mat, SPEARS.length);
       this.tin = new THREE.InstancedMesh(plate(), mat, BOIL.bells.length);
-      for (const m of [this.stand, this.stars, this.tin]) {
+      this.lee = new THREE.InstancedMesh(lee(), mat, SPEARS.length);
+      for (const m of [this.stand, this.stars, this.tin, this.lee]) {
         m.name = 'crowe silver';
         m.frustumCulled = false;
-        m.castShadow = m !== this.stars;
+        m.castShadow = m === this.stand || m === this.tin;
         g.gfx.scene.add(m);
       }
     }
     this.stand.visible = this.stars!.visible = true;
-    this.tin!.visible = false;
+    this.tin!.visible = this.lee!.visible = false;
     this.spears = SPEARS.map((s) => ({ x: s.x, z: s.z, y: g.physics.groundY(s.x, HALL.y + 2, s.z, 5), down: true, falls: Infinity, tall: s.tall, lean: s.lean, col: null }));
   }
 
@@ -314,6 +428,7 @@ export class CroweBoil {
     this.state = 'dark';
     this.done = true;
     this.t = 0;
+    if (this.who) this.who.mem.silver = 1;
   }
 
   // ---------------------------------------------------------------- the shots
