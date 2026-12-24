@@ -113,6 +113,8 @@ Run 51543497084, the whole suite on 69201571:
 - `game/queen-lift.test.ts`: two tests waited for a thing, and threw if it never came, without an `expect`. Honest, and red under the new rule. They ask aloud now.
 - `long`, the 40 minutes of run 51543104512: red by its own rule, and rightly shown so: the things in the scene and their looks climb (7007 to 8091, 309 to 391). Not looked into.
 
+Not run on GitHub as it is now: the last whole suite there was 51548106109, on db1bbb56, with five of six parts green and Crowe's length red. What came after was run here file by file, each test that is new or changed, on the state joined with `v31/next` 07358937: 34 files, 553 tests, green, and 39 files, 422 tests on the one before it.
+
 ## Results of the night that do not say what they seemed to
 
 | Run         | Was   | What was really done                          |
