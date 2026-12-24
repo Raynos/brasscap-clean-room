@@ -32,7 +32,7 @@ export const SFX_NAMES = [
   // people
   'grunt', 'pain', 'death', 'shout',
   // world
-  'bell_toll', 'crow', 'wind_gust', 'thunder_far', 'creak', 'pick_clink',
+  'bell_toll', 'gate_bell', 'crow', 'wind_gust', 'thunder_far', 'creak', 'pick_clink',
   'drip', 'rockfall', 'door', 'batwing', 'chest_open', 'glass_break', 'target_ding',
   // one scene each (game/foley.ts)
   'wicks', 'seam_open', 'plates_move', 'glasses', 'intake',

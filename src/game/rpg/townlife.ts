@@ -57,6 +57,8 @@ const PASS_STOP = 1.6;
 /** The Halt and Boot Hill have people about while the drifter is this near, and they stay down this long after a fight. */
 const AWAY = { r: 90, high: 30, down: 5, fight: 60 };
 const FIGHT_NEAR = 40;
+/** Seconds between two strokes of the clip `work` (chars/humanAnim.ts). */
+const HAMMER = 1.1;
 const WALKS: Record<string, HumanAnim['walk']> = {
   townsman_a: 'old', townswoman_a: 'brisk', townsman_b: 'heavy', miner: 'tired',
 };
@@ -249,8 +251,8 @@ export class TownLife {
       const place = f.part?.place;
       if (!place || place === 'street') continue;
       const at = STAGE_PLACES[place];
-      const here = Math.abs(p.y - PLACE_Y[place]) < AWAY.high && Math.hypot(p.x - at.x, p.z - at.z) < AWAY.r;
-      if (!here || (scene && !scene.free) || !during({ ...f.part!, place }, g.world.dresser.stages[place])) {
+      const here = Math.abs(p.y - (f.part!.y ?? PLACE_Y[place])) < AWAY.high && Math.hypot(p.x - at.x, p.z - at.z) < AWAY.r;
+      if (!here || (scene && !scene.free) || !during({ ...f.part!, place }, g.world.dresser.stages[place]) || (f.part!.daily && g.rpg.daily.open(f.part!.daily))) {
         if (f.out) this.goIn(f);
         continue;
       }
@@ -475,7 +477,7 @@ export class TownLife {
     else {
       const land = g.terrain.heightAt(f.pos.x, f.pos.z);
       // (the first look is from over whatever they may stand on: a boardwalk, the platform)
-      const from = !now ? f.groundY + 1.6 : (f.part?.place === 'hill' ? land : PLACE_Y[f.part?.place ?? 'street']) + 3;
+      const from = !now ? f.groundY + 1.6 : (f.part?.place === 'hill' ? land : f.part?.y ?? PLACE_Y[f.part?.place ?? 'street']) + (f.part?.y ? 1 : 3);
       const gy = g.physics.groundY(f.pos.x, from, f.pos.z, now ? 8 : 4);
       f.groundY = gy > -Infinity ? gy : land;
     }
@@ -531,6 +533,8 @@ export class TownLife {
     const root = f.human!.root;
     root.position.copy(f.pos);
     root.rotation.y = f.yaw;
+    // (a hammer is heard, on the beat of the clip that swings it)
+    if (part.act === 'work' && near < 28 && level && Math.floor(f.t / HAMMER) !== Math.floor((f.t - dt) / HAMMER) && Math.sin(f.t * 0.7) > -0.3) g.sound.cue('impact_wood', f.pos, 0.3);
     const every = near < 30 ? 1 : near < 60 ? 2 : 4;
     if ((this.frame + f.seed) % every === 0) a.update(dt * every);
   }

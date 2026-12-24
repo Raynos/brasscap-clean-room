@@ -14,6 +14,7 @@ import { crate as townCrate, lanternBody, made } from '../props/town';
 import { plates, turned } from './furniture';
 import { handCloth, sackOf } from './used';
 import type { KeepOut } from '../scatter';
+import { housesWon } from './won';
 
 const TIM: Col = 0x5c4230;
 const TIM_D: Col = 0x3a2a1e;
@@ -94,8 +95,21 @@ function pot(m: MeshBuilder, x: number, y: number, z: number, s = 1, col: Col = 
 
 /** The Tin Hand's rag: grey cloth, a black hand on it, hung from (x, y, z) facing local +z. */
 function rag(m: MeshBuilder, x: number, y: number, z: number, w = 1, h = 1.6): void {
+  HELD.push({ at: m.matrix(), x, y, z, w, h });
+}
+/** Where they hang: they go when the Houses are won (houses-won.ts), and so are built together, apart from what they hang on. */
+const HELD: { at: THREE.Matrix4; x: number; y: number; z: number; w: number; h: number }[] = [];
+function rags(d: Dresser): void {
+  const o = new THREE.Vector3();
+  for (const { at, x, y, z, w, h } of HELD.splice(0)) {
+    o.set(x, y, z).applyMatrix4(at);
+    d.place(o.x, o.z, 0, (m) => ragCloth(m.push().setMatrix(at), x, y, z, w, h).pop(), o.y);
+  }
+}
+function ragCloth(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number): MeshBuilder {
   tbox(m, x, y, z, w + 0.24, 0.05, 0.05, TIM_D);
   handCloth(m, x, y, z, w, h + 0.1, RAG, DARK, x * 2.3 + y * 1.7 + z);
+  return m;
 }
 
 function kinds(d: Dresser): void {
@@ -796,7 +810,7 @@ function buildHung(d: Dresser): void {
 
 function buildRim(d: Dresser): void {
   // where the ledge leaves the mesa top: the gang's notice, and what happened to the last man who ignored it
-  d.place(102.2, 277.6, -0.5, (m) => {
+  d.staged('houses-held', () => d.place(102.2, 277.6, -0.5, (m) => {
     tbox(m, 0, 1.1, 0, 0.12, 2.2, 0.12, TIM_D);
     d.sign(m, 'TURN BACK', 0, 1.75, 0.09, 1.5, 0.5, { bg: '#2a2420', ink: '#e8dcc0', border: '#0c0a08', sub: 'THE TIN HAND HANGS THIEVES' });
     tbox(m, 0, 1.75, 0.05, 1.6, 0.6, 0.05, TIM_D);
@@ -804,7 +818,7 @@ function buildRim(d: Dresser): void {
     tbox(m, 0.9, 2.15, 0, 1.9, 0.1, 0.1, TIM_D);
     m.rod([1.7, 2.1, 0], [1.7, 1.3, 0], 0.01, 0.01, 3, ROPE, 0);
     m.box(1.7, 1.15, 0.03, 0.12, 0.3, 0.26, 0x2a1c14, 0);
-  }, undefined);
+  }, undefined));
   d.post(102.2, d.ground.heightAt(102.2, 277.6), 277.6, 0.14, 2.2);
   // a lookout's nest half way along the ledge: sandbags, a stool, a lamp
   d.place(94.6, 277.5, 0, (m) => {
@@ -979,4 +993,6 @@ export function buildHouses(d: Dresser, keep: KeepOut[]): void {
   buildHung(d);
   buildRim(d);
   buildLanding(d);
+  d.staged('houses-held', () => rags(d));
+  housesWon(d, lipZ, H.hung.map(([x, y]) => ({ x, y, z: Math.max(faceZ(d, x - 1.5, y), faceZ(d, x + 1.5, y), faceZ(d, x, y - 3)) })));
 }

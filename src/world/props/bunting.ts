@@ -76,8 +76,21 @@ export function pennants(m: MeshBuilder, a: V3, b: V3, sag: number, cols: readon
   }
 }
 
-/** Paper lanterns along a hanging line: they glow, and light nothing. */
-export function lanterns(m: MeshBuilder, a: V3, b: V3, sag: number, step = 1.9): void {
+/** A long cloth in the railway's colours hung down a wall from a pole: its top at the origin, facing +z, seen from across a canyon. */
+export function drop(m: MeshBuilder, w: number, h: number, seed = 1): void {
+  wire(m, [-w / 2 - 0.2, 0, 0], [w / 2 + 0.2, 0, 0], 0.045, 0x805033);
+  for (const s of [-1, 1]) m.blob(s * (w / 2 + 0.24), 0, 0, 0.09, 0.09, 0.09, 6, 3, RAIL_GOLD, 0.5);
+  const N = Math.max(4, Math.round(h / 1.1));
+  const at = (k: number, t: number): V3 => [(t - 0.5) * w * (1 - 0.05 * k), -h * k, 0.05 + 0.14 * k * Math.sin(k * 7 + seed) + 0.05 * Math.sin(t * 9 + k * 4 + seed)];
+  for (const [t0, t1, col] of [[0, 0.32, RAIL_GREEN], [0.32, 0.5, RAIL_GOLD], [0.5, 0.68, RAIL_GOLD], [0.68, 1, RAIL_GREEN]] as const)
+    for (let i = 0; i < N; i++) {
+      const foot = (t: number): V3 => at(i + 1 === N ? 1 - 0.1 * (1 - Math.abs(t - 0.5) * 2) : (i + 1) / N, t);
+      m.poly([at(i / N, t0), foot(t0), foot(t1), at(i / N, t1)], shade(col, 1.06 - 0.13 * ((i + seed) % 2)), 0, 0, true);
+    }
+}
+
+/** Paper lanterns along a hanging line: they glow, and light nothing. `size`: bigger ones, to be seen from far off. */
+export function lanterns(m: MeshBuilder, a: V3, b: V3, sag: number, step = 1.9, size = 1): void {
   const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / step));
   const p = hang(a, b, sag, n);
   const glow: Col[] = [[2.3, 1.2, 0.42], [2.1, 0.72, 0.3], [2.4, 1.55, 0.72]];
@@ -85,10 +98,10 @@ export function lanterns(m: MeshBuilder, a: V3, b: V3, sag: number, step = 1.9):
     wire(m, p[i]!, p[i + 1]!, 0.011, TWINE);
     if (!i) continue;
     const [x, y, z] = p[i]!;
-    m.push().translate(x, 0, z);
-    m.blob(0, y - 0.24, 0, 0.17, 0.17, 0.17, 7, 4, glow[i % 3]);
-    m.cyl(0, y - 0.1, y - 0.05, 0, 0.075, 0.075, 6, TWINE);
-    m.cyl(0, y - 0.43, y - 0.38, 0, 0.075, 0.075, 6, TWINE);
+    m.push().translate(x, y, z).scale(size);
+    m.blob(0, -0.24, 0, 0.17, 0.17, 0.17, 7, 4, glow[i % 3]);
+    m.cyl(0, -0.1, -0.05, 0, 0.075, 0.075, 6, TWINE);
+    m.cyl(0, -0.43, -0.38, 0, 0.075, 0.075, 6, TWINE);
     m.pop();
   }
 }

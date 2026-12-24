@@ -132,6 +132,8 @@ export class Dresser {
   readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number; haloScale?: number; when?: When }[] = [];
   /** Where flames burn (the effects system puts fire and smoke here). */
   readonly fires: THREE.Vector3[] = [];
+  /** Those of what comes and goes: in `fires` while they burn. */
+  readonly stagedFires: { at: THREE.Vector3; when: When }[] = [];
   /** Slopes of loose ground, drawn with the terrain's material. */
   readonly aprons: Apron[] = [];
   /** Cattle, as a list: finishWorld builds the herd, since a worker has no renderer. */
@@ -157,7 +159,7 @@ export class Dresser {
 
   // ------------------------------------------------------------ what comes and goes with the story
   /** The stage each changing place shows now (game/data/town-stages.ts). */
-  readonly stages: Record<StagePlace, Stage> = { street: 1, halt: 1, hill: 1 };
+  readonly stages: Record<StagePlace, Stage> = { street: 1, halt: 1, hill: 1, houses: 1, mission: 1 };
   /** Is a thing there at the stage its place shows? */
   now(w: When): boolean {
     return during(w, this.stages[w.place]);
@@ -212,7 +214,7 @@ export class Dresser {
    * ever: what it models goes into cells of its own, which are not drawn, cast or lettered at another stage, and
    * are drawn in one set-up with the rest of the world when they are (blocks.ts, render/bunch.ts). `solids`:
    * 'staged' come and go with it; 'always' are part of the world from the start (the first of two coats of one
-   * house); 'none' are left out (its second coat). A lamp's light comes and goes; no fires in here.
+   * house); 'none' are left out (its second coat). A lamp's light comes and goes, and so does a fire.
    */
   staged(key: StandKey, fn: () => void, solids: 'staged' | 'always' | 'none' = 'staged'): void {
     if (this.staging) throw new Error(`${key} is built inside another staged thing`);
@@ -221,6 +223,7 @@ export class Dresser {
     const real = this.physics;
     const own = new Solids();
     const lamp = this.lamps.length;
+    const fire = this.fires.length;
     this.standing = when;
     this.staging = `@${when.place}${when.from}-${when.to}|`;
     this.packs.prints.when = when;
@@ -234,6 +237,7 @@ export class Dresser {
       this.physics = real;
     }
     for (let i = lamp; i < this.lamps.length; i++) this.lamps[i]!.when = when;
+    for (const at of this.fires.splice(fire)) this.stagedFires.push({ at, when });
     if (solids === 'staged' && own.list.length) this.stagedSolids.push({ when, list: own.list });
   }
   private static whenOf(key: string): When | null {
@@ -911,6 +915,11 @@ export class Dresser {
       f.o.visible = there;
     }
     this.packs.restage();
+    // (the list itself is what the smoke and the sound of them go by: vfx.ts, audiobridge.ts)
+    for (const { at, when } of this.stagedFires) {
+      const i = this.fires.indexOf(at);
+      if (this.now(when)) { if (i < 0) this.fires.push(at); } else if (i >= 0) this.fires.splice(i, 1);
+    }
   }
 
   cull(cam: THREE.Vector3): void {

@@ -13,6 +13,7 @@ import { MISSION, WINDOWS, room, stairPath } from '../mission';
 import type { KeepOut } from '../scatter';
 import { buildCistern } from './cistern';
 import { buildMissionTop } from './mission-top';
+import { missionWon } from './won';
 
 export const STONE: Col = 0xac7149;
 export const STONE_D: Col = 0x875536;
@@ -47,6 +48,18 @@ export function candle(m: MeshBuilder, x: number, y: number, z: number, h = 0.16
 
 /** The flock's banner: ox-blood cloth on a cross-pole, a brass bell painted on it. Hangs from (x, y, z), facing local +z. */
 export function banner(m: MeshBuilder, x: number, y: number, z: number, w = 1.0, h = 2.2): void {
+  HELD.push({ at: m.matrix(), x, y, z, w, h });
+}
+/** Where they hang: they go with the Deacon (won.ts), and so are built together, apart from what they hang on. */
+const HELD: { at: THREE.Matrix4; x: number; y: number; z: number; w: number; h: number }[] = [];
+function banners(d: Dresser): void {
+  const o = new THREE.Vector3();
+  for (const { at, x, y, z, w, h } of HELD.splice(0)) {
+    o.set(x, y, z).applyMatrix4(at);
+    d.place(o.x, o.z, 0, (m) => bannerCloth(m.push().setMatrix(at), x, y, z, w, h).pop(), o.y);
+  }
+}
+function bannerCloth(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number): MeshBuilder {
   m.box(x, y, z, w + 0.3, 0.06, 0.06, TIMBER, 0);
   m.box(x, y - h / 2 - 0.03, z, w, h, 0.03, CLOTH, 0);
   // a ragged hem
@@ -55,6 +68,7 @@ export function banner(m: MeshBuilder, x: number, y: number, z: number, w = 1.0,
   m.taper(x, y - h * 0.62, z + 0.025, 0.42 * w, 0.4 * w, 0.02, 0.45, 1, BRASS, 0.3);
   m.box(x, y - h * 0.63, z + 0.025, 0.5 * w, 0.05, 0.02, BRASS, 0.3);
   m.blob(x, y - h * 0.7, z + 0.03, 0.05 * w, 0.05 * w, 0.01, 5, 2, shade(BRASS, 0.7), 0.3);
+  return m;
 }
 
 function kinds(d: Dresser): void {
@@ -436,4 +450,6 @@ export function buildMission(d: Dresser, keep: KeepOut[]): void {
   dressOssuary(d);
   buildCistern(d);
   buildMissionTop(d, keep);
+  d.staged('mission-held', () => banners(d));
+  missionWon(d);
 }

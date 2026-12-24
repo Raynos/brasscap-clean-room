@@ -69,10 +69,13 @@ export interface HeadlessWorld {
   /** What is drawn, as meshes a ray can be cast at, to measure by: the zone's own, and `loose` within `r` metres, the packs' pieces (drawn round the camera only). */
   meshes: readonly THREE.Mesh[];
   loose(x: number, z: number, r: number): THREE.Mesh[];
-  /** Bring the town, the Halt and Boot Hill to a stage of the story, as the game does after the stamp is taken (before it, nothing that comes and goes is solid). */
+  /** Bring the town, the Halt, Boot Hill and the two strongholds to a stage of the story, as the game does after the stamp is taken (before it, nothing that comes and goes is solid). */
   stage(n: Stage): void;
   /** Everything of the table of stages that was built (dress.ts `staged`). */
   staged: ReadonlySet<string>;
+  /** What burns now, and which of it comes and goes with a stage. */
+  fires: World['dresser']['fires'];
+  stagedFires: World['dresser']['stagedFires'];
   /** What the builders complained of while they built. */
   warnings: string[];
 }
@@ -128,5 +131,5 @@ export async function headlessWorld(dir = BAKE_DIR): Promise<HeadlessWorld> {
     for (const p of Object.keys(STAGE_PLACES) as StagePlace[]) world.stage(p, n, physics);
     physics.step();
   };
-  return { physics, heightAt, boards: world.dresser.boards, faces: field.prints.faces, meshes, loose, warnings, stage, staged: world.dresser.stagedKeys };
+  return { physics, heightAt, boards: world.dresser.boards, faces: field.prints.faces, meshes, loose, warnings, stage, staged: world.dresser.stagedKeys, fires: world.dresser.fires, stagedFires: world.dresser.stagedFires };
 }
