@@ -11,7 +11,7 @@ import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { agreed, blockKey, drawnRange, LEVELS, type Band, type PieceWant, type Reach } from './blocks-logic';
 import { blockedAt, standFor, underRock, type HeightAt } from './unseen';
 import { hideOutside } from './room-view';
-import { Bunch, bunching, type Bunched } from '../render/bunch';
+import { Bunch, bunching, layoutOf, type Bunched } from '../render/bunch';
 
 /** A band of what is not drawn far (blocks-logic.ts `Reach`), with the box of its triangles. */
 export interface BoxBand extends Band {
@@ -314,6 +314,8 @@ export interface Make {
   type: 'mesh' | 'instanced';
   /** Called with each whole made (to make it cast, say, as its pieces do). */
   made?(o: THREE.Object3D): void;
+  /** For copies: every shape the kind may be drawn with (its levels), to lie beside the first. */
+  shapes?: THREE.BufferGeometry[];
 }
 
 function show(o: THREE.Object3D, on: boolean, sees: boolean): void {
@@ -413,20 +415,36 @@ export class Blocks {
       if (!kids.length) order.push(...pieces);
       return { box: boxOf(pieces), near: LEVELS[level]!.near, pieces: kids.length ? kids.flatMap((k) => k.pieces) : pieces, whole: null, kids, shut: false };
     };
+    // Kinds of one material and one layout are drawn from one set of shapes and one list of copies.
+    const lots = new Map<string, { n: number; color: boolean; shapes: THREE.BufferGeometry[]; bunch: Bunch | null; used: number }>();
+    const lotOf = (all: Piece[]) => {
+      const im = all[0]!.o as THREE.InstancedMesh;
+      return `${(im.material as THREE.Material).id} ${!!im.instanceColor} ${layoutOf(im.geometry)}`;
+    };
+    if (bunching())
+      for (const [group, all] of this.open) {
+        const mk = how(group);
+        if (mk.type !== 'instanced') continue;
+        const k = lotOf(all);
+        let lot = lots.get(k);
+        if (!lot) lots.set(k, (lot = { n: 0, color: !!(all[0]!.o as THREE.InstancedMesh).instanceColor, shapes: [], bunch: null, used: 0 }));
+        for (const p of all) {
+          lot.n += (p.o as THREE.InstancedMesh).count;
+          lot.shapes.push((p.o as THREE.InstancedMesh).geometry);
+        }
+        // (a level laid out in another way is drawn from its own)
+        const like = layoutOf((all[0]!.o as THREE.InstancedMesh).geometry);
+        for (const g of mk.shapes ?? []) if (layoutOf(g) === like) lot.shapes.push(g);
+      }
     for (const [group, all] of this.open) {
       const mk = how(group);
       for (const p of all) if (p.reach) banded(p.o, p.reach, this.cam);
       // every copy of the kind in one list, for its batches and far blocks to be drawn from together
-      let kind: Bunch | null = null;
-      let copies = 0;
-      if (mk.type === 'instanced' && bunching()) {
-        const ims = all.map((p) => p.o as THREE.InstancedMesh);
-        const n = ims.reduce((s, im) => s + im.count, 0);
-        kind = new Bunch({
-          matrix: new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16),
-          color: ims[0]!.instanceColor ? new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3) : null,
-        });
-      }
+      const lot = mk.type === 'instanced' && bunching() ? lots.get(lotOf(all))! : null;
+      const kind = lot && (lot.bunch ??= new Bunch({
+        matrix: new THREE.InstancedBufferAttribute(new Float32Array(lot.n * 16), 16),
+        color: lot.color ? new THREE.InstancedBufferAttribute(new Float32Array(lot.n * 3), 3) : null,
+      }, lot.shapes));
       /** The geometries whose buffers all the rest look into: each block's merged one. */
       const wholes: THREE.BufferGeometry[] = [];
       const meshes: Bunched[] = [];
@@ -441,10 +459,10 @@ export class Blocks {
           for (const p of order) {
             const im = p.o as THREE.InstancedMesh;
             const { matrix, color } = kind.all!;
-            (matrix.array as Float32Array).set((im.instanceMatrix.array as Float32Array).subarray(0, im.count * 16), copies * 16);
-            if (color && im.instanceColor) (color.array as Float32Array).set((im.instanceColor.array as Float32Array).subarray(0, im.count * 3), copies * 3);
-            from.set(p, copies);
-            copies += im.count;
+            (matrix.array as Float32Array).set((im.instanceMatrix.array as Float32Array).subarray(0, im.count * 16), lot!.used * 16);
+            if (color && im.instanceColor) (color.array as Float32Array).set((im.instanceColor.array as Float32Array).subarray(0, im.count * 3), lot!.used * 3);
+            from.set(p, lot!.used);
+            lot!.used += im.count;
             windowOn(kind, from.get(p)!, im.count, im);
           }
         if (!kind) meshes.push(...order.map((p) => p.o as Bunched));

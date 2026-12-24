@@ -740,7 +740,7 @@ export class Dresser {
         ? { type: 'mesh', made: casts }
         : group.startsWith('cell:')
           ? { type: 'mesh', made: (o) => (casts(o), (o.userData.source = group.slice(5))) }
-          : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined },
+          : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined, shapes: this.kinds.get(group.slice(5))!.levels },
     )) {
       const geo = (whole as THREE.Mesh).geometry;
       whole.userData.cost = whole.userData.source ?? 'props';

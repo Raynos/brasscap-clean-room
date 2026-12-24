@@ -64,6 +64,20 @@ const _wb = new THREE.Box3();
 const _lb = new THREE.Box3();
 const _p = new THREE.Vector3();
 
+/** Rooms with walls and a roof: their middles and halves (world/room-view.ts puts them here). */
+export const ROOFED: { mid: THREE.Vector3; half: THREE.Vector3 }[] = [];
+/** How near the lens has to be to a room for the shadows of those in it to be seen, m. */
+const PEER = 3;
+/** Whether `p` is in a room that a lens at `eye` is not near. */
+export function roomsAt(p: THREE.Vector3, eye: THREE.Vector3): boolean {
+  for (let i = 0; i < ROOFED.length; i++) {
+    const { mid, half } = ROOFED[i]!;
+    if (Math.abs(p.x - mid.x) < half.x && Math.abs(p.y - mid.y) < half.y + 0.5 && Math.abs(p.z - mid.z) < half.z)
+      return Math.max(Math.abs(eye.x - mid.x) - half.x, Math.abs(eye.y - mid.y) - half.y, Math.abs(eye.z - mid.z) - half.z) > PEER;
+  }
+  return false;
+}
+
 /** Mark a moving object as a caster in the near range only. (A part with `userData.casts` false has another that casts for it.) */
 export function castsDynamic(o: THREE.Object3D): void {
   o.traverse((c) => {

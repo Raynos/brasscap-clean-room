@@ -29,7 +29,7 @@ import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { lean } from '../render/lean';
 import { still } from '../render/still';
-import { drawInBunches } from '../render/bunch';
+import { drawInBunches, small } from '../render/bunch';
 import { keepPlaces } from '../render/places';
 import { shortLists, walks } from '../render/standing';
 import { checkDetached, type WorldKeep } from '../render/letgo';
@@ -748,6 +748,7 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   renderer.shadowMap.enabled = true;
   installPorts(renderer);
   surface.rich = pickTier().name !== 'phone';
+  small.on = !surface.rich;
   surface.targets = pickTier().screen !== 'none';
   // the phone lights its fixed lamps from the baked map and keeps real lights for what moves or dies
   poolTier.on = q.has('pools') ? q.get('pools') !== '0' : pickTier().name === 'phone';
