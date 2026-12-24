@@ -226,7 +226,7 @@ export class Director {
         this.place(s, this.at, this.pose);
         this.look(this.pose.from, this.pose.at, this.pose.fov, this.points(s));
         const ok = passes(this.seen);
-        this.bad = ok ? 0 : this.bad + JUDGE.every;
+        this.bad = ok ? Math.min(0, this.bad) : this.bad + JUDGE.every;
         if (this.bad > JUDGE.patience && !s.fixed) {
           this.bad = 0;
           const now = worth(this.seen);
@@ -237,6 +237,8 @@ export class Director {
           if (worth(this.seen) < now + 0.3) {
             this.at = was;
             this.alone = alone;
+            // (a talk tries many places: where none is good it is not asked for again at once)
+            if (s.facing !== undefined) this.bad = -2;
           } else this.at = to;
         }
         this.want();
@@ -325,7 +327,7 @@ export class Director {
       const seen = this.look(pose.from, pose.at, this.pose.fov, this.points(s));
       crossed ||= this.mySize(pose.from) > TALKS.me;
       const before = Math.max(seen.soon, seen.built) + seen.rockSoon;
-      const cost = (passes(seen) ? 0 : 100 - worth(seen) * 10) + (before > TALKS.before ? before * 12 : 0) + (crossed ? 2 : 0) + this.facing_.turn * 3 + i * 0.001;
+      const cost = (passes(seen) ? 0 : 100 - worth(seen) * 10) + before * 12 + (crossed ? 2 : 0) + this.facing_.turn * 3 + i * 0.001;
       if (cost < bestCost) {
         bestCost = cost;
         best = t;
@@ -390,7 +392,8 @@ export class Director {
   private points(s: Shot): P3[] {
     const p = this.pts;
     p.length = 0;
-    this.hand = s.facing === undefined ? 0.16 : 0.2;
+    this.hand = s.facing === undefined ? 0.16 : 0.09;
+    this.across = s.facing === undefined ? 3 : 5;
     this.soon = s.facing === undefined ? JUDGE.soon : Math.fround(Math.min(JUDGE.soon, (s.dist ?? 1.7) * this.facing_.k - 0.35));
     if (s.subject) p.push(s.subject);
     if (s.subject && s.share && s.toward) p.push(s.toward);
@@ -405,7 +408,8 @@ export class Director {
     return p;
   }
 
-  /** How far to either side of a point it must be free, metres. */
+  /** How many places across a point must be free, and how far apart, metres (a face behind the bars of a bank asks for more). */
+  private across = 3;
   private hand = 0.16;
   /** What is nearer the lens than this may be in the way, metres: in a talk only what is before the one who speaks, not the bench they sit on. */
   private soon: number = JUDGE.soon;
@@ -494,16 +498,17 @@ export class Director {
     }
     // the points that matter, and a hand to either side of each, stopping short of the body they are in
     let open = 0;
+    const many = this.across;
     const { sides } = this.fan;
-    const whole = turns === 1 || sides.length !== points.length * 3;
-    sides.length = points.length * 3;
-    for (let k = 0; k < points.length * 3; k++) {
+    const whole = turns === 1 || sides.length !== points.length * many;
+    sides.length = points.length * many;
+    for (let k = 0; k < points.length * many; k++) {
       if (!whole && (k + this.fan.turn) % 3) {
         if (sides[k]) open++;
         continue;
       }
-      const p = points[(k / 3) | 0]!;
-      const o = ((k % 3) - 1) * this.hand;
+      const p = points[(k / many) | 0]!;
+      const o = ((k % many) - (many - 1) / 2) * this.hand;
       _d.set(p.x + _r.x * o - eye.x, p.y - eye.y, p.z + _r.z * o - eye.z);
       const far = _d.length() - 0.45;
       _d.normalize();
@@ -522,7 +527,7 @@ export class Director {
       if (ok) open++;
     }
     this.drawn?.letGo();
-    seen.sight = points.length ? open / (points.length * 3) : 1;
+    seen.sight = points.length ? open / (points.length * this.across) : 1;
     seen.inside = this.physics.sphereCast(eye, _up, 0.1, 0.02, QUERY_SOLID, true) < 1e-3;
     return seen;
   }
@@ -584,6 +589,7 @@ export class Director {
     if (this.armT > 0) return;
     this.armT = JUDGE.every;
     this.hand = 0.16;
+    this.across = 3;
     this.soon = JUDGE.soon;
     const s = this.look(this.camera.position, at, fov, points, false);
     this.want();
