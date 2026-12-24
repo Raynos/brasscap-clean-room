@@ -173,7 +173,8 @@ export const HOUSES_SPAWNS: SpawnDef[] = [
   ...band('hanging_houses.deck_2b', BRU, [[103.4, 187.6, 285.6, -1.57]], GANG),
   ...band('hanging_houses.deck_3', BRU, [[98.2, 175.6, 286.6, 1.57]], GANG),
   ...band('hanging_houses.deck_3b', LOO, [[99.4, 175.6, 285.4, 1.57]], GANG),
-  ...band('hanging_houses.deck_4', LOO, [[104.9, 163.6, 285.2, -1.57]], GANG),
+  // (clear of the ladder's hole: set down over it, he fell through to the deck below)
+  ...band('hanging_houses.deck_4', LOO, [[102.9, 163.6, 286.1, -1.57]], GANG),
   ...band('hanging_houses.deck_4b', BRU, [[105.4, 163.6, 283.9, -1.57]], GANG),
   ...band('hanging_houses.deck_5', BRU, [[98.2, 151.6, 284.4, 1.57], [99.6, 151.6, 287.3, 1.57]], GANG),
   ...band('hanging_houses.deck_6', LOO, [[105.3, 139.6, 287.0, -1.57]], GANG),
