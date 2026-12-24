@@ -20,7 +20,13 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npx tsc --noEmit
-      - run: npm run bake
+      # (a bake takes about ten minutes: the last one is kept, and done again only when what it is made from has changed)
+      - uses: actions/cache@v4
+        with:
+          path: public/world
+          key: world-${{ github.sha }}
+          restore-keys: world-
+      - run: npx tsx tools/bake/bake.ts --if-stale
       - run: ls public/world | wc -l && du -sh public/world
       - uses: actions/upload-artifact@v4
         with: { name: world, path: public/world, retention-days: 1, if-no-files-found: error }
