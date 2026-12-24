@@ -6,6 +6,8 @@
 // Each is made by whatever makes the real one, so that they are of a kind. None is ever shown.
 import * as THREE from 'three';
 import { buildCreature } from '../chars/creatures';
+import { bus } from '../core/events';
+import { firsts } from '../render/firsts';
 import { castsDynamic } from '../render/shadows';
 import { foeFor, foeReady } from '../chars/folk/foe';
 import type { FolkFile } from '../chars/folk/file';
@@ -149,59 +151,20 @@ function* dressed(g: Game): Generator<THREE.Object3D> {
     }
 }
 
-function* all(g: Game): Generator<THREE.Object3D | null> {
-  // ---- who and what is met first
+/** Who and what is met first. */
+function* early(g: Game): Generator<THREE.Object3D | null> {
   yield* dressed(g);
   yield eyeCross();
-  const bare = new THREE.BoxGeometry(0.1, 0.1, 0.1);
-  yield new THREE.Mesh(bare, new THREE.MeshBasicMaterial()); // (a stick of powder, a gob of spit: mobs.ts)
+  yield new THREE.Mesh(bare(), new THREE.MeshBasicMaterial()); // (a stick of powder, a gob of spit: mobs.ts)
   const s = shape();
-  // ---- and whoever stands between him and the lens, thinned (bodies.ts, camera.ts)
   // ---- built things that come and go: a rope, a bag, a bell, a cask
   for (const o of [{ rim: 0.5, side: THREE.DoubleSide }, { rim: 0.5 }, {}, { side: THREE.DoubleSide }]) yield new THREE.Mesh(s, makeLit(o));
   yield new THREE.InstancedMesh(s, makeLit({}), 1);
-  if (g.cam.plants) yield* g.cam.plants.samples();
-  // ---- the scenes' stuff
-  for (const m of [flesh(), hide(), cloth(), metal(), glaze(), hemp(), glass(), ember(0xffffff, 1), flame(), fire()]) yield new THREE.Mesh(s, m);
-  // (hands: src/story/props/hand.ts; and bodies made in code, chars/humanoid.ts)
-  const bone = new THREE.Bone();
-  const skin = shape(true);
-  for (const m of [makeLit({ wrap: 0.22, rim: 0.55 }), makeLit({ wrap: 0.22, rim: 0.085, smooth: true }), flesh(), hide()]) {
-    const hand = new THREE.SkinnedMesh(skin, m);
-    hand.add(bone);
-    hand.bind(new THREE.Skeleton([bone]));
-    yield hand;
-  }
-  const page = document.createElement('canvas');
-  page.width = page.height = 4;
-  page.getContext('2d')!.fillRect(0, 0, 4, 4);
-  const sheet = new THREE.CanvasTexture(page);
-  sheet.colorSpace = THREE.NoColorSpace;
-  sheet.anisotropy = 8;
-  yield new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), paper(sheet));
-  yield new THREE.Mesh(bare, hemp()); // (slow match has no paint of its own)
-  yield group([COACH[0]!], [{ at: new THREE.Vector3(), yaw: 0, seat: 0 }]); // (the Underhalt's people)
-  // panes, shade on a floor, foam, drops
-  const clear = { vertexColors: true, transparent: true, depthWrite: false };
-  yield new THREE.Mesh(s, new THREE.MeshBasicMaterial(clear));
-  yield new THREE.Mesh(s, new THREE.MeshBasicMaterial({ ...clear, fog: false, side: THREE.DoubleSide }));
-  const sheer = new THREE.MeshBasicMaterial({ ...clear, side: THREE.DoubleSide });
-  sheer.forceSinglePass = true;
-  yield new THREE.Mesh(s, sheer);
-  yield new THREE.InstancedMesh(s, new THREE.MeshBasicMaterial(clear), 1);
-  yield new THREE.InstancedMesh(bare, new THREE.MeshBasicMaterial({ transparent: true }), 1);
-  yield new THREE.InstancedMesh(bare, new THREE.MeshBasicMaterial(), 1);
   yield new THREE.InstancedMesh(s, new THREE.MeshBasicMaterial({ vertexColors: true }), 1); // (tongues of fire: fires.ts)
-  const wall = new THREE.Mesh(s);
-  yield new Sump(wall).mesh;
-  yield wall;
-  yield new Sparks().mesh;
-  yield new Steam().mesh;
-  yield new Pool(1).mesh;
-  yield shaft(1, 1, 1, [1, 1, 1]);
+  if (g.cam.plants) yield* g.cam.plants.samples();
   // (the one foe with a hide of his own)
   yield buildCreature('boss_old_thunder')!.root;
-  // ---- one of a gang and a townsman, whenever their files are in
+  // (one of a gang and a townsman, whenever their files are in)
   const late = new Set([
     () => (foeReady('tin_gunhand') ? foeFor('tin_gunhand', {} as HumanLook, 1)?.root : undefined),
     () => g.rpg.npcs.list.find((n) => n.human && 'file' in n.human)?.human?.root,
@@ -216,6 +179,105 @@ function* all(g: Game): Generator<THREE.Object3D | null> {
     }
     yield null;
   }
+}
+
+const bare = (): THREE.BufferGeometry => new THREE.BoxGeometry(0.1, 0.1, 0.1);
+const of = (m: THREE.Material) => () => [new THREE.Mesh(shape(), m)];
+/** A hand (src/story/props/hand.ts), or a body made in code (chars/humanoid.ts). */
+const skinned = (m: THREE.Material) => () => {
+  const bone = new THREE.Bone();
+  const one = new THREE.SkinnedMesh(shape(true), m);
+  one.add(bone);
+  one.bind(new THREE.Skeleton([bone]));
+  return [one];
+};
+const CLEAR = { vertexColors: true, transparent: true, depthWrite: false };
+
+/** What the story's scenes are made of. None of it is met in open play. */
+const STUFF = {
+  flesh: () => of(flesh())(),
+  hide: () => of(hide())(),
+  cloth: () => of(cloth())(),
+  metal: () => of(metal())(),
+  glaze: () => of(glaze())(),
+  hemp: () => of(hemp())(),
+  glass: () => of(glass())(),
+  ember: () => of(ember(0xffffff, 1))(),
+  flame: () => of(flame())(),
+  fire: () => of(fire())(),
+  hand: () => skinned(flesh())(),
+  glove: () => skinned(hide())(),
+  body: () => skinned(makeLit({ wrap: 0.22, rim: 0.55 }))(),
+  skin: () => skinned(makeLit({ wrap: 0.22, rim: 0.085, smooth: true }))(),
+  paper: () => {
+    const page = document.createElement('canvas');
+    page.width = page.height = 4;
+    page.getContext('2d')!.fillRect(0, 0, 4, 4);
+    const sheet = new THREE.CanvasTexture(page);
+    sheet.colorSpace = THREE.NoColorSpace;
+    sheet.anisotropy = 8;
+    return [new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), paper(sheet))];
+  },
+  /** (slow match has no paint of its own) */
+  match: () => [new THREE.Mesh(bare(), hemp())],
+  /** the Underhalt's people */
+  passenger: () => [group([COACH[0]!], [{ at: new THREE.Vector3(), yaw: 0, seat: 0 }])],
+  /** the red throat of a firebox */
+  throat: () => [new THREE.Mesh(bare(), new THREE.MeshBasicMaterial({ side: THREE.BackSide }))],
+  pane: () => of(new THREE.MeshBasicMaterial(CLEAR))(),
+  /** the shade on a coach's floor */
+  shade: () => of(new THREE.MeshBasicMaterial({ ...CLEAR, fog: false, side: THREE.DoubleSide }))(),
+  surge: () => of(Object.assign(new THREE.MeshBasicMaterial({ ...CLEAR, side: THREE.DoubleSide }), { forceSinglePass: true }))(),
+  foam: () => [new THREE.InstancedMesh(shape(), new THREE.MeshBasicMaterial(CLEAR), 1)],
+  windows: () => [new THREE.InstancedMesh(bare(), new THREE.MeshBasicMaterial({ transparent: true }), 1)],
+  drops: () => [new THREE.InstancedMesh(bare(), new THREE.MeshBasicMaterial(), 1)],
+  sump: () => {
+    const wall = new THREE.Mesh(shape());
+    return [new Sump(wall).mesh, wall];
+  },
+  sparks: () => [new Sparks().mesh],
+  steam: () => [new Steam().mesh],
+  pool: () => [new Pool(1).mesh],
+  shaft: () => [shaft(1, 1, 1, [1, 1, 1])],
+} satisfies Record<string, () => THREE.Object3D[]>;
+type Stuff = keyof typeof STUFF;
+
+const CAST: Stuff[] = ['body', 'skin'];
+const HANDS: Stuff[] = ['hand', 'glove', 'cloth'];
+const CAB: Stuff[] = ['metal', 'glaze', 'fire', 'throat', 'hemp', ...HANDS];
+const LAMP: Stuff[] = ['metal', 'glass', 'flame'];
+
+/** Each scene: its quest, the steps it can begin in, and what its set (src/story/sets) is made of. */
+export const NEEDS: Readonly<Record<string, readonly [quest: string, from: number, to: number, of: readonly Stuff[]]>> = {
+  hand: ['mq01', 0, 0, [...CAB, ...CAST, 'steam']],
+  river: ['mq01', 0, 1, [...CAB, ...CAST, ...LAMP, 'steam', 'shade']],
+  lift: ['mq01', 2, 2, [...CAST, 'steam']],
+  hat: ['mq01', 5, 5, CAST],
+  rim: ['mq02', 5, 5, ['cloth', 'glaze', 'metal', 'paper']],
+  dollar: ['mq04', 1, 1, [...CAST, 'cloth', 'glaze', 'metal', 'paper', 'pane', 'steam']],
+  deacon: ['mq05', 4, 5, ['hide', 'glove']],
+  ledger: ['mq05', 7, 7, [...HANDS, 'hide', 'metal', 'paper', 'pool', 'shaft']],
+  daylight: ['mq06', 1, 1, CAST],
+  bess: ['mq08', 3, 3, [...CAB, 'ember', 'sparks']],
+  cord: ['mq08', 6, 6, [...CAB, 'steam', 'shade']],
+  hobb: ['mq09', 3, 3, ['ember', 'sparks', 'steam', 'glaze', 'hemp', 'match', 'hide', 'metal']],
+  knock: ['mq10', 1, 2, HANDS],
+  scales: ['mq11', 5, 5, [...LAMP, 'sump', 'drops']],
+  crowe: ['mq12', 7, 7, ['flesh', 'glass', 'metal', 'pane', 'steam']],
+  wakes: ['mq12', 10, 10, [...LAMP, ...HANDS, 'glaze']],
+  aboard: ['mq13', 2, 2, [...LAMP, 'passenger']],
+  rises: ['mq13', 4, 4, ['surge', 'foam', 'windows']],
+  falls: ['mq13', 5, 5, ['surge', 'foam', 'windows']],
+  count: ['mq13', 5, 5, [...HANDS, ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
+};
+
+/** The scenes to be ready for, with this quest at this step (-1: not under way): what begins in it, or in the next two. */
+export function scenesDue(step: (quest: string) => number, seen: (id: string) => boolean): string[] {
+  return Object.keys(NEEDS).filter((id) => {
+    const [quest, from, to] = NEEDS[id]!;
+    const at = step(quest);
+    return at >= 0 && at >= from - 2 && at <= to && !seen(id);
+  });
 }
 
 /**
@@ -255,26 +317,98 @@ export function layFirst(g: Game): THREE.Group {
   return lot;
 }
 
-/** Call once the first picture is out: the rest, one at a time. */
-export function laySamples(g: Game, lot: THREE.Group): void {
+/** What the scenes need, as the story asks for it. */
+export interface Samples {
+  /** All that a scene is made of can be drawn without holding a frame. */
+  ready(id: string): boolean;
+  /** Behind black: make what is missing, for about `ms`. True once nothing is. */
+  hasten(id: string, ms: number): boolean;
+}
+
+/**
+ * Call once the first picture is out: the rest, one at a time. What a scene is made of is laid when the step before it begins, or a
+ * save is loaded there; it is made in moments that can spare it (render/firsts.ts, `later`), and what is still missing when the
+ * scene is asked for is made behind black (src/story/story.ts `play`). Nobody pays in the first quest for the eleventh.
+ */
+export function laySamples(g: Game, lot: THREE.Group): Samples {
   lot.visible = false;
-  const each = all(g);
-  const next = () => {
-    let end = true;
-    let wait = EVERY;
+  const each = early(g);
+  let met = false;
+  const laid = new Map<Stuff, THREE.Object3D[]>();
+  const due: Stuff[] = [];
+  const put = (some: THREE.Object3D[], later = false): THREE.Object3D[] => {
+    const all = some.flatMap((o) => [o, ...bothWays(o)]);
+    if (later) for (const o of all) o.userData.later = true;
+    lot.add(...all);
+    return all;
+  };
+  const lay = (k: Stuff): THREE.Object3D[] => {
+    let all = laid.get(k);
+    if (all) return all;
+    laid.set(k, (all = []));
     try {
-      const r = each.next();
-      if (r.value) lot.add(r.value, ...bothWays(r.value));
-      else {
-        wait = 1000;
-        lot.userData.all = true; // (for docs/v3/checks/arrivals.mjs)
-      }
-      end = !!r.done;
+      all.push(...put(STUFF[k](), true));
     } catch (e) {
       console.warn('samples:', e);
     }
-    if (!end) setTimeout(next, wait);
+    return all;
   };
-  setTimeout(next, FIRST);
+  // (for docs/v3/checks/arrivals.mjs: all is in but those whose files are still to come)
+  const tell = () => (lot.userData.all = met && !due.length);
+  let timer = 0;
+  const next = () => {
+    timer = 0;
+    let wait = EVERY;
+    const k = due.shift();
+    if (k) lay(k);
+    else {
+      let end = true;
+      try {
+        const r = each.next();
+        end = !!r.done;
+        if (r.value) put([r.value]);
+        else {
+          met = true;
+          wait = 1000;
+        }
+      } catch (e) {
+        console.warn('samples:', e);
+        met = true;
+      }
+      if (end) wait = 0;
+    }
+    tell();
+    if (wait) timer = window.setTimeout(next, wait);
+  };
+  const ask = () => {
+    for (const id of scenesDue((q) => g.story.step(q), (id) => g.story.seen(id)))
+      for (const k of NEEDS[id]![3]) if (!laid.has(k) && !due.includes(k)) due.push(k);
+    tell();
+    if (!due.length) return;
+    clearTimeout(timer);
+    timer = window.setTimeout(next, EVERY);
+  };
+  bus.on('quest:accepted', ask);
+  bus.on('quest:objective', ask);
+  ask();
+  clearTimeout(timer);
+  timer = window.setTimeout(next, FIRST);
   handsAhead(g.state.getFlag('drifter'), (id) => g.story.seen(id));
+
+  const of = (id: string) => NEEDS[id]?.[3] ?? [];
+  const ready = (id: string): boolean => {
+    const f = firsts();
+    return !f || of(id).every((k) => laid.get(k)?.every((o) => f.ready(o)));
+  };
+  return {
+    ready,
+    hasten(id, ms) {
+      const f = firsts();
+      if (!f) return true;
+      f.first(of(id).flatMap(lay));
+      const t0 = performance.now();
+      while (!ready(id) && f.ahead(ms) > 0 && performance.now() - t0 < ms);
+      return ready(id);
+    },
+  };
 }

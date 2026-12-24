@@ -10,6 +10,7 @@
 // it in this frame's step, so next frame the drifter's own controller stands
 // on it: grounded, no fall, no landings, exactly where the seat is.
 import * as THREE from 'three';
+import { tier } from '../base/tier';
 import { ease, fall } from './frames';
 import { B } from '../chars/humanoid';
 import { forwardSeat } from '../chars/gait';
@@ -939,6 +940,7 @@ export class Horse implements System {
    * One step of her body: read the ground ahead, take up or bleed off speed,
    * turn with weight, jump, and move the capsule.
    */
+  private idleT = 0;
   private drive(dt: number, dYaw: number, want: number, ridden: boolean): void {
     const ph = this.g.physics;
     let fx = Math.sin(this.yaw);
@@ -1044,6 +1046,14 @@ export class Horse implements System {
     _ask.push = this.grounded && this.speed > 0.4 && want > 0.3 && this.holdT <= 0;
     // (she jumps what is low enough by herself at a trot or better; brought to a stand at it and still pushed on, she goes over from there)
     _ask.vaultAfter = this.jumpCd > 0 || want < HORSE.trot - 0.1 ? 0 : this.speed > HORSE.walk + 0.5 ? 1 : 0.35;
+    // (standing by herself, on a phone she feels for the ground some of the time)
+    this.idleT -= dt;
+    const idle = tier.idleRate > 0 && !ridden && want === 0 && this.grounded && this.speed < 0.01 && this.vel.lengthSq() < 1e-4 && !this.g.train?.riding;
+    if (idle && this.idleT > 0) {
+      this.pose(dt, rise);
+      return;
+    }
+    this.idleT = idle ? 1 / tier.idleRate : 0;
     const m = this.stride.step(this.pos, _d.x, _d.y, _d.z, _ask);
     if (m.vault) this.goOver(m.vault, 0);
     else if (_ask.push && _ask.vaultAfter > 0) this.feel(dt);

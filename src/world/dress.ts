@@ -2,6 +2,7 @@
 // merged mesh per 50 m cell (a handful of draw calls for a whole town);
 // vegetation and clutter are instanced per cell so they can sway and cull.
 import * as THREE from 'three';
+import { tier } from '../base/tier';
 import { MeshBuilder } from '../chars/build';
 import { Hinges } from './hinges';
 import { Retire } from './retire';
@@ -907,9 +908,20 @@ export class Dresser {
       f.o.visible = there;
     }
     this.packs.restage();
+    this.askAgain = 0;
   }
 
+  private askAgain = 0;
+  private readonly asked = new THREE.Vector3(Infinity, 0, 0);
+
   cull(cam: THREE.Vector3): void {
+    // (on a phone when the lens has gone a step, or a moment has gone by)
+    if (tier.cullEvery) {
+      const now = performance.now();
+      if (now < this.askAgain && this.asked.distanceToSquared(cam) < tier.cullStep ** 2) return;
+      this.askAgain = now + tier.cullEvery * 1000;
+      this.asked.copy(cam);
+    }
     const sky = this.ground.skyAt ? this.ground.skyAt(cam.x, cam.y, cam.z) : 1;
     // (asked again once the camera has gone half a step, and now and then: every distance here is tens of metres)
     if (this.culledAt.distanceToSquared(cam) > 0.16 || sky !== this.culledSky || ++this.culledFor > 20) {
