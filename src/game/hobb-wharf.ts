@@ -14,6 +14,7 @@ import type { Finish, Intro, Stage } from './boss-stage';
 import { Fires } from './fires';
 import type { Game, System } from './game';
 import { DECK, goes, HOBB_AT, inStrip, MATCH, offFire, ROWS } from './hobb-logic';
+import { HobbTricks } from './hobb-tricks';
 import type { Mob } from './mobs/mob';
 
 const ID = 'boss_ma_hobb';
@@ -84,8 +85,13 @@ export class HobbWharf implements System {
   private fires: Fires | null = null;
   private ruins: THREE.Mesh[] = [];
   private one: THREE.Mesh | null = null;
+  /** What she does besides (hobb-tricks.ts), and whether she has. */
+  readonly tricks: HobbTricks;
+  private rolled = false;
+  private chained = false;
 
   constructor(private readonly g: Game) {
+    this.tricks = new HobbTricks(g, kegShape);
     g.bossStage.finish(this.finish);
   }
 
@@ -117,6 +123,7 @@ export class HobbWharf implements System {
     }
     if (!m && this.state === 'set') this.state = 'burnt';
     if (m && this.state === 'set') this.fight(m, dt);
+    this.tricks.update(m, dt);
     this.burning(dt, m);
     this.kegsNow();
   }
@@ -124,7 +131,12 @@ export class HobbWharf implements System {
   private fight(m: Mob, dt: number): void {
     const g = this.g;
     const stage = g.bossStage;
-    m.least = Math.ceil(m.maxHp * (this.gone < 1 ? HOBB_AT.first : this.gone < 2 ? HOBB_AT.second : 0));
+    m.least = Math.ceil(m.maxHp * (this.gone < 1 ? HOBB_AT.first : !this.rolled ? HOBB_AT.rolls : this.gone < 2 ? HOBB_AT.second : !this.chained ? HOBB_AT.chain : 0));
+    // (dead, or run off, with it round their ankle: it is off)
+    if (this.tricks.now !== 'none' && !stage.active && (g.state.dead || !m.aggro || !this.onDeck)) {
+      this.tricks.off();
+      m.held = false;
+    }
     // (nobody of hers stands in the fire)
     if (this.gone) for (const o of g.mobs.list) {
       if (o.dead || o.camp !== m.camp || o.frame || Math.abs(o.pos.y - DECK.y) > 2) continue;
@@ -134,11 +146,20 @@ export class HobbWharf implements System {
     }
     if (stage.active) return;
     if (this.lit >= 0) return this.spark(dt);
+    if (this.tricks.now !== 'none') return;
     const spent = !g.state.dead && m.aggro && m.hp <= m.least + 0.5;
     // (fought from the bank, it goes up all the same, with nobody on it)
     this.offT = spent && !this.onDeck ? this.offT + dt : 0;
     if (!spent || (!this.onDeck && this.offT < 3)) return;
-    if (!this.onDeck) this.light(MATCH.runs);
+    const from = this.gone === 1 && !this.rolled ? 'rolls' : this.gone > 1 && !this.chained ? 'chain' : 'row';
+    if (from === 'rolls') {
+      if (this.onDeck && (m.staggered || m.openT > 0)) return;
+      this.rolled = true;
+      if (this.onDeck) this.tricks.roll(m);
+    } else if (from === 'chain') {
+      if (!this.onDeck) this.chained = true;
+      else if (g.player.grounded && stage.play(m, this.tricks.shackle)) this.chained = true;
+    } else if (!this.onDeck) this.light(MATCH.runs);
     else if (this.gone === 0) stage.play(m, this.turn);
     else if (this.gone === 1) {
       // in the open fight: the spark is the warning
@@ -254,6 +275,8 @@ export class HobbWharf implements System {
         g.gfx.scene.add(ruin);
      });
     }
+    this.rolled = this.chained = false;
+    this.tricks.build();
     this.kegs.visible = true;
     this.ruin();
   }
@@ -287,6 +310,7 @@ export class HobbWharf implements System {
     this.ruin();
     if (this.kegs) this.kegs.visible = false;
     if (this.one) this.one.visible = false;
+    this.tricks.off(true);
     if (this.fires) {
       this.fires.begin(0);
       this.fires.end();
@@ -349,7 +373,7 @@ export class HobbWharf implements System {
 
   private readonly finish: Finish = {
     boss: ID, at: HOBB_AT.last, label: 'Kick it', sub: 'Return to sender', sting: 'hobb_finish', kill: 1.7, end: 5,
-    ready: () => this.gone > 1 && this.lit < 0 && this.onDeck,
+    ready: () => this.gone > 1 && this.lit < 0 && this.onDeck && this.chained && this.tricks.now === 'none',
     begin: (m) => {
       const g = this.g;
       this.state = 'last';
