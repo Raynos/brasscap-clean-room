@@ -53,8 +53,9 @@ hash, or left, with the reason. The times are seconds of play.
 
 ## The town
 
-- **150, "Take the coffee".** Mended (v31/welcome): "Speak to the deputy by the
-  lift".
+- **150, "Take the coffee".** Mended (v31/welcome): "Speak to Deputy Amos
+  Clay", and he stands before you at the foot of Main Street, cup in hand. He
+  had been left by the lift, a hundred feet behind.
 - **The title says "Your horse is saddled".** Mended (v31/welcome): only for
   whoever has a horse. Before that, "Right where you left off".
 
