@@ -18,6 +18,8 @@ import { castsDynamic } from '../../render/shadows';
 import { ROADS } from '../../world/roads';
 import type { Game } from '../game';
 import { numberOf, voiceOfLook } from '../../story/small-talk';
+import { clothes } from '../../story/passengers';
+import { ROSTER, type Bought } from '../../story/roster';
 import { remarkSecs } from '../../story/voices';
 import type { Stage } from '../data/town-stages';
 import { PARTS, PLACE_Y, standAt, type Part } from '../data/town-people';
@@ -61,6 +63,10 @@ const WALKS: Record<string, HumanAnim['walk']> = {
   townsman_a: 'old', townswoman_a: 'brisk', townsman_b: 'heavy', miner: 'tired',
 };
 
+/** So near, somebody the train brought home has a word for the drifter. */
+const MEETS = 4.6;
+const boughtBy = (name: string | undefined): Bought | undefined => (name ? ROSTER.find((r) => r.name === name) : undefined);
+
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const rand = () => Math.random();
@@ -92,6 +98,8 @@ export interface Folk {
   /** Seconds into what they do; until when they wave, and when they may again. */
   t: number;
   waving: number;
+  /** They have said their line to the drifter. */
+  met?: boolean;
   load?: THREE.Object3D;
 }
 
@@ -189,8 +197,9 @@ export class TownLife {
     d.barkCd = 25 + rand() * 25;
   }
 
-  sayInStreet(f: Folk, text: string): void {
+  sayInStreet(f: Folk, text: string, name = 'Main Street'): void {
     if (!f.out) return;
+    this.speaker.call(name);
     this.speaking = f;
     this.speaker.pos = f.pos;
     this.speaker.bark = text;
@@ -427,11 +436,12 @@ export class TownLife {
     const g = this.game;
     if (!f.human) {
       const { part } = f;
-      const own = lookFor(f.look);
-      const wears = part?.wears === undefined ? {} : own.female ? { coatCol: part.wears } : { shirt: part.wears };
+      const bought = boughtBy(part?.who);
+      const own = bought ? clothes(bought) : lookFor(f.look);
+      const wears = bought || part?.wears === undefined ? {} : own.female ? { coatCol: part.wears } : { shirt: part.wears };
       // (a child: a big head for the body, no whiskers, and nobody's working hat)
       const small = part?.child ? { height: part.child, bulk: 0.92, beard: false, moustache: false, hat: 'none' as const } : {};
-      const h = someone(part ? { ...own, ...wears, ...small, lean: true } : own, f.seed, { vary: !part?.child });
+      const h = someone(part ? { ...own, ...wears, ...small, lean: true } : own, bought?.lamp ?? f.seed, { vary: !part?.child });
       f.human = h;
       f.anim = new HumanAnim(h);
       f.anim.seed = f.seed * 0.37;
@@ -510,6 +520,12 @@ export class TownLife {
     if (greets && g.time > f.waving + 24) {
       f.waving = g.time;
       a.play('wave');
+    }
+    // somebody who came up on that train, and knows who is passing: once, and not two at a time
+    const bought = level && near < MEETS && !f.met && !this.speaking && !g.rpg.talkPartner && !g.story?.director.scene ? boughtBy(part.who) : undefined;
+    if (bought) {
+      f.met = true;
+      this.sayInStreet(f, bought.line, bought.name);
     }
     const waving = part.waves && g.time - f.waving < 3 && g.time >= f.waving;
     if (part.waves && !waving) a.stop('wave');

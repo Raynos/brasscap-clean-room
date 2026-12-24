@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STREET_CLIPS } from '../../chars/streetClips';
 import { CLIP_NAMES } from '../../chars/humanAnim';
 import { LOOKS } from '../../chars/looks';
+import { ROSTER } from '../../story/roster';
 import { PARTS, partsAt, standAt, wayLength } from './town-people';
 
 describe('who has a place in town', () => {
@@ -22,6 +23,18 @@ describe('who has a place in town', () => {
       expect(!!p.act || !!p.way || !!p.dance, p.id).toBe(true);
     }
     for (const c of Object.keys(STREET_CLIPS)) expect(CLIP_NAMES).toContain(c);
+  });
+
+  it('has some of those the train brought home among them, each once, grown, and under a name from the book', () => {
+    const named = PARTS.filter((p) => p.who);
+    expect(named.length).toBeGreaterThan(12);
+    expect(new Set(named.map((p) => p.who)).size).toBe(named.length);
+    for (const p of named) {
+      const b = ROSTER.find((r) => r.name === p.who);
+      expect(b && !b.dead, p.id).toBeTruthy();
+      expect(p.from, p.id).toBe(4);
+      expect(p.child, p.id).toBeUndefined();
+    }
   });
 
   it('never jumps: a way joins up at its ends, and so does a dance', () => {
