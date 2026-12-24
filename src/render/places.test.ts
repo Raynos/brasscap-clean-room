@@ -66,3 +66,26 @@ it('stands everything where three does, whatever is done to it between', () => {
     for (let i = 0; i < 300; i++) if (root(a.all[i]!, a.scene)) expect(b.all[i]!.matrixWorld.elements, `frame ${f}, thing ${i}`).toEqual(a.all[i]!.matrixWorld.elements);
   }
 });
+
+it('walks once for a picture and the passes inside it, and again for whatever comes after', () => {
+  const scene = new THREE.Scene();
+  const o = new THREE.Object3D();
+  scene.add(o);
+  const renderer = { _callDepth: -1, _nodes: { nodeFrame: { frameId: 1 } } };
+  keepPlaces(scene, renderer);
+  let x = 0;
+  /** Moves it, and says whether a pass so deep in this frame saw that. */
+  const sees = (depth: number, frame: number): boolean => {
+    o.position.x = ++x;
+    renderer._callDepth = depth;
+    renderer._nodes.nodeFrame.frameId = frame;
+    scene.updateMatrixWorld();
+    return o.matrixWorld.elements[12] === x;
+  };
+  expect(sees(-1, 1)).toBe(true); // (made ready, before the picture)
+  expect(sees(1, 1)).toBe(true);
+  expect(sees(2, 1)).toBe(false); // (a shadow map, in the middle of it)
+  expect(sees(3, 1)).toBe(false);
+  expect(sees(1, 1)).toBe(true); // (a second picture in the same frame)
+  expect(sees(2, 2)).toBe(true); // (the next frame, whatever was left behind by the last)
+});
