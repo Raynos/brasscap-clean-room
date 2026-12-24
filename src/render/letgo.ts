@@ -2,6 +2,7 @@
 // dispose. Check for forgotten draws in development. Owners release them
 // immediately (dispose.ts), or mark a detached prop kept for reuse.
 import * as THREE from 'three';
+import { firsts } from './firsts';
 
 interface RenderObject {
   object: THREE.Object3D;
@@ -18,14 +19,25 @@ const EVERY = 3;
 export const AWAY = 25;
 const since = new WeakMap<RenderObject, number>();
 let next = 0;
+/** Where the walk over them has got to: a few each frame, not all of them in one. */
+let walk: Iterator<RenderObject> | null = null;
+const A_FRAME = 200;
 
 /** Warn once per detached draw. Log strings only, so the console never holds the mesh. */
 export function checkDetached(renderer: unknown, scene: THREE.Scene, now: number): void {
-  if (now < next) return;
-  next = now + EVERY;
-  const all = (renderer as Insides)._objects?._renderObjects;
-  if (!all) return;
-  for (const draw of all) {
+  if (!walk) {
+    if (now < next) return;
+    next = now + EVERY;
+    walk = (renderer as Insides)._objects?._renderObjects?.values() ?? null;
+    if (!walk) return;
+  }
+  for (let i = 0; i < A_FRAME; i++) {
+    const at = walk.next();
+    if (at.done) {
+      walk = null;
+      return;
+    }
+    const draw = at.value;
     if (draw.scene !== scene) continue;
     let root = draw.object;
     while (root.parent) root = root.parent;
@@ -88,6 +100,12 @@ export class WorldKeep {
 
   /** Call once a frame, between frames. `now` in seconds. */
   update(renderer: unknown, now: number): void {
+    // (the first picture is out: from here on nothing new may hold a frame up)
+    const f = firsts();
+    if (f) {
+      f.on = true;
+      f.ahead(2);
+    }
     if (now < this.next) return;
     this.next = now + EVERY;
     const r = renderer as Insides;
