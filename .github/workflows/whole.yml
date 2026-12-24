@@ -65,7 +65,7 @@ jobs:
           mkdir -p "$D"
           nohup node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
           sleep 2
-          nohup bash -c "node tools/bots/run.mjs --nodraw --tag=$TAG --drifter=${{ matrix.run.who }} --fps=${{ matrix.run.fps }} --minutes=320 $SAVE; touch run.done" > run.log 2>&1 &
+          nohup bash -c "node tools/bots/run.mjs --nodraw --tag=$TAG --drifter=${{ matrix.run.who }} --fps=${{ matrix.run.fps }} --minutes=320 $SAVE; echo \$? > run.done" > run.log 2>&1 &
           sleep 1
       - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '01', tag: "${{ env.TAG }}" } }
       - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '02', tag: "${{ env.TAG }}" } }
@@ -89,4 +89,5 @@ jobs:
       - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '20', tag: "${{ env.TAG }}" } }
       - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '21', tag: "${{ env.TAG }}" } }
       - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '22', tag: "${{ env.TAG }}" } }
-      - { if: always(), run: tail -40 run.log }
+      # (green only if the thirteen are finished: a run that stopped, or ran out of time, is red)
+      - { if: always(), run: 'tail -40 run.log; test "$(cat run.done)" = 0' }

@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three';
 import { bus } from '../core/events';
 import { getDef, itemName, RARITY_COLOR } from './data';
-import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
+import { DUNGEON_SPAWNS, HOUSES_SPAWNS } from './data/dungeon-spawns';
 import { SPAWNS } from './data/spawns';
 import { DUELS } from './duel-logic';
 import type { Game } from './game';
@@ -33,7 +33,8 @@ export function grantLoot(g: Game, at: Vector3, drops: readonly Drop[]): void {
   }
 }
 
-const once = new Set([...SPAWNS, ...DUNGEON_SPAWNS].filter(s => s.respawn === 0 || s.unlessFlag).map(s => s.id));
+// (the Tin Hand in the Houses do come back, while the story runs and for a day's run after: what they carry lies where they fell)
+const once = new Set([...SPAWNS, ...DUNGEON_SPAWNS].filter(s => (s.respawn === 0 || s.unlessFlag) && !HOUSES_SPAWNS.includes(s)).map(s => s.id));
 
 export function payEnemyLoot(g: Game, m: Mob, drops: Drop[]): void {
   const oneShot = !m.rule && (m.def.boss || once.has(m.spawnId) || DUELS.some(d => d.enemy === m.def.id));

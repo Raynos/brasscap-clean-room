@@ -39,7 +39,7 @@ import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
 import { letOthersGo } from '../chars/folk/cast';
 import { allHere, sendFor } from '../chars/folk/ready';
-import { castAhead, castOf, headsFrom, linesAhead } from './ahead';
+import { castAhead, castOf, countRest, headsFrom, linesAhead, REST_AT } from './ahead';
 import { headsAhead } from '../chars/folk/heads';
 import { HEARD, idleTalk, scriptIds } from './heard';
 import { callAt } from './roll';
@@ -146,6 +146,8 @@ export class Story implements System, Stage {
   private ending = 0;
   private signalled = false;
   private rollFrom = -1;
+  /** The second half of the count's names has been sent for. */
+  private restAsked = false;
   private held = false;
   private booted = false;
   private jimShown = false;
@@ -774,6 +776,8 @@ export class Story implements System, Stage {
     // (the roll keeps the scene's own time, so a skip takes it along)
     if (this.rollFrom >= 0) {
       const on = this.director.scene?.id === 'count' && !this.director.tapped;
+      if (on && !this.restAsked && this.director.t >= REST_AT) this.ready(countRest());
+      this.restAsked = on && this.director.t >= REST_AT;
       this.page.roll(on ? this.director.t : null, this.name);
       // the names that are said: they are on the screen already, so there is no subtitle
       const say = on ? (callAt(this.director.t).call?.say ?? null) : null;

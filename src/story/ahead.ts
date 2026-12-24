@@ -5,7 +5,23 @@
 import { TOWN } from '../chars/folk/ready';
 import { QUESTS } from '../game/data/quests';
 import { HEARD } from './heard';
-import { SCRIPT } from './script';
+import { CALLS, COUNT, type Call } from './roll';
+import { lineSecs, SCRIPT } from './script';
+
+/** The count: every line said in it, and when, in seconds of the scene. */
+export const COUNTED: readonly { id: string; t: number }[] = (() => {
+  const out = CALLS.flatMap((c: Call & { answer?: { id: string; at: number } }) => [...(c.say ? [{ id: c.say, t: c.t }] : []), ...(c.answer ? [{ id: c.answer.id, t: c.t + c.answer.at }] : [])]);
+  return [...out, { id: '13.50', t: COUNT.more }];
+})();
+/** The names and answers are 52 s of speech, more than is asked for at once: so half of them are here before the book is
+ *  opened, and the others are sent for as the first name is read. */
+const HALF = (() => {
+  const all = [...new Set(COUNTED.map((c) => c.id))];
+  let left = all.reduce((n, id) => n + lineSecs(id), 0) / 2;
+  return all.filter((id) => (left -= lineSecs(id)) > 0);
+})();
+export const REST_AT = CALLS[0]!.t;
+export const countRest = (): string[] => SCRIPT.filter((l) => /^(13\.[2-5]|99\.([01]|4))/.test(l.id) && !HALF.includes(l.id)).map((l) => l.id);
 
 const road = (ten: string): string[] => SCRIPT.filter((l) => l.id.startsWith(`102.${ten}`)).map((l) => l.id);
 
@@ -30,8 +46,8 @@ const OVER: Readonly<Record<string, readonly string[]>> = {
   'mq13.2': ['13.07', '13.10', '13.11', '13.12', '13.13'],
   // the Queen: what is called along the roofs, and the roll in the coach she holds up, with those who answer it
   'mq13.3': SCRIPT.filter((l) => /^99\.[0-3]/.test(l.id)).map((l) => l.id),
-  // the count: every name in the book, and who answers
-  'mq13.5': SCRIPT.filter((l) => /^(13\.[2-5]|99\.[014])/.test(l.id)).map((l) => l.id),
+  // the count: the first half of the names in the book, and who answers; countRest() has the others
+  'mq13.5': HALF,
   // the raid on Main Street: its first shout is the first anybody knows of it, and the others follow from that
   'shout:14.01': ['14.02', '14.03'],
 };
