@@ -20,7 +20,7 @@ what it proves is that the game can be finished, not how it looks.
 | B1 | 1 | 60 | 5931a413 | playing | | | |
 | B2 | 2 | 60 | 5931a413 | playing | | | |
 | B3 | 0 | 120 | 5931a413 | playing | | | |
-| C1 | 1 | 120 | 63e139f8 | playing | | | |
+| C1 | 1 | 120 | 63e139f8 | 1-3, playing | 14 | 0 | 0 |
 
 Runs A were stopped by hand in quest 5, for B: the code they had could not
 get through quests 10 and 12 (below).
