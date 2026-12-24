@@ -13,7 +13,7 @@ is a window of the phone's size on a computer, not a phone in a hand.
 
 | What happens                | What must happen              | Proof          |
 |-----------------------------|-------------------------------|----------------|
-| Hidden 10 s                 | goes on, the sound too        | picture only   |
+| Hidden for a minute         | goes on, the sound too        | U hidden       |
 | Hidden 10 minutes           | the same                      | not yet        |
 | Hidden over an hour         | the same, or comes back alone | not yet        |
 | Tab thrown out by Chrome    | in play again, not the title  | not yet        |
