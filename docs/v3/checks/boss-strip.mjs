@@ -26,7 +26,8 @@ const HELP = `(() => { const g = __bc.game, T = __bc.THREE;
     each: () => { if (!g.state.dead) g.state.save.hp = g.state.maxHp; },
     run: (s, f) => __jc.step(Math.round(s * 60), { draw: 4, each: () => { S.each(); return f?.(); } }),
     until: async (f, most) => { for (let t = 0; t < most; t += 0.1) { if (f()) return +t.toFixed(1); await S.run(0.1); } throw new Error('not in ' + most + ' s: ' + f + ' ' + S.say()); },
-    say: () => JSON.stringify({ cut: g.trainFight.cut.state, t: +g.trainFight.cut.t.toFixed(1), gap: +g.trainFight.cut.gap.toFixed(1), stage: g.bossStage.playing, on: g.train.riding ? g.train.vehicles.indexOf(g.train.riding) : null, pos: g.player.pos.toArray().map((v) => +v.toFixed(1)), held: g.state.sceneHeld, scene: g.story?.director?.scene?.id }) };
+    her: () => { const b = g.mobs.list.find((m) => m.def.boss); if (!b) return null; const o = b.body.root, h = o.getObjectByName('hips'), w = new T.Vector3(); o.updateMatrixWorld(true); const d = (n) => { n?.getWorldDirection(w); return n ? +(Math.atan2(w.x, w.z)).toFixed(2) : null; }; return { yaw: +b.yaw.toFixed(2), root: d(o), hips: d(h), head: d(o.getObjectByName('head')), held: b.held, st: b.state, own: b.body.own === 'on', lying: !!b.body.lying, at: [b.pos.x, b.pos.z].map((v) => +v.toFixed(1)) }; },
+    say: () => JSON.stringify({ her: S.her(), cut: g.trainFight.cut.state, t: +g.trainFight.cut.t.toFixed(1), gap: +g.trainFight.cut.gap.toFixed(1), stage: g.bossStage.playing, on: g.train.riding ? g.train.vehicles.indexOf(g.train.riding) : null, pos: g.player.pos.toArray().map((v) => +v.toFixed(1)), held: g.state.sceneHeld, scene: g.story?.director?.scene?.id }) };
   return 1; })()`;
 
 const STORY = `(() => { const g = __bc.game, Q = g.rpg.quests, st = g.state; const M = ['mq01','mq02','mq03','mq04','mq05','mq06','mq07']; const xp = st.gainXp; st.gainXp = () => 0; try { for (const id of M) { const d = Q.def(id); if (Q.stateOf(id) !== 'active' && Q.stateOf(id) !== 'done') Q.start(d); if (Q.stateOf(id) !== 'done') Q.complete(d, undefined, true); } Q.start(Q.def('mq08')); for (let i = 0; i < 3; i++) Q.advance('mq08'); } finally { st.gainXp = xp; } st.setFlag('scene:bess', 1); st.save.level = 11; st.revive(1); return Q.objectiveIndex('mq08'); })()`;
@@ -65,6 +66,9 @@ try {
   await P.eval(HELP);
   if (F) {
     await goTo(P, F);
+    // (what is made ready ahead is made beside the game, and nobody comes to a boss seven seconds after the page)
+    await new Promise((r) => setTimeout(r, 7000));
+    await P.eval(`__s.run(3).then(() => 1)`);
     say('there');
     await STRIPS[name](P, F, film, FROM);
   } else if (name === 'bess') {

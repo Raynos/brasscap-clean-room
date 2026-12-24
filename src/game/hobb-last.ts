@@ -221,13 +221,14 @@ export class HobbLast {
       this.lie = false;
       m.body.attack({ kind: 'throw', windup: 0.3, recover: 0.8, fuse: 9, radius: 0, mult: 0 });
     },
-    hold: (_m, t, _dt, _n, s) => {
+    hold: (m, t, _dt, _n, s) => {
       // rolled across to him, and it stops against his boot with the match still in it
       const u = Math.min(1, t / 0.75);
       const k = 1 - (1 - u) ** 2;
       const z = THREE.MathUtils.lerp(SHE.z + 0.8, HE.z - 0.75, k);
       this.keg(SHE.x, DECK.y + 0.29, z, -(z - HE.z) / 0.29);
       this.stand(SHE);
+      this.put(m, SHE, HE);
       this.view(s, t, t <= 0);
     },
     blow: (m, t, dt, _n, s) => {
@@ -247,11 +248,12 @@ export class HobbLast {
       }
       if (t < LAST.goes) {
         // in her arms, and she has time to see what it is
+        this.put(m, SHE, HE);
         const k = (t - LAST.caught) / (LAST.goes - LAST.caught);
         if (past(LAST.caught)) g.sound.cue('hit_heavy', m.wpos);
-        this.keg(SHE.x, DECK.y + 1.05, SHE.z + 0.4, 9);
+        this.keg(SHE.x, DECK.y + 0.98, SHE.z + 0.4, 9);
         this.holds(m);
-        s.look(_a.set(SHE.x + 0.55, DECK.y + 1.62 - 0.04 * k, SHE.z + 2.05 - 0.35 * k), _b.set(SHE.x, DECK.y + 1.36, SHE.z), 34, 48, this.beat !== 1);
+        s.look(_a.set(SHE.x + 0.5, DECK.y + 1.78 - 0.05 * k, SHE.z + 2.35 - 0.4 * k), _b.set(SHE.x, DECK.y + 1.5, SHE.z), 40, 50, this.beat !== 1);
         this.beat = 1;
         return;
       }
@@ -271,7 +273,7 @@ export class HobbLast {
       this.stand(t > LAST.falls + 0.9 ? HAT : SHE);
       // over his shoulder, all of it going away from us; and down to where the hat comes
       const k = THREE.MathUtils.smoothstep(t, LAST.falls, LAST.down);
-      s.look(_a.set(83, DECK.y + 2 - 0.95 * k, 341.3 - 0.5 * k), _b.set(84 - 0.55 * k, DECK.y + 2.9 - 1.9 * k, 330 + 3 * k), 50, 70, this.beat !== 2);
+      s.look(_a.set(83, DECK.y + 2 - 0.95 * k, 341.3 - 0.5 * k), _b.set(84 + 0.2 * k, DECK.y + 2.9 - 1.9 * k, 330 + 3 * k), 50, 70, this.beat !== 2);
       this.beat = 2;
     },
     over: (m, _s, done) => {
@@ -325,7 +327,7 @@ export class HobbLast {
 
   /** Low behind him: his boots, the keg, and her at the other end of it. */
   private view(s: Stage, t: number, cut: boolean): void {
-    s.look(_a.set(HE.x + 1.25, DECK.y + 0.95 + 0.04 * Math.sin(t), HE.z + 2.9), _b.set(SHE.x - 0.1, DECK.y + 1.15, SHE.z), 42, 58, cut);
+    s.look(_a.set(HE.x + 0.95, DECK.y + 0.95 + 0.04 * Math.sin(t), HE.z + 2.9), _b.set(SHE.x - 0.5, DECK.y + 1.15, SHE.z), 42, 58, cut);
   }
 
   /** The last keg on its side, rolled `turn` radians toward him, its match burning. */

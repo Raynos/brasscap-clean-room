@@ -268,6 +268,8 @@ export class HobbTricks {
       const p = g.player.pos;
       g.player.carry(to.x, DECK.y + 0.02, to.z, 0);
       g.player.yaw = Math.atan2(m.wpos.x - p.x, m.wpos.z - p.z);
+      // (she was running from them, and threw it over her back)
+      m.put(m.pos.x, m.pos.y, m.pos.z, Math.atan2(p.x - m.wpos.x, p.z - m.wpos.z));
       this.now = 'chained';
       this.fuse = CHAIN.fuse;
       const [s, c] = [Math.sin(g.player.yaw), Math.cos(g.player.yaw)];
