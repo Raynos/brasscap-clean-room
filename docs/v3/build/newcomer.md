@@ -558,6 +558,360 @@ Goes on from my own save at the foot of the lift, from 160 s.
 - **286-288** | From the street Gideon stands under his own mark, "A gun is a
   promise" | delight: that is how all marks should be | nothing better | **-**
   | `rf02/0287.1`
+- **295-305** | "She sends me all the strays with good teeth." "Everything out
+  here pulls left." | delight | nothing better | **-** | `rf03/0299.4`
+- **306-314** | "Coyotes north of town", a diamond again, no arrow; W leads
+  into the alley between two houses | lost: the fourth time in this town | the
+  arrow up the street | **4** | `rf03/0310.1`
+- **310** | In the alley the picture hangs on the roof and looks straight down
+  on my hat | ugly | behind me, as elsewhere | **2** | `rf03/0310.1`
+- **312** | "You have a gun. X draws it, click to fire, R to reload." in time
+  and short | delight | nothing better | **-** | `rf03/0312.1`
+- **315-333** | Out of the town by the little map; the diamond hops along
+  beside me; no coyote, no road | lost | "coyotes, 60 m, that way" | **4** |
+  `rf03/0324.4`
+- **321** | X: both Navies come up in my own hands, the desert between them |
+  delight: the best picture of the morning | nothing better | **-** |
+  `rf03/0321.1`
+- **333-340** | W held against a wire fence for 6 s; something bites me from
+  behind; only a small yellow hook says so | confused | a growl, a turn, a
+  fence I can climb | **3** | `rf03/0336.9`
+- **341-344** | Eight bullets past a coyote circling my boots; the cross is
+  four thin strokes, lost on the sand | annoyed | a cross I can see, and a
+  little help at two metres | **3** | `rf03/0342.7b`
+- **347-352** | Then it hits: 12, 12, "Staggered", brass flying from the
+  reload | delight | nothing better | **-** | `rf03/0349.4a`
+- **360-395** | A wounded coyote trots behind me for 30 s; the mark on the
+  little map is on it, the sign says diamond, and I run about | lost, and it
+  was one word: behind | an arrow back | **3** | `rf04/0377.1b`
+- **369-373** | Steps back, fires, 23, "Staggered", my own footprints in the
+  sand | delight | nothing better | **-** | `rf04/0371.2a`
+- **377** | *rattle* to the left, and the snake lies there coiled, waiting for
+  me to be stupid | delight | nothing better | **-** | `rf04/0377.1b`
+- **397** | "Coyotes on the Stage Road 3/8" under a task that says 3 of 3 |
+  confused | one count at a time | **2** | `rf04/0397.3b`
+- **398** | The coyote's leavings by the post are gone after Continue |
+  annoyed | to find them there | **1** | `rf05/0397.8`
+- **403** | M: a drawn map, me, a dotted line to the farm; one look and I know
+  | delight | nothing better | **-** | `rf05/0403.0`
+- **404-417** | At a run into the setting sun, the PRUITT board, the tree, the
+  lit windows, Hester at the well | delight: a place somebody lives in |
+  nothing better | **-** | `rf05/0410.3`
+
+## The builds of 08:00 to 08:20 (ports 5397, 5398, 5399, 5401)
+
+One game, gone on with from my own save, from the sheriff to the end of quest 3
+at 1002 s (16:42). Each build took over where the last one stopped, so no build
+was played whole: the sheriff on 5397; Gideon, Hester and the bottles on 5398;
+the raid and the rim on 5399; the rope bridge, the ranch and the foreman on
+5401. Beside it two new games, on 5399 and on 5401. On 5401 nothing made me
+want to stop.
+
+**Three best here:** the start, from the train to the lift, again; the rope
+bridge and the fight in the open yard behind it; the words of Amos, Kenji and
+Kessler, with the bottles.
+
+**Three worst here:** the ride after the foreman, whom I did not see for about
+50 s in the saddle, until I opened the big map (843-890, 911-942); posts and
+fence corners that hold me (685-694, 711-719, 911-935); the sword going to
+another man than the one I look at, and stopped by a rail (747-758).
+
+I looked at pictures 0.4 to 1 s apart and rode on between two looks, so I
+overshot marks more than a person would. Some of the lost time is mine.
+
+### Port 5397
+
+- **216-226** | Jim's hat scene: the sign beside the task is a diamond, though
+  I can walk (mended in 5398) | lost | the sign pointing | **3** |
+  `rg01/0219.9`
+- **229-245** | The sign turns right with my view: ahead, right, behind when I
+  run past the sheriff | safe, at last | the same, half as large again | **-**
+  | `rg01/0236.9`
+- **230-235** | So small that "behind to the right" reads as "left"; I had to
+  stop and turn to be sure | unsure | a longer tip | **2** | `rg01/0231.4`
+- **234-235** | On the Mesa House porch the camera goes indoors: a dark room
+  with a hole torn in the wall to see me | odd | the camera staying outside |
+  **2** | `rg01/0234.7`
+- **255-258** | See Gideon Fitch: points left while I look west; that is where
+  Fitch's Guns is | clear | - | **-** | `rg01/0258.1`
+
+### Port 5398
+
+- **259-265** | The sign leads from the sheriff to Gideon, round the hitching
+  rail | clear, 6 s | - | **-** | `rg02/0261.9`
+- **265** | Gideon stands 3 m off, ahead on my right; the sign says left |
+  puzzled for a second | a diamond, or straight at him | **1** | `rg02/0265.3`
+- **274-280** | "Coyotes north of town": I walk north and the sign twice says
+  "behind you" for 1 to 2 s; the dotted line starts back south | doubt, I stop
+  and look round | never a spot I have passed | **2** | `rg02/0277.6`
+- **284** | Out of town, THE STAGE ROAD in gold, desert and sky | delight | -
+  | **-** | `rg02/0283.4`
+- **286-290** | With the guns out I walk into the gate post and then along a
+  rail | clumsy | sliding round a post | **2** | `rg02/0288.3`
+- **432-434** | The sign: right, ahead, and a diamond only when I stand before
+  Hester | safe | - | **-** | `rg03/0433.0`
+- **435-437** | Hester: "I would do it myself, but I need both hands for the
+  next forty years." | delight | - | **-** | `rg03/0435.2talk`
+- **438-441** | "I've been practising." "How long?" "Eleven days." | laughed |
+  - | **-** | `rg03/0439.8`
+- **441-444** | "Shoot bottles with Amos": I ask Amos, he talks of coffee and
+  not of the bet | confused | "Over at the fence, then" | **2** |
+  `rg03/0442.6a`
+- **446-456** | Six bottles, eight shots, 5.9 s, silver, and "There goes my
+  dollar. Don't tell Ada I bet on duty." | delight, the best small thing so
+  far | - | **-** | `rg03/0451.0s2`
+- **456-458** | "Rustlers!" stands in the corner while the silver card still
+  covers the middle; no shout, no hooves in words | I nearly missed it |
+  someone shouting it | **3** | `rg03/0456.8`
+- **461** | Hester: "Riders! Back for the horses! MIND MY FENCE!" | delight;
+  there is the shout, 5 s after the task | it coming first | **-** |
+  `rg03/0461.3`
+- **461-464** | During the raid the sign is a diamond while no rustler is in
+  the picture | where from? | pointing to the nearest rider | **3** |
+  `rg03/0464.3`
+
+### Port 5399
+
+- **467** | Continue in the middle of the raid: back at the fence, "0/6",
+  nothing lost | fine | - | **-** | `rg03/0466.9`
+- **471-476** | The sign leads me nose first into the root cellar's door; the
+  riders stand behind the washing, at my left | where are they? | the sign on
+  the riders | **3** | `rg04/0473.6`
+- **477** | First bullet past me out of the setting sun, men behind the bed
+  sheets | delight | - | **-** | `rg04/0477.7`
+- **484-487** | The lasso man is on me while both guns are empty; he fills the
+  left edge and does nothing yet | scared, the good kind | - | **-** |
+  `rg04/0486.7g`
+- **488** | Two strokes of the sword: 84, down. Twelve bullets did not do that
+  | the Navies feel weak beside it | a bullet close by worth more | **2** |
+  `rg04/0488.9f`
+- **491-494** | At a run I glide along the picket fence into the vegetables,
+  and the picture turns round to the foes | clumsy | - | **2** |
+  `rg04/0493.9f`
+- **496-498** | Three shots, 27 in gold, the gunman by the tree falls |
+  delight | - | **-** | `rg04/0497.4f`
+- **501-505** | A gunman climbs over the sod roof and I after him; the mound
+  turns to glass where I stand | half fun, half ugly | - | **2** |
+  `rg04/0504.4`
+- **507-516** | Swordplay on the root cellar's roof: two down, "OPEN" in gold,
+  a finish on the knees | delight, the best fight of the game so far | - |
+  **-** | `rg04/0515.0h`
+- **519-522** | W runs me past the gunman twice; he was at my left, 5 m off |
+  clumsy | the sword reaching for him | **2** | `rg04/0519.1a`
+- **525** | "Fresh meat!" after Continue; the raid goes on at 4/6 | good | - |
+  **-** | `rg05/0525.0`
+- **527-532** | Through two bullets at the gunman, four strokes, down by the
+  wire | delight | - | **-** | `rg05/0532.5s`
+- **533-538** | With one rustler left, three coyotes join in | bored: wrong
+  enemy, wrong time | the beasts keeping off a raid | **3** | `rg05/0534.3`
+- **540-549** | Nine bullets for the last gunman, who stands in the open at 15
+  m | the Navies again: 13 a hit | - | **2** | `rg05/0547.3b`
+- **549** | "You go on and look. I'll wait. I'm good at it." and "I believe I
+  shot my own hat." | delight; Amos is the best of this hour | - | **-** |
+  `rg05/0548.3a`
+- **550-565** | As long as a coyote follows me the sign is a diamond and the
+  little map's mark lies behind me; I run the wrong way, through three
+  rattlesnakes | lost, 15 s | the sign pointing when I run away from a fight |
+  **4** | `rg05/0555.6`
+- **559** | "Come by the rim. It's longer. Nobody's ever shot at me on the
+  long way." | delight | - | **-** | `rg05/0558.6`
+- **565-568** | "By the rim", says the task; I run over the rim and fall: 53
+  to 25, "Back from the edge, and sore for it." | shock, then a grin | the
+  sign, which was still silent | **3** | `rg05/0567.0`
+- **572-576** | "I put folk's names down as they come through. Somebody ought
+  to. I'm on my second book." | delight | - | **-** | `rg05/0572.7`
+- **580-592** | "Walk home by the rim": past the bridge the sign says
+  "behind", and it is right; there Amos sits | clear | - | **-** |
+  `rg06/0586.0`
+- **593-611** | The rim: "I stop here most nights. Rest my feet. Look at her."
+  Deep below, the train. "Somebody you know, down there?" "Used to be." |
+  delight; the heart of the hour | nothing touched | **-** | `rg06/0605.9`
+- **599-605** | My coat fills a third of the picture and my head is cut off at
+  the brim | odd | a step to the left | **2** | `rg06/0599.9`
+- **612-616** | The sign home does not flip any more; the little map's mark
+  still lies on ground I have passed | the sign clear, the map not | both the
+  same | **2** | `rg06/0615.9`
+- **617-627** | I run too close to the undertaker's porch and end behind the
+  houses | my own fault, 8 s | - | **1** | `rg06/0622.5`
+- **629-640** | The sheriff now stands in the street and not on the porch; I
+  run past, 11 s | looking for the mark | the mark larger close by | **2** |
+  `rg06/0633.5`
+- **641-650** | "Said you shot well and swore worse. Both are useful." and
+  Amos: "Somebody has to mind the jail. There's nobody in it. That's how I
+  know I'm good at it." | delight | - | **-** | `rg06/0641.8t`
+- **649** | The card for quest 3 covers the sheriff's face up to the eyes, and
+  the last reward is cut off | small, ugly | - | **2** | `rg06/0649.2card1`
+- **655-661** | Quest 3: the map's dotted line and the sign agree; down the
+  street, east at the saloon | clear | - | **-** | `rg07/0658.1`
+- **661-672** | No horse, though Ada says "You'll need a horse for it"; I run
+  | is there one? I'd like it now | a word where to get one | **2** |
+  `rg07/0666.6`
+- **668-700** | A rattlesnake, then three Tin Hands notice me: the sign is a
+  diamond for 32 s, the map's mark lies behind me | lost in open desert | the
+  sign pointing while I run | **4** | `rg07/0670.2`
+- **682** | Behind the timber tower a rope bridge hangs across the whole
+  canyon, flags on it | delight, the greatest view of the game | - | **-** |
+  `rg07/0682.7`
+- **684-688** | "GET CLEAR", the ground breaks: a worm, taller than I am, out
+  of the sand | shock and delight | - | **-** | `rg07/0686.3`
+- **685-694** | The plank fence holds me in its corner; two worms take 137
+  down to 67 and I can't get round a post for 8 s | annoyed | I slide off a
+  corner | **4** | `rg07/0693.3`
+- **695** | "Talk to Lew Pike" stands between two worms and three gunmen,
+  selling, calm | laughed, though I don't believe it | Lew ducking | **1** |
+  `rg07/0695.4`
+- **698-700** | "THE LONGROPE. LAZY K. ONE AT A TIME." and I pass the wrong
+  side of its post, back to the fence | grin, then annoyed | a wider gate |
+  **2** | `rg07/0698.6`
+
+### Port 5401, to the end of quest 3
+
+- **701-706** | Continue; the sign points over the fence, then right to the
+  gate. A leaning post at the fence's end holds me 2 s at a run | sign clear,
+  post annoying | nothing in the path to the gate | **2** | `rg08/0705.8`
+- **710** | From under the tower: gate, lantern, "THE LONGROPE", the bridge
+  behind it | delight; this is the side to arrive on | - | **-** |
+  `rg08/0710.6`
+- **711-719** | Straight through the gate and I am beside the planks, in a
+  wedge by the fence, the worm behind me; 8 s and 33 life | annoyed, twice in
+  the same hole | the wedge closed, or W sliding onto the planks | **4** |
+  `rg08/0717.0`
+- **719-725** | On the bridge the sign points back at the bank I came from;
+  from 726 on it is right | puzzled, but I went on | on, over the bridge |
+  **2** | `rg08/0723.0`
+- **722-740** | 18 s over the canyon on swinging planks, nobody follows, the
+  ranch grows, smoke from its yard | delight, the best walk in the game | - |
+  **-** | `rg08/0735.0`
+- **731** | Half way over, "Break the Tin Hand siege on the ranch house 0/8" |
+  eager | - | **-** | `rg08/0731.0`
+- **741-744** | The ranch: porch lamps, red barn, hay, wagon, longhorns; I run
+  through the siege and nobody stops me | delight; a siege I can jog through
+  is no siege | one shout, one shot at me | **2** | `rg08/0742.1`
+- **745** | A yellow book on a crate: "Dime Novel 1 / 10. Deadshot Dan and the
+  Widow's Needle" | delight | - | **-** | `rg08/0745.4`
+- **747-758** | I aim at the cutthroat, the blow takes me to the gunman in the
+  pen; its lowest rail keeps me 2 m off, about 15 blows, 4 hits | annoyed |
+  the blow going to the one I look at | **3** | `rg08/0757.7g`
+- **759-776** | First of eight: we fight round two longhorns in a pen, the
+  gunman behind a cow, my back to him half the time | laughed, though it takes
+  30 s | me turning to the one who shoots me | **2** | `rg09/0770.3g`
+- **777-796** | Out of the pen: three down in 18 s, round the wagon, along the
+  bunkhouse wall, both of us always in the picture | delight, the fight as it
+  ought to be | - | **-** | `rg09/0788.2g`
+- **797-799** | 4 of 8, the yard empty; the sign turns me to the barn and
+  there they stand | clear, delight | - | **-** | `rg09/0799.4`
+- **804-807** | "OPEN", he is on one knee, one last blow | delight | - | **-**
+  | `rg09/0806.2g`
+- **813-822** | The gunman steps up the sheer cliff and shoots down at me from
+  4 m; the sword can't reach him; dead, he hangs there still | laughed at the
+  game, not with it | him staying on the ground | **2** | `rg09/0819.9a`
+- **817-822** | I draw the Navies for him, five into the rock because the view
+  jumps as I draw; then five into him, down | annoyed, then pleased: here guns
+  are the right thing | the view staying where I looked | **2** |
+  `rg09/0821.9f`
+- **837** | Eighth down: "Still standing, by God. That foreman's got my deed.
+  He held a gun on June till I signed it." | moved and angry, at once | - |
+  **-** | `rg09/0837.6`
+- **837** | "The bay is yours. Press V to call her." | delight: the horse,
+  given when I want her most | - | **-** | `rg09/0837.6`
+- **838** | V, and I sit on the bay at once; no fumbling, no climbing |
+  delight | - | **-** | `rg10/0839.7`
+- **843-847** | June: "He's running! Take the bay! She bites!", "Cut him off!
+  He can't ride and look back!" | on fire to go | - | **-** | `rg10/0843.8`
+- **843-890** | I gallop off and see no rider. The sign says back, right,
+  back; I'm past each mark before I've read it | lost, for the whole of the
+  chase, twice | the man in the picture, or an arrow at its edge to him |
+  **4** | `rg13/0888.1`
+- **893** | At the rim: "There was no way out of there. You lead her round."
+  and I stand on firm ground | grateful, well said | - | **-** | `rg13/0893.5`
+- **900** | "She is blown. Ease her down a while." | delight; a horse, not a
+  cart | - | **-** | `rg13/0900.6`
+- **911-935** | From the rim back into the yard by sign and map; behind the
+  bunkhouse the bay is stuck between wall and fence, 5 s | annoyed | the fence
+  a metre further out | **3** | `rg14/0921.2`
+- **939** | The big map has the foreman's diamond somewhere else than a minute
+  ago: he does move, I only never see him | puzzled | a word where he is
+  riding to | **2** | `rg14/0939.2m3`
+- **942** | I open the big map: the diamond stands on the red trail south of
+  the ranch; at last I know where to go | relieved; M should not be what a
+  chase needs | the sign by itself | **2** | `rg15/0942.1m`
+- **945-948** | South on the red trail: the sign says ahead, and it is right;
+  the little map's mark lies behind me | go on, with a doubt | both the same |
+  **2** | `rg15/0946.6`
+- **949** | A rider between the rocks, a shot right across the picture, "Veer
+  away from his shot" | heart in my mouth, delight | - | **-** | `rg15/0950.5`
+- **952-954** | I gallop past the foreman and into the cliff, nose to the rock
+  | my own haste | - | **1** | `rg15/0953.5`
+- **955** | "Brass Survey Cap 1 / 20" picked up at a gallop | pleased | - |
+  **-** | `rg15/0955.1`
+- **957-960** | His black horse ahead of me, beside me, and he flies backwards
+  out of the saddle, his rifle after him | delight, one of the best five
+  seconds here | - | **-** | `rg15/0960.5`
+- **962** | A pillar of light over his horse: there is the deed | clear at a
+  glance | the same light on him while he rides | **-** | `rg15/0962.8`
+- **965** | I open the saddlebag and hold Kessler's deed, hat low | delight |
+  - | **-** | `rg15/0966.5`
+- **972-976** | Home at a gallop between barn and cliff, W and A alone are
+  enough | delight | - | **-** | `rg15/0975.7`
+- **977-983** | The yard is quiet, a longhorn by the well, the lamps are lit;
+  the sign brings me to Kessler, and I ride past | delight | - | **-** |
+  `rg16/0979.8`
+- **986-990** | On foot the porch rail stops me, Kessler's diamond shines
+  behind it; the bay walks along beside me | fine, and fond of the horse | - |
+  **-** | `rg16/0989.1`
+- **993-998** | "The bay. Steady as a church and twice as stubborn. She is
+  yours." "I can work for her." "You did. Now get off my porch before June
+  sees I got sentimental." | delight, a fine end | - | **-** | `rg16/0993.9t`
+- **998-1002** | "Choose a reward", sabre or rifle: the key 1 and Enter do
+  nothing, the mouse does; no word which is better than mine | small stop | a
+  number on each, and keys | **2** | `rg16/0998.7`
+- **1002** | "THE LAZY K. Quest complete. Level 5", and at once "See Ada
+  Larkin" | content; I would play on | - | **-** | `rg16/1001.8`
+
+### A new game on 5399, to 84 s
+
+- **0-12** | Eight cars, the shout, a bandit jumps down to me; the whole fight
+  is in the picture | delight | - | **-** | `rh01/0010.5`
+- **15-23** | After that fight I stand left of the crates; W runs on the spot
+  against a crate for 8 s, the ladder is on the right | annoyed; one touch of
+  D and I am up | W finding round the crate | **3** | `rh01/0020.0`
+- **29-38** | Two bandits at the tunnel's mouth, blades by lantern light, both
+  down in 4 s | delight, the best this start has given me | - | **-** |
+  `rh01/0035.5f`
+- **41-53** | "Sam!" "You're late." "TICKET!" and off the roof; BRASSCAP MESA
+  | delight, as ever | nothing touched | **-** | `rh01/0049.4`
+- **55-68** | Kenji and I at the foot of the bridge, the chained people in the
+  coach | moved | - | **-** | `rh01/0065.0`
+- **71-84** | The scene with Kenji is over and the task says "Talk to Kenji
+  Sato"; I hold W and walk past them to the rail (on 5401 I waited a moment,
+  and there was "F, Talk to Kenji Sato", large) | confused, 10 s, mostly my
+  haste | - | **2** | `rh01/0075.5`
+- **84** | I press F too early and am off on a handcar with a race's count |
+  laughed; my fault | - | **1** | `rh01/0084.7k`
+
+### A new game on 5401, to 126 s
+
+- **0-42** | New game on the build that goes out: Sam's name at once, three
+  fights, the engine, "You're late.", BRASSCAP MESA at 42 s | delight from end
+  to end | nothing touched | **-** | `rh02/0034.9`
+- **13-21** | One step right after the first fight, and the ladder, two roofs,
+  two jumps go by in 8 s | delight | the ladder where W leads | **-** |
+  `rh02/0018.4`
+- **59-66** | On the bench beside Kenji: "Long, short, short, long. Every
+  night since spring. I thought it was a fault in the valve." | moved, the
+  best line so far | - | **-** | `rh02/0061.6t`
+- **67-74** | LIFT, THE LONG DROP, an arrow, the sign: W alone brings me to
+  the lever | delight, not one wrong turn | - | **-** | `rh02/0072.6`
+- **79-97** | The lift's ride out of the storm into the light, then the town |
+  delight | nothing touched | **-** | `rh02/0100.2`
+- **103-110** | Amos and his coffee, "Somebody win?" "Somebody lost." |
+  delight | - | **-** | `rh02/0103.9t`
+- **110** | Amos's card says "no hat to speak of"; my hat is on my head, and
+  at 118 s Dandy Jim calls it "a tired hat" | smiled, then puzzled | one of
+  the two | **1** | `rh02/0110.6`
+- **118-126** | Dandy Jim shoots the hat off my head at twenty paces; "Nobody?
+  Not a hand? I despair of this town."; the dog trots by | delight | - | **-**
+  | `rh02/0124.3`
 
 ## What I think this game is about, and what I would do next
 
