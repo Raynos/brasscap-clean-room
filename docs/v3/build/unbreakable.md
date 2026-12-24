@@ -6,7 +6,8 @@ black without words on it that say what is happening.
 
 "Proof" is what breaks it on purpose. `U name` is a run of
 `docs/v3/checks/unbreak.mjs name`, in a browser at the full window. A name with
-a dot is a unit test. "Not yet" means nobody has seen it work.
+a dot is a unit test. "Not yet" means nobody has seen it work. The turned phone
+is a window of the phone's size on a computer, not a phone in a hand.
 
 ## The page is put away
 
@@ -24,17 +25,17 @@ a dot is a unit test. "Not yet" means nobody has seen it work.
 
 | What happens                | What must happen              | Proof          |
 |-----------------------------|-------------------------------|----------------|
-| Resized or zoomed           | picture fits, nothing stops   | not yet        |
-| Dragged to other pixels     | as sharp as it should be      | not yet        |
-| Phone turned                | picture fits                  | not yet        |
-| A window of no size         | nothing throws                | not yet        |
+| Resized or zoomed           | picture fits, nothing stops   | U sizes        |
+| Dragged to other pixels     | as sharp as it should be      | U sizes        |
+| Phone turned                | picture fits                  | U sizes        |
+| A window of no size         | nothing throws                | U sizes        |
 
 ## The graphics card is taken away
 
 | What happens                | What must happen              | Proof          |
 |-----------------------------|-------------------------------|----------------|
 | On the street               | same spot, what he had        | U card         |
-| In a boss fight             | same spot, same quest step    | not yet        |
+| In a boss fight             | same spot, same quest step    | U boss         |
 | In a cutscene               | in play, its outcome kept     | not yet        |
 | On the train                | on the same car               | not yet        |
 | While it loads              | loads again by itself         | U cardload     |
@@ -47,14 +48,14 @@ a dot is a unit test. "Not yet" means nobody has seen it work.
 | What happens                | What must happen              | Proof          |
 |-----------------------------|-------------------------------|----------------|
 | In play                     | same spot, same facing        | U reload       |
-| In a cutscene               | outcome kept, or it replays   | not yet        |
+| In a cutscene               | outcome kept, or it replays   | U cut          |
 | On the roofs of the opening | on the same roof              | not yet        |
 | In a boss fight             | same spot, step kept          | not yet        |
 | In a fall                   | on the ground he left         | U reload       |
 | In a talk or a shop         | beside them, nothing lost     | not yet        |
 | In the saddle               | in the saddle                 | U horse        |
 | On the moving train         | on the same car               | U train        |
-| In the last scene           | the ending is still reached   | not yet        |
+| In the last scene           | the ending is still reached   | U end          |
 | After Save & Quit           | the title                     | U quit         |
 
 ## The save
@@ -67,9 +68,9 @@ a dot is a unit test. "Not yet" means nobody has seen it work.
 | From a newer version        | left alone, and said so       | save.test      |
 | Nonsense in any field       | clamped, never NaN            | save-broken    |
 | A place inside rock         | the nearest open ground       | unstuck.test   |
-| Two tabs on one save        | the newer wins, said so       | not yet        |
-| Storage full or forbidden   | play goes on, said once       | not yet        |
-| The same, and the card lost | nothing lost all the same     | not yet        |
+| Two tabs on one save        | the newer wins, said so       | save-tabs.test |
+| Storage full or forbidden   | play goes on, said once       | save.test      |
+| The same, and the card lost | nothing lost all the same     | U storage      |
 
 ## The net and the code
 
