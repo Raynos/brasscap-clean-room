@@ -10,7 +10,7 @@ import { bus } from '../core/events';
 import { lights, makeLit, type PointLight } from '../render/lit';
 import { BOSS_ON } from './boss-on';
 import { CroweBoil } from './crowe-boil';
-import { BOIL, CREAKS, HALL, keepsAt, LAST, OPENED, PIPES, POSTS, rammed, STEP } from './crowe-logic';
+import { BOIL, CREAKS, HALL, keepsAt, LAST, limps, OPENED, PIPES, POSTS, rammed, STEP } from './crowe-logic';
 import { tonicOf } from './data/kit';
 import type { Game, System } from './game';
 import type { HumanBody } from './mobs/body';
@@ -160,7 +160,8 @@ export class CroweRoom implements System {
     }
     this.dim(shut || boil?.dark ? 0 : 1, dt);
     const step = c?.mem.phase ?? 1;
-    if (on) this.bottle(step);
+    if (c?.dead) this.reached = 0;
+    if (on || g.state.dead) this.bottle(step, c);
     const men = on && c.mem.men === 1 ? this.men(c) : 0;
     const pipes = on ? (c.mem.pipes ?? 0) : 0;
     // the last of him: the fire shows through what is left of his plate, and when he has run himself out he stands open
@@ -186,15 +187,17 @@ export class CroweRoom implements System {
 
   private had = 0;
   private fell = false;
+  private reached = 0;
   /**
    * Whoever comes to the next part of it hurt, and with nothing left to drink, finds a bottle; and two when they come at him again
    * after he has had them. (The bot with the gear of four levels under fell to him with 9 in the 100 of him to go, and
    * had none for its other tries.)
    */
-  private bottle(step: number): void {
+  private bottle(step: number, c: Mob | null = null): void {
     const st = this.g.state;
     if (st.dead) {
-      this.fell = true;
+      if (this.had) this.reached = Math.max(this.reached, this.had);
+      this.fell ||= this.had > 0;
       this.had = 0;
       return;
     }
@@ -202,6 +205,14 @@ export class CroweRoom implements System {
     this.had = step;
     const again = this.fell;
     this.fell = false;
+    const lame = again && c ? limps(this.reached) : null;
+    if (c && lame && c.hp >= c.maxHp * 0.9) {
+      c.hp = Math.ceil(c.maxHp * lame.hp);
+      c.mem.phase = lame.from;
+      // (no more of it for them than there has to be: PAR)
+      c.mem.began = this.g.time - 300;
+      bus.emit('toast', { text: 'Crowe has not mended his plate since the last time', kind: 'info' });
+    }
     if (st.bestTonic() || (!again && (step < STEP.shut || st.save.hp > st.maxHp * 0.6))) return;
     st.giveItem(tonicOf(st.save.level), again ? 2 : 1);
     bus.emit('toast', { text: again ? "Two bottles, out of Crowe's own stores" : "A bottle rolls out of Crowe's stores", kind: 'loot' });

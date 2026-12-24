@@ -48,6 +48,17 @@ export const MEN = {
   most: 34,
 } as const;
 
+/**
+ * Whoever fell to him finds him as they left him, near enough: a step back from the furthest they had him, and never
+ * further on than behind his men. `reached` is that step; it gives the share of his health he starts with, and the step before the one it starts at. (With the gear
+ * of four levels under, a person's hands had him down to 43 in the 100 in 150 s, fell, and had all of it to do again, three times over.)
+ */
+export function limps(reached: number): { hp: number; from: number } | null {
+  if (reached < STEP.men) return null;
+  const at = Math.min(STEP.men, reached - 1);
+  return { hp: STEPS[at - 2]! - 0.005, from: at - 1 };
+}
+
 /** The pipes: how many, blows from behind to burst one (none counts within `gap` s of the last), how fast he can turn after somebody, rad/s, how long it can go on, and how long it leaves him open, s. */
 export const PIPES = { n: { plain: 3, more: 5 }, blows: 3, gap: 0.3, turn: 0.75, most: 26, open: 5.5 } as const;
 

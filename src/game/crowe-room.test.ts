@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RAPIER } from '../physics/physics';
 import { hasBake, headlessWorld } from '../world/headless.node';
 import { arena, type Arena } from './arena.node';
-import { HALL, keepsAt, LAST, NEED, PIPES, POSTS, rammed, roundsAt, SHUT, STEP, STEPS } from './crowe-logic';
+import { HALL, keepsAt, LAST, NEED, PIPES, POSTS, limps, rammed, roundsAt, SHUT, STEP, STEPS } from './crowe-logic';
 import { CroweRoom, ended } from './crowe-room';
 import type { Mob } from './mobs/mob';
 
@@ -58,6 +58,16 @@ describe('the steps', () => {
   });
 });
 
+describe('another try at him', () => {
+  it('begins a step back from where they fell, not from the beginning, and not beyond his men', () => {
+    expect(limps(1)).toBeNull();
+    expect(limps(2)).toBeNull();
+    expect(limps(3)).toEqual({ hp: STEPS[0] - 0.005, from: 1 });
+    expect(limps(4)).toEqual({ hp: STEPS[1] - 0.005, from: 2 });
+    expect(limps(6)).toEqual({ hp: STEPS[1] - 0.005, from: 2 });
+  });
+});
+
 describe('a bottle', () => {
   it('is found by whoever comes to the next part of it hurt and with none, two after a fall, and by nobody else', () => {
     const st = { dead: false, maxHp: 100, save: { hp: 30, level: 16 }, n: 0, bestTonic: () => (st.n ? 'x' : null), giveItem: (_: string, k: number) => ((st.n += k), 0) };
@@ -73,8 +83,9 @@ describe('a bottle', () => {
     st.save.hp = 90;
     room.bottle(4);
     expect(st.n).toBe(0);
+    room.bottle(5);
     st.dead = true;
-    room.bottle(4);
+    room.bottle(5);
     st.dead = false;
     room.bottle(1);
     expect(st.n).toBe(2);
@@ -227,6 +238,26 @@ describe('the fight', () => {
     // (a post he runs into on the way opens him sooner)
     for (const r of runs) expect(r).toBeLessThanOrEqual(LAST.runs);
     expect(Math.max(...runs)).toBe(LAST.runs);
+  });
+
+  it('whoever fell to him behind his men finds him a step short of that, and he goes on from there', () => {
+    let m = begin(1);
+    step(0.2);
+    m.hp = m.maxHp * 0.5;
+    step(1);
+    expect(m.mem.phase).toBe(STEP.men);
+    a.run(0.2, () => {
+      a.state.save.hp = 0;
+      room.update(1 / 60);
+    });
+    a.state.revive(1);
+    m = begin(1);
+    delete m.mem.began;
+    step(0.5);
+    expect(m.hp / m.maxHp).toBeLessThan(STEPS[0]);
+    expect(m.hp / m.maxHp).toBeGreaterThan(STEPS[1]);
+    expect(m.mem.phase).toBe(STEP.shut);
+    expect(m.mem.vent).toBe(NEED[2]!.plain);
   });
 });
 
