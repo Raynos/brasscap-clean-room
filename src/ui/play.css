@@ -158,7 +158,7 @@
 #ui .target .nm.state { color: #ffbd98; }
 #ui .foe-fx { color: #ffbd98; left: 50%; transform: translateX(-50%); }
 #ui.desktop .rider-fx {
-  bottom: calc(166px * var(--k));
+  bottom: calc(142px * var(--k));
   left: 50%;
   transform: translateX(-50%);
 }
@@ -216,38 +216,6 @@
 #ui.desktop > .xp.away { opacity: 0; }
 /* On a phone the discs stay under the thumbs, as many and as large, and only grow quiet. */
 #ui.ph:not(.desktop) .actions.away .btn:not(.off, .wi, [data-down]) { opacity: .5; }
-
-/* A move's name, while it is new and the first few times it is used (moves-logic.ts):
-   a slip of paper over its square, in the room the plate leaves. */
-#ui .btn .nom {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 7px);
-  width: max-content;
-  max-width: 57px;
-  translate: -50% 3px;
-  font: 700 11.5px/12px Georgia, serif;
-  text-align: center;
-  color: #fff1d0;
-  text-shadow: 0 1px 2px #100703, 0 0 4px #100703, 0 0 7px #100703;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity .24s, translate .24s;
-}
-#ui .btn.told .nom { opacity: 1; translate: -50% 0; }
-#ui.ph:not(.desktop) .btn .nom {
-  bottom: auto;
-  top: calc(100% - 5px);
-  max-width: 88px;
-  padding: 1px 6px 2px;
-  border-radius: 8px;
-  background: #21120ee0;
-  font-size: 12px;
-  line-height: 13px;
-  text-shadow: none;
-}
-/* (the first skill's goes over it: the blade and the gun stand under) */
-#ui.ph:not(.desktop) .btn.b-skill1 .nom { top: auto; bottom: calc(100% - 5px); }
 #ui.desktop :is(.actions .btn, .menu .mb):focus-visible { outline: 3px solid #fff1ae; }
 #ui.desktop:has(> .pn.talking) > :is(.actions, .menu, .plate, .ammo, .rider-fx, .foe-fx) {
   visibility: hidden;
@@ -262,11 +230,11 @@
 @media (max-width: 700px) {
   #ui.desktop .actions { width: max-content; max-width: 111vw; flex-wrap: wrap; justify-content: center; }
   #ui.desktop .menu { bottom: 170px; }
-  #ui.desktop > .plate { bottom: 176px; }
-  #ui.desktop .rider-fx { bottom: 198px; }
+  #ui.desktop > .plate { bottom: 152px; }
+  #ui.desktop .rider-fx { bottom: 174px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #ui :is(.feed .t, .banner, .prompt, .actions, .menu, .btn .nom, .tracker, .target, .bossbar, .plate) {
+  #ui :is(.feed .t, .banner, .prompt, .actions, .menu, .tracker, .target, .bossbar, .plate) {
     transition: none !important;
     transform-origin: center;
   }

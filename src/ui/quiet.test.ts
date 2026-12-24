@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { learning, markShow, markUse, MoveNames, NAME_SECS, READ_SECS, shows, TELL, uses, type Flags } from './moves-logic';
+import { learning, markUse, type Flags } from './moves-logic';
 import { barShown, hudShow, LINGER, mouseBy, QUEST_OPEN, sheetsShown, type BarFacts, type HudFacts } from './quiet-logic';
 
 const rest: HudFacts = { fight: false, hp: 100, hpMax: 100, stamina: 3, staminaMax: 3, sinceStir: Infinity, sinceQuest: Infinity };
@@ -64,7 +64,7 @@ describe('the moves and the sheet buttons', () => {
   });
 });
 
-describe('a move and its name', () => {
+describe('a move tried', () => {
   const on = ['attack', 'dodge', 'jump'];
 
   it('the bar stays for a new drifter until each move has been tried once, or the first quest is over', () => {
@@ -78,52 +78,5 @@ describe('a move and its name', () => {
     expect(learning(f, false, on)).toBe(false);
     // a skill come with a new blade is new again
     expect(learning(f, false, [...on, 'sabre_whirl'])).toBe(true);
-  });
-
-  it('stands while the move is new, then at its first three uses, and not at the fourth', () => {
-    const f: Flags = {}, n = new MoveNames();
-    expect(n.stands(f, 'attack')).toBe(true);
-    for (let i = 1; i <= TELL; i++) {
-      n.use(f, 'attack');
-      expect(uses(f, 'attack')).toBe(i);
-      expect(n.stands(f, 'attack')).toBe(true);
-      // struck again under the name: the same time still
-      n.use(f, 'attack');
-      expect(uses(f, 'attack')).toBe(i);
-      n.tick(NAME_SECS + 0.1, f, on, true);
-      expect(n.stands(f, 'attack')).toBe(false);
-    }
-    n.use(f, 'attack');
-    expect(n.stands(f, 'attack')).toBe(false);
-  });
-
-  it('gives up on a move nobody uses after the bar has come up three times', () => {
-    const f: Flags = {}, n = new MoveNames();
-    for (let i = 0; i < TELL; i++) {
-      expect(n.stands(f, 'jump')).toBe(true);
-      n.tick(READ_SECS, f, on, true);
-      n.tick(0.1, f, on, false);
-    }
-    expect(shows(f, 'jump')).toBe(TELL);
-    expect(n.stands(f, 'jump')).toBe(false);
-    // and still names it when it is used at last
-    n.use(f, 'jump');
-    expect(n.stands(f, 'jump')).toBe(true);
-  });
-
-  it('a bar up for one jump on the road has told nobody anything', () => {
-    const f: Flags = {}, n = new MoveNames();
-    n.tick(LINGER, f, on, true);
-    n.tick(0.1, f, on, false);
-    expect(shows(f, 'dodge')).toBe(0);
-  });
-
-  it('keeps uses and showings apart in the one number it saves', () => {
-    const f: Flags = {};
-    markShow(f, 'jump');
-    markShow(f, 'jump');
-    markUse(f, 'jump');
-    markShow(f, 'jump');
-    expect([uses(f, 'jump'), shows(f, 'jump')]).toEqual([1, 2]);
   });
 });

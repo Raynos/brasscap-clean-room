@@ -517,7 +517,7 @@
   padding-left: 0;
 }
 /* The plate follows health and stamina. The moves come and go by themselves
-   (moves.ts, play.css), and their names stand in the room under the plate. */
+   (moves.ts, play.css). */
 #ui.desktop > .plate {
   transition: opacity 0.35s ease, translate 0.35s ease;
 }
@@ -535,7 +535,7 @@
 #ui.desktop > .plate {
   left: 50%;
   top: auto;
-  bottom: 112px;
+  bottom: 88px;
   transform: translateX(-50%);
   zoom: var(--k, 1);
   gap: 10px;
@@ -1095,7 +1095,7 @@
   right: auto;
   left: 50%;
   margin-left: 250px;
-  bottom: 124px;
+  bottom: 100px;
   zoom: var(--k, 1);
   text-align: left;
   font-size: 30px;

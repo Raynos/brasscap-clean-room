@@ -189,7 +189,7 @@ export class Hud {
   private readonly riderFx = el('div', 'rider-fx');
   private readonly foeFx = el('div', 'foe-fx');
   private effectT = 0;
-  /** The moves and the sheet buttons: when they show, and their names (moves.ts). */
+  /** The moves and the sheet buttons: when they show (moves.ts). */
   readonly bar: MoveBar;
 
   constructor(root: HTMLElement) {

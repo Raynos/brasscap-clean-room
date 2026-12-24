@@ -1,12 +1,11 @@
-// The moves and the sheet buttons on the glass: when they show, whose name
-// stands by its square, and what counts as used. The rules are quiet-logic.ts
-// (when) and moves-logic.ts (names); this half listens and writes classes, on
-// the bar and the menu themselves and never on the whole HUD, so that a bar
-// coming or going costs the page those few squares and no layout.
+// The moves and the sheet buttons on the glass: when they show, and what
+// counts as tried. The rules are quiet-logic.ts (when) and moves-logic.ts
+// (tried); this half listens and writes classes, on the bar and the menu
+// themselves and never on the whole HUD, so that a bar coming or going costs
+// the page those few squares and no layout.
 import type { Game } from '../game/game';
 import { input, type Action } from '../input';
-import { getSkill } from '../game/data/skills';
-import { learning, markUse, MoveNames, type Flags } from './moves-logic';
+import { learning, markUse, type Flags } from './moves-logic';
 import { barShown, LINGER, mouseBy, sheetsShown, type BarFacts } from './quiet-logic';
 import { windowHeight, windowWidth } from './window-size';
 
@@ -14,30 +13,18 @@ import { windowHeight, windowWidth } from './window-size';
 const MOVES: readonly Action[] = ['attack', 'aim', 'skill1', 'skill2', 'reload', 'dodge', 'jump', 'holster', 'melee', 'ranged', 'heal', 'dynamite', 'lariat', 'mount'];
 const SHEETS: readonly Action[] = ['map', 'quests', 'bags', 'character', 'chat', 'pause'];
 
-/** What stands by each square. */
-const NAMES: Record<string, string> = {
-  attack: 'Strike', fire: 'Fire', aim: 'Aim', reload: 'Reload', dodge: 'Roll', jump: 'Jump',
-  heal: 'Tonic', dynamite: 'Dynamite', lariat: 'Lariat', mount: 'Mount', wheel: 'Wheel',
-};
-
-/** Walked this long by hand (seconds), and they know how. */
-const WALKED = 2;
-
 export class MoveBar {
   /** Settings: the bar never leaves. */
   always = false;
   /** What shows now (the checks read it). */
   readonly shown = { bar: true, sheets: true };
-  private readonly names = new MoveNames();
   private readonly facts: BarFacts = { always: false, learning: true, fight: false, sinceMove: 0, sinceSheet: 0 };
   private readonly on: string[] = [];
-  private readonly labels = new Map<string, { el: HTMLElement; text: string; told: boolean }>();
   private lastHp = -1;
   private lastXp = -1;
   private sinceXp = Infinity;
   private xpOn = true;
   private armed = false;
-  private walked = 0;
   private slowT = 0;
 
   constructor(
@@ -47,13 +34,6 @@ export class MoveBar {
     private readonly btns: ReadonlyMap<string, HTMLElement>,
     private readonly scale: () => number,
   ) {
-    for (const [name, b] of btns) {
-      const el = document.createElement('span');
-      el.className = 'nom';
-      el.setAttribute('aria-hidden', 'true');
-      b.append(el);
-      this.labels.set(name, { el, text: '', told: false });
-    }
     // (a mouse that turns the view says nothing: only one let loose can be on its way to a button)
     addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse' || input.pointerLocked) return;
@@ -85,22 +65,6 @@ export class MoveBar {
     return name === 'dodge' ? b.dataset.does ?? 'dodge' : name;
   }
 
-  private look(g: Game, desk: boolean, flags: Flags): void {
-    this.on.length = 0;
-    for (const [name, b] of this.btns) {
-      const id = this.id(name, b, g, desk);
-      const l = this.labels.get(name)!;
-      const told = !!id && this.names.stands(flags, id);
-      if (id) this.on.push(id);
-      if (told) {
-        const text = id === 'mount' && g.horse?.mounted ? 'Dismount' : id === 'holster' ? (g.combat.stance === 'gun' ? 'Blade' : 'Gun')
-          : NAMES[id] ?? getSkill(id)?.name ?? '';
-        if (text !== l.text) l.el.textContent = l.text = text;
-      }
-      if (told !== l.told) b.classList.toggle('told', (l.told = told));
-    }
-  }
-
   private pressed(g: Game, desk: boolean, flags: Flags): void {
     let any = false;
     for (const a of MOVES) {
@@ -108,21 +72,16 @@ export class MoveBar {
       any = true;
       const id = a === 'skill1' || a === 'skill2' ? this.btns.get(a)?.dataset.skill
         : a === 'attack' && g.cam.fpTarget > 0.5 ? 'fire' : a === 'ranged' || a === 'melee' ? 'holster' : a;
-      // (E with a blade that has no second skill is nobody's move; what lies on a phone's wheel has its word there)
-      if (id && this.on.includes(id)) this.names.use(flags, id);
-      else if (id && !desk) markUse(flags, id);
+      // (E with a blade that has no second skill is nobody's move; a phone has some of its moves on the wheel)
+      if (id && (!desk || this.on.includes(id))) markUse(flags, id);
     }
     if (this.wheeled) {
       this.wheeled = false;
       any = true;
-      this.names.use(flags, 'wheel');
+      markUse(flags, 'wheel');
     }
     if (any) this.facts.sinceMove = 0;
-    for (const a of SHEETS) {
-      if (!input.pressed(a)) continue;
-      this.facts.sinceSheet = 0;
-      if (a === 'map') markUse(flags, 'map');
-    }
+    for (const a of SHEETS) if (input.pressed(a)) this.facts.sinceSheet = 0;
   }
 
   update(dt: number, g: Game, desk: boolean): void {
@@ -131,7 +90,6 @@ export class MoveBar {
     f.sinceSheet += dt;
     this.sinceXp += dt;
     this.pressed(g, desk, flags);
-    if (this.walked < WALKED && (input.moveX || input.moveY) && (this.walked += dt) >= WALKED) markUse(flags, 'walk');
 
     f.fight = g.mobs.inCombat > 0 || g.mobs.noticing > 0;
     const armed = g.combat.stance === 'gun';
@@ -147,11 +105,14 @@ export class MoveBar {
     this.slowT -= dt;
     if (this.slowT <= 0) {
       this.slowT = 0.1;
-      this.look(g, desk, flags);
+      this.on.length = 0;
+      for (const [name, b] of this.btns) {
+        const id = this.id(name, b, g, desk);
+        if (id) this.on.push(id);
+      }
       f.learning = learning(flags, s.save.quests.mq01?.state === 'done', this.on);
     }
     const bar = barShown(f), sheets = sheetsShown(f);
-    this.names.tick(dt, flags, this.on, bar);
     if (bar !== this.shown.bar) this.actions.classList.toggle('away', !(this.shown.bar = bar));
     if (sheets !== this.shown.sheets) this.menu.classList.toggle('away', !(this.shown.sheets = sheets));
     const xp = bar || this.sinceXp < LINGER;

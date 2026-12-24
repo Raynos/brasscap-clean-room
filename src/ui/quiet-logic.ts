@@ -6,7 +6,7 @@
 //
 // The moves (the bar at a desk, the discs on a phone) and the six sheet buttons
 // come when they are of use and go again: barShown, sheetsShown. moves.ts puts
-// them on the glass; moves-logic.ts says whose name stands by it.
+// them on the glass.
 
 export interface HudFacts {
   /** Foes are after the drifter. */
