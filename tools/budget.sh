@@ -54,6 +54,7 @@ fi
 SAMPLE='(()=>{const G=__bc.game.gfx,sh=G.shadows;sh.eager=true;const S=window.__bud={ft:[],calls:[],tris:[],shad:[],done:0,near:0};if(!sh.__bud){const p0=sh.place.bind(sh);sh.place=(t,...a)=>{p0(t,...a);if(t.def.radius>0&&window.__bud)window.__bud.near=1};sh.__bud=1}let last=performance.now();const t0=last;const f=()=>{const now=performance.now();S.ft.push(now-last);last=now;S.calls.push(G.stat.draws);S.tris.push(G.stat.tris);S.shad.push(S.near);S.near=0;if(now-t0<5000)requestAnimationFrame(f);else S.done=1};requestAnimationFrame(f);return 1})()'
 READ='(()=>{const S=window.__bud;const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*(s.length-1)))]};const ft=S.ft.slice(2);const k=S.shad.map((v,i)=>v>0?i:-1).filter(i=>i>=0);const pick=(a)=>k.length?k.map(i=>a[i]):a;return [S.done,ft.length,q(pick(S.calls),0.5),q(pick(S.tris),0.5),q(ft,0.5).toFixed(1),q(ft,0.95).toFixed(1),"near" in S?0:q(pick(S.shad),0.5)].join(" ")})()'
 echo "# $(git -C "$ROOT" rev-parse --short HEAD) $(date +%Y-%m-%d)" > "$OUT.part"
+MISSED=0 TOOK=0
 for view in $VIEWS; do
   case $view in
     p) W=402; H=874; DPR=2; FLAGS='&touch' ;;
@@ -87,7 +88,8 @@ for view in $VIEWS; do
     agent-browser wait 5400 >/dev/null
     res="$(printf '%s' "$READ" | agent-browser eval --stdin | tr -d '"')"
     set -- $res
-    if [ "${1:-0}" != 1 ]; then echo "$view $id: sampling did not finish ($res)"; continue; fi
+    if [ "${1:-0}" != 1 ] || [ "${2:-0}" -lt 5 ]; then echo "$view $id: sampling did not finish ($res)"; MISSED=$((MISSED+1)); continue; fi
+    TOOK=$((TOOK+1))
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$view" "$id" "$3" "$7" "$4" "$5" "$6" "$2" >> "$OUT.part"
     echo "$view $id: draws $3 (shadow $7) tris $4 median ${5} ms p95 ${6} ms ($2 frames)"
   done <<< "$LENSES"
@@ -95,3 +97,5 @@ done
 mv "$OUT.part" "$OUT"
 echo "wrote ${OUT#$ROOT/} (view lens draws shadow-draws tris median-ms p95-ms frames)"
 case $LABEL in base|after) node "$ROOT/tools/budget-report.mjs" && echo "wrote docs/look/budget.md" ;; esac
+# (a lens that was not measured is over no ceiling: that is not the same as being under it)
+if [ $MISSED -gt 0 ] || [ $TOOK = 0 ]; then echo "FAILED: $TOOK lenses measured, $MISSED not"; exit 1; fi

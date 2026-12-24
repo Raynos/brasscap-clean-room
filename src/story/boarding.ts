@@ -138,6 +138,8 @@ export class Boarding {
   /** Only the live completion of the switch objective requests a scene.
    * A save at the following step already has the 48 aboard. */
   pending = false;
+  /** The names are read out: whoever was in the cars stands on the platform now, whatever the quest says. */
+  ashore = false;
   constructor(private readonly g: Game) {}
 
   take(): { platform: Platform; riders: Passengers } {
@@ -164,7 +166,7 @@ export class Boarding {
 
   update(dt: number): void {
     if (this.filming) return;
-    const g = this.g, step = crossing(g.state.save.quests);
+    const g = this.g, step = this.ashore ? 'halt' : crossing(g.state.save.quests);
     const green = step === 'hand' || step === 'aboard' || step === 'halt';
     if (this.points !== green && g.world?.dresser) {
       setPoints(g.world.dresser.hinges, green ? 1 : 0);

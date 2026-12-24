@@ -212,6 +212,7 @@ export class Combat implements System {
     const arms = [look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves !== undefined ? mixCol(look.gloves, 0x332d2a, 0.65) : look.skin, g.player.human] as const;
     this.vm = new Viewmodel(g.gfx.camera, ...arms);
     g.cam.hands = this.vm.root;
+    g.cam.brass = g.vfx?.spent ?? null;
     this.handSample = () => {
       const at = new THREE.Object3D();
       new Viewmodel(at, ...arms).set('revolvers');
@@ -527,7 +528,8 @@ export class Combat implements System {
     } else if (!this.swinging) pl.anim.aim = 0;
     this.vm.update(dt, { on: gunOut && !busy, seen: !cam.third, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect, far: this.markFar(dt) });
     if (gunOut) {
-      this.cycle.update(dt, this.vm, g.vfx, g.gfx.camera, cam.third, cam.ads, this.pair, this.loading);
+      // (in a filmed shot the lens is not their eye: a pair still being loaded let its empty cases out before it)
+      this.cycle.update(dt, this.vm, g.vfx, g.gfx.camera, cam.third || cam.filmed, cam.ads, this.pair, this.loading);
       // light the hands as the head is lit: in the sun unless something stands between the eye and it
       const cg = g.gfx.camera;
       const sunDir = atmo.uSunDir.value;

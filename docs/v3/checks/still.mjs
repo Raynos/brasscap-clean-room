@@ -9,12 +9,12 @@
 //  with --control off both times: what differs then is only the picture settling after a step)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const PORT = process.env.JUDGE_PORT ?? '5310';
 const theirs = !!process.env.JUDGE_URL; // (a build that is already served)
 process.env.JUDGE_URL ??= `http://127.0.0.1:${PORT}/`;
-const { HERE, SCREENS, launch, load } = await import('./lib/chrome.mjs');
+const { HERE, SCREENS, build, launch, load } = await import('./lib/chrome.mjs');
 
 const opt = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
 const SWITCH = opt('switch', 'still') === 'places' ? '__places' : '__still';
@@ -24,10 +24,11 @@ const OUT = join(HERE, '../../../..', '.shots/checks/still');
 mkdirSync(OUT, { recursive: true });
 SCREENS.small = { w: 480, h: 300, dpr: 1, touch: false };
 const srv = theirs ? null : spawn(process.execPath, [join(HERE, 'serve.mjs')], { env: { ...process.env, JUDGE_PORT: PORT, JUDGE_DIST: opt('dist', 'dist') }, stdio: ['ignore', 'pipe', 'inherit'] });
-if (srv) await new Promise((ok) => srv.stdout.once('data', ok));
+if (srv) await new Promise((ok, no) => { srv.stdout.once('data', ok); srv.once('exit', () => no(new Error(`port ${PORT} is taken: whatever is served there is not this build`))); });
+if (srv && (await build()).dist !== resolve(HERE, '../../../..', opt('dist', 'dist'))) throw new Error(`what is served on ${PORT} is not ${opt('dist', 'dist')}`);
 const B = await launch();
 console.log(`load ${load()}`);
-let bad = 0;
+let bad = 0, looks = 0;
 try {
   const P = await B.page({ screen: 'small' });
   // (the passes are drawn once to a frame of three's own count, which only its loop moves on)
@@ -39,6 +40,7 @@ try {
   let last = null;
   /** `changed`: something was just changed by hand, so the picture must not be the last one again (or nothing was tried). */
   const look = async (name, changed = false) => {
+    looks++;
     const way = async (on, n = 24) => { await P.eval(`${SWITCH}.on = ${on}, __still.drawn = __still.whole = 0, 1`); await draw(n); return shot(); };
     // (the first is thrown away: the anti-aliasing is still settling after whatever moved)
     await way(true, 40);
@@ -130,6 +132,8 @@ try {
     }
     // things that are drawn many at once (src/render/bunch.ts, where it is on): the one that stands for them is still, they are not
     const many = PART === 'many' && await P.eval(`(() => { const r = __bc.game.gfx.renderer, be = r.backend, own = be.draw; if (!r.bunchRoom) return null; window.__n = { short: 0, whole: 0, seen: new Set() }; let was = __still.drawn; be.draw = function (ro, i) { if (ro.object.runs) { __still.drawn > was ? __n.short++ : __n.whole++; if (!ro.material.isShadowPassMaterial) for (const m of ro.object.members) __n.seen.add(m); } was = __still.drawn; return own.call(this, ro, i); }; return 1; })()`);
+    if (PART === 'many' && !many) { bad++; console.log('  NOT DONE: nothing is drawn many at once in this build'); }
+    if (PART === 'hands' && !door && !opt('only', '')) { bad++; console.log('  NOT DONE: there is no door near'); }
     if (many) {
       await P.eval('__still.why.clear(), __still.ask = true, 1');
       await draw(24);
@@ -162,4 +166,6 @@ try {
   }
   console.log(P.lines.length ? 'console: ' + [...new Set(P.lines)].slice(0, 6).join(' | ') : 'no line in the console');
 } finally { await B.close(); srv?.kill(); }
-console.log(bad ? `${bad} differ` : 'all the same');
+if (!looks) { bad++; console.log('nothing was looked at'); }
+console.log(bad ? `${bad} differ, or were not tried` : `all the same, ${looks} looks`);
+process.exitCode = bad ? 1 : 0;

@@ -166,6 +166,9 @@ describe.skipIf(!hasBake())('roofs', () => {
       from[k] = -1;
       queue.push(k);
     }
+    // (there is ground to start from, and there are things on it to get onto)
+    expect(queue.length).toBeGreaterThan(1000);
+    expect(on.filter(Boolean).length).toBeGreaterThan(100);
     const r = Math.ceil(REACHES / STEP);
     for (const k of queue) {
       const [ix, iz] = [k % nx, Math.floor(k / nx)];

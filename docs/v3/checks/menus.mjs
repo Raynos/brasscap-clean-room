@@ -14,13 +14,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launch, load, sleep } from './lib/chrome.mjs';
+import { known, launch, load, sleep } from './lib/chrome.mjs';
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '../../../..');
 const OUT = join(ROOT, '.shots/checks/menus');
 const args = process.argv.slice(2);
 const opt = (n) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 const want = args.filter((a) => !a.startsWith('--'));
+known(want, ['title', 'panels', 'shops']);
 const on = (n) => !want.length || want.includes(n);
 const screens = opt('screen') ? [opt('screen')] : ['phone', 'phoneWide', 'desktop'];
 const SHOPS = [['shop_gunsmith', 'fitch'], ['shop_general', 'odalys'], ['shop_saloon', 'mags'], ['shop_stable', 'tobias'], ['shop_jubal', 'jubal'], ['shop_rosa', 'rosa'], ['shop_halt', 'sato'], ['shop_candlewick', 'agnes'], ['shop_doc', 'doc']];
@@ -102,12 +103,15 @@ try {
       const P = await B.page({ screen, before });
       await P.open(before ? 'opening=none' : 'play&opening=none&lvl=8&gear&horse');
       await P.eval('__jc.step(120, { draw: 2 })');
+      /** (a menu that did not open has nothing cut or clashing in it) */
+      const up = async (mode) => { const m = await P.eval('__bc.game.rpg.panels.current'); if (m !== mode) throw new Error(`${screen}: asked for ${mode}, and what is open is ${m ?? 'nothing'}`); };
       const step = (n = 60) => P.eval(`__jc.step(${n}, { draw: 8 })`);
       if (on('panels')) {
         await take(P, '2-rest');
         for (const n of ['bags', 'character', 'quests', 'map', 'pause']) {
           await P.eval(`__bc.input.inject.tap('${n}'), 1`);
           await step();
+          await up(n);
           await take(P, '3-' + n);
           if (n === 'map') for (const l of await P.eval(`[...document.querySelectorAll('[data-act="layer"]')].map((b) => b.dataset.arg)`)) {
             await P.eval(`document.querySelector('[data-act="layer"][data-arg="${l}"]').click(), 1`);
@@ -127,6 +131,7 @@ try {
       if (on('shops')) for (const [shop, npc] of SHOPS) {
         await P.eval(`__bc.game.rpg.panels.openShop('${shop}', '${npc}'), 1`);
         await step(40);
+        await up('shop');
         await take(P, '4-' + shop);
         await P.eval(`document.querySelector('[data-act="stock"]')?.click(), 1`);
         await step(30);

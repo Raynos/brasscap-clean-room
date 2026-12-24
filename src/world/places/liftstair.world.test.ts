@@ -64,17 +64,22 @@ describe.skipIf(!hasBake())('the way from the Halt to the lift', () => {
     for (const x of [-1.4, 0]) for (const z of [5.4, 6]) starts.push({ x: X + x, y: Y - 2.16, z: Z + z });
     for (const z of [7.2, 8]) starts.push({ x: X - 1.15, y: Y - 2.16 - ((z - 6.62) / 0.34) * 0.24, z: Z + z });
     for (const u of [0.4, 1]) starts.push(at(PLATFORM.x0 - u, -6, deck - (u / 0.34) * 0.22));
-    for (const p of starts)
+    // (whoever is stuck where he is put falls off nothing: from every start he got somewhere)
+    for (const p of starts) {
+      let went = 0;
       for (let i = 0; i < 16; i++) {
         w.physics.ensureTerrain(p);
         body.place(p.x, p.y + 0.3, p.z, 0);
         for (let t = 0; t < 150; t++) {
           body.frame(1 / 60, (i * Math.PI) / 8, true);
+          went = Math.max(went, Math.hypot(body.pos.x - p.x, body.pos.z - p.z));
           if (over(body.pos)) continue;
           fell.push(`from ${(p.x - X).toFixed(1)}, ${(p.z - Z).toFixed(1)} going ${i * 22.5} degrees: ${(body.pos.x - X).toFixed(1)}, ${(body.pos.y - Y).toFixed(1)}, ${(body.pos.z - Z).toFixed(1)}`);
           break;
         }
       }
+      expect(went, `from ${(p.x - X).toFixed(1)}, ${(p.z - Z).toFixed(1)} he gets nowhere`).toBeGreaterThan(1);
+    }
     expect(fell).toEqual([]);
   }, 300_000);
 });

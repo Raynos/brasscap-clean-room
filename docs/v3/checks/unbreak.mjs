@@ -93,6 +93,10 @@ const goes = async (secs) => { const a = await state(); await sleep(secs * 1000)
 
 /** He stands on that car of the moving train. */
 const SEAT = (car) => `(() => { const g = __bc.game, v = g.train.vehicles[${car}], d = v.model.decks[0]; g.train.seat(v, new __bc.THREE.Vector3(0, d.y + 0.05, (d.minZ + d.maxZ) / 2), g.train.s, g.train.speed); })()`;
+/** Whatever goes out to the speakers is listened to. */
+const EAR = `(() => { const own = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) { if (to === this.context.destination && this.context instanceof AudioContext) { window.__ear ??= new AnalyserNode(this.context, { fftSize: 32768 }); own.call(this, __ear); } return own.call(this, to, ...a); }; const go = AudioBufferSourceNode.prototype.start; window.__pieces = []; AudioBufferSourceNode.prototype.start = function (...a) { const b = this.buffer; if (b && b.duration > 3.8 && b.duration < 5 && b.sampleRate === 32000 && this.context instanceof AudioContext) { let m = 0; for (const v of b.getChannelData(0)) m = Math.max(m, Math.abs(v)); __pieces.push(+m.toFixed(3)); } return go.apply(this, a); }; })();`;
+/** The loudest there is in a second and a half after `code`. */
+const loud = (code) => P.eval(`(async () => { ${code}; let m = 0; const b = new Float32Array(32768); for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 500)); __ear.getFloatTimeDomainData(b); for (const v of b) m = Math.max(m, Math.abs(v)); } return +m.toFixed(4); })()`, 20000);
 const TRY = {
   async throw() {
     await start();
@@ -345,6 +349,31 @@ const TRY = {
     if (shots) await P.shot(join(SHOTS, 'last-scene-again.jpg'), { px: 0.5 });
     lines();
   },
+  async raid() {
+    // shot the bottles from the line he was put on, not a step since, and the rustlers are in the yard: the page is closed, and Continue
+    await start();
+    const quest = () => P.eval(`(() => { const q = __bc.game.state.save.quests.mq02; return q ? q.state + ' ' + q.objective : 'none'; })()`);
+    const now = await P.eval(`(() => { const g = __bc.game, q = g.state.save.quests; q.mq02 = { state: 'active', objective: 3, count: 0 }; for (const id of Object.keys(q)) if (/^mq0[3-9]|^mq1/.test(id)) delete q[id]; g.player.teleport(148, g.terrain.heightAt(148, 74) + 0.1, 74, 0, true); return g.extras.activities.start('act_bottles'); })()`);
+    await sleep(2500);
+    await P.eval(`(() => { const x = __bc.game.extras.activities; x.run = null; __bc.bus.emit('activity:finished', { activityId: 'act_bottles', score: 4.5, best: true }); __bc.game.player.iframes = 60; })()`);
+    await sleep(3000);
+    const was = await state(), q = await quest();
+    say(now && /^active 4/.test(q), `the bottles are shot from the line, and the raid is on (mq02 ${q}), he at ${was.at.map((n) => n.toFixed(0))}`);
+    for (const [name, code] of [['Continue in the raid', '1'], ['Continue in the raid, by the save alone', `localStorage.removeItem('brasscap.here'), 1`]]) {
+      await P.send('Page.navigate', { url: BASE + '__dist' });
+      await sleep(400);
+      await P.eval(code);
+      await P.close();
+      P = await page();
+      await P.nav('');
+      await P.press(`document.querySelector('[data-front="continue"]')`, 'Continue');
+      const t0 = Date.now(), n = await again(was, t0).then(async (x) => { for (; x?.title && Date.now() - t0 < 40000 * SLOW; await sleep(100)) x = await state().catch(() => x); return x; });
+      say(!!n && !n.title && off(n.at, was.at) < 1, `${name}: ${n ? off(n.at, was.at).toFixed(2) : '?'} m from where he stood, mq02 ${await quest()}`);
+      if (shots) await P.shot(join(SHOTS, `${name.replace(/\W+/g, '-')}.jpg`), { px: 0.5 });
+      if (nodraw) await sleep(500);
+    }
+    lines();
+  },
   async quit() {
     await start();
     const was = await state();
@@ -436,7 +465,10 @@ const TRY = {
   },
   async hidden() {
     // behind another tab, for as long as a turn allows; or, where that does not hide it, in a window put away
-    await start();
+    await start({ before: EAR });
+    await P.eval(`(() => { const a = (window.__a = __bc.game.sound.audio); a.unlock(); __bc.game.sound.setVolumes(1, 0, 0, 1); a.readySpeech(['voice/1_01.mp3']); })()`);
+    await sleep(1500);
+    const heard = await loud(`__a.speak('voice/1_01.mp3')`);
     const was = await state();
     await P.eval(`(() => { window.__hid = 0; let from = 0; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') from = performance.now(); else if (from) __hid = performance.now() - from; }); })()`);
     const hidden = async () => (await P.eval('document.visibilityState')) === 'hidden';
@@ -453,7 +485,7 @@ const TRY = {
       }
     }
     const put = await hidden(), from = await state();
-    await sleep(20000);
+    await sleep(nodraw ? 20000 : 60000);
     const mid = await state();
     if (away) await B.send('Browser.setWindowBounds', { windowId: away, bounds: { windowState: 'normal' } });
     if (other) await B.send('Target.closeTarget', { targetId: other });
@@ -464,11 +496,13 @@ const TRY = {
     say(put && hid > 15000 && mid.pictures - from.pictures < 5, `the page really was hidden (${away ? 'window put away' : 'another tab'}): ${(hid / 1000).toFixed(1)} s, ${mid.pictures - from.pictures} pictures meanwhile`);
     const n = await goes(2), s = await state();
     say(n > FEW && s.born === was.born && off(s.at, was.at) < 0.5, `back in front: ${n} pictures in 2 s, the same page: ${s.born === was.born}, ${off(s.at, was.at).toFixed(2)} m away`);
+    const quiet = await loud('__a.speak(null)'), voice = await loud(`__a.speak('voice/1_01.mp3')`);
+    say(voice > 0.01 && voice > heard / 4 && voice > quiet * 3 && heard > 0.01, `  and the sound: ${JSON.stringify(await P.eval('__ear.context.state'))}, a line at ${voice} (before ${heard}, between lines ${quiet})`);
     lines();
   },
   async voices() {
     // one context decodes for everybody: two files in the same moment, and one that cannot be read, come out as they would alone
-    await start({ before: `(() => { const own = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) { if (to === this.context.destination && this.context instanceof AudioContext) { window.__ear ??= new AnalyserNode(this.context, { fftSize: 32768 }); own.call(this, __ear); } return own.call(this, to, ...a); }; })();` });
+    await start({ before: EAR });
     const files = ['1_01', '1_02', '1_03'].map((l) => `voice/${l}.mp3`);
     const d = JSON.parse(await P.eval(`(async () => {
       const get = async (u) => (await fetch(u)).arrayBuffer(), sum = (b) => { let n = 0; for (const v of b.getChannelData(0)) n += v * v; return [b.length, +n.toFixed(4)].join(':'); };
@@ -482,13 +516,18 @@ const TRY = {
     // and in the game: is each of them heard?
     await P.eval(`(() => { const g = __bc.game, a = (window.__a = g.sound.audio); a.unlock(); g.sound.setVolumes(1, 0, 1, 1); g.sound.update = () => {}; a.strike(true); a.setAmbience(Object.fromEntries(['wind', 'canyon', 'cave', 'storm', 'town', 'river', 'mission', 'rain', 'birds', 'insects'].map((k) => [k, 0])), true); a.setTrain(null); for (const u of ${JSON.stringify(files)}) { a.readySpeech([u]); a.readyCalls([u]); } })()`);
     await sleep(2500);
-    const loud = (code) => P.eval(`(async () => { ${code}; let m = 0; const b = new Float32Array(32768); for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 500)); __ear.getFloatTimeDomainData(b); for (const v of b) m = Math.max(m, Math.abs(v)); } return +m.toFixed(4); })()`, 20000);
     const near = '(({ x, y, z }) => ({ x: x + 2, y, z }))(__bc.game.player.pos)';
     const rest = await loud('__a.speak(null)');
-    for (const [what, code] of [['a line', `__a.speak('${files[0]}')`], ['a call', `__a.speak(null); await new Promise((r) => setTimeout(r, 800)); void __a.call('${files[1]}', ${near})`], ['a remark', `await new Promise((r) => setTimeout(r, 4000)); void __a.remark('${files[2]}', ${near})`], ['a sting', `await new Promise((r) => setTimeout(r, 4000)); __a.sting('hobb_turn')`]]) {
+    for (const [what, code] of [['a line', `__a.speak('${files[0]}')`], ['a call', `__a.speak(null); await new Promise((r) => setTimeout(r, 800)); void __a.call('${files[1]}', ${near})`], ['a remark', `await new Promise((r) => setTimeout(r, 4000)); void __a.remark('${files[2]}', ${near})`], ['a sting', `await new Promise((r) => setTimeout(r, 4000)); __bc.game.sound.setVolumes(1, 1, 1, 1); __a.sting('hobb_turn')`]]) {
       const n = await loud(code);
       say(n > Math.max(0.01, rest * 3), `${what} is heard: ${n}, at rest ${rest}`);
     }
+    // the recorded music, which is what the one context is for: its pieces follow one another, and are heard
+    await sleep(7000);
+    await P.eval(`(() => { __pieces.length = 0; __a.music('explore', 0); })()`);
+    await sleep(14000);
+    const tune = await loud('1'), pieces = JSON.parse(await P.eval('JSON.stringify(__pieces)'));
+    say(tune > 0.01 && tune > rest * 2 && pieces.length >= 3 && pieces.every((m) => m > 0.001), `the recorded music is heard: ${tune}, at rest ${rest}; its pieces, by their loudest: ${pieces.join(' ')}`);
     lines();
   },
   async storage() {

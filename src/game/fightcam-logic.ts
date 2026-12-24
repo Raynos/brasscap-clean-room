@@ -51,14 +51,30 @@ export function turnBy(off: number, quiet: number, dt: number, mouse = false): n
 
 /** Walked away from: further round than this from the way the stick points, radians. */
 const AWAY = 1.2;
+/** With a mouse to look with, or on a train, where the way is one way, the way held is theirs: only a foe about ahead of it turns the view. */
+export const HELD = 0.6;
 /**
  * Are they going away from the foe, or past him? Then the view is let be. The way the view looks is the way they
  * walk: turned to the coyote at their heels, somebody who only held W ran in a ring round it, and never got away.
  * `x`, `y`: the stick (x to the right). `off`: the foe's bearing from the middle of the picture.
  */
-export function leaving(x: number, y: number, off: number): boolean {
-  return Math.hypot(x, y) > 0.3 && Math.abs(wrap(off - Math.atan2(-x, y))) > AWAY;
+export function leaving(x: number, y: number, off: number, away: number = AWAY): boolean {
+  return Math.hypot(x, y) > 0.3 && Math.abs(wrap(off - Math.atan2(-x, y))) > away;
 }
+
+/**
+ * On another floor than his: `up` metres above or under him and `d` away. Up on a boxcar's roof, the man left down on the
+ * flatcar is no fight, and in a new game's first seconds the view went half round to him, so that forward led back to the
+ * tail. (A slope is no floor: it rises with the way there.)
+ */
+export function otherFloor(up: number, d: number): boolean {
+  return Math.abs(up) > Math.max(1.9, d * 0.8);
+}
+
+/** The same on a train, where a car's roof is a floor however far along it he stands. */
+export const ROOF = 1.6;
+/** And one further off than this on a train is on a car of his own, and no fight till he comes or strikes. */
+export const CAR = 6;
 
 /** Extra boom and lift for a foe this tall and this wide (a man is about 1.8 by 0.4). */
 export function frameFor(height: number, radius: number, dist: number): { back: number; up: number } {

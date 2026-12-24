@@ -1,10 +1,10 @@
 // The section 4 checks that need the drawn game, on the frame clock of
 // lib/clock.js. Keeps .shots/checks/live.json, a key a check.
-//   node docs/v3/checks/live.mjs [hud|talk|fights|near|bosses|queen|console ...] [--screen=phone]
+//   node docs/v3/checks/live.mjs [hud|talk|fights ...] [--screen=phone]
 //   node docs/v3/checks/live.mjs talk --require-talk   # all 262 or more valid approaches must offer Talk
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HERE, launch, load, sleep } from './lib/chrome.mjs';
+import { HERE, known, launch, load, sleep } from './lib/chrome.mjs';
 
 const ROOT = join(HERE, '../../../..');
 const OUT = join(ROOT, '.shots/checks');
@@ -13,6 +13,7 @@ const FILE = join(OUT, 'live.json');
 const args = process.argv.slice(2);
 const want = args.filter((a) => !a.startsWith('--'));
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d;
+known(want, ['hud', 'talk', 'fights']);
 const on = (id) => !want.length || want.includes(id);
 const put = (id, v) => { const all = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}; all[id] = v; writeFileSync(FILE, JSON.stringify(all, null, 1)); console.log(`${id} [load ${load()}]`, JSON.stringify(v).slice(0, 2400)); };
 const KIT = readFileSync(join(HERE, 'kit.js'), 'utf8');
@@ -86,6 +87,7 @@ try {
       return JSON.stringify(out);
     })()`);
     const result = JSON.parse(r);
+    if (!result.tries) throw new Error('nobody could be walked up to: nothing was tried');
     put('talk', result);
     await P.done();
     if (args.includes('--require-talk') && (!result.mareThere || result.tries < 262 || result.talk !== result.tries))
@@ -138,6 +140,7 @@ try {
       console.log(J(rows.at(-1)));
     }
     const f = rows.filter((r) => !r.none);
+    if (!f.length) throw new Error(`no fight came about at any of ${rows.length} camps (${screen})`);
     const sum = (q) => f.reduce((a, r) => a + r[q], 0);
     put(`fights_${screen}_${thumb ? 'thumb' : 'still'}`, { fights: f.length, under95: f.filter((r) => r.both < 0.95).length, least: Math.min(...f.map((r) => r.both)), mean: +(f.reduce((a, r) => a + r.both * r.looks, 0) / sum('looks')).toFixed(3), blows: sum('blows'), unwarned: sum('unwarned'), near15: sum('near15'), nearLooks: sum('nearLooks'), nearWorst: Math.max(...f.map((r) => r.nearWorst)), rows });
     await P.done();

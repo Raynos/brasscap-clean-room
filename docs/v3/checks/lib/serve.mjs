@@ -1,6 +1,7 @@
 // Serves the built game, and the worktree's .shots (the bot's map), on the
 // judge's port. Counts what each page load asks for: GET /__count gives [path,
 // bytes, when it was asked for (ms)], POST resets. GET /__dist: the folder served.
+// GET /__build: that and the build's name, which every check prints (build() in chrome.mjs).
 // `?probe` on the page puts lib/meter.js and lib/probe.js in front of the game,
 // for a browser this folder cannot drive (Safari in the iPhone simulator); what
 // they post to /__log is kept in .shots/checks/probe.jsonl.
@@ -37,6 +38,12 @@ createServer((q, r) => {
     return;
   }
   if (u === '/__dist') { r.end(DIST); return; }
+  if (u === '/__build') { // (which build this is: tools/build-name.ts wrote it into the folder)
+    const f = join(DIST, 'build.txt');
+    r.writeHead(200, { 'content-type': 'application/json' });
+    r.end(JSON.stringify({ dist: DIST, name: existsSync(f) ? readFileSync(f, 'utf8').trim() : null }));
+    return;
+  }
   if (u === '/__log') {
     let s = '';
     q.on('data', (d) => (s += d));

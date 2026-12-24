@@ -66,6 +66,7 @@ describe('DESIGN.md coverage', () => {
 
   it('has every NPC from the people table', () => {
     const ids = ticks(section('## People', '## Enemies'));
+    expect(ids.length).toBeGreaterThan(10);
     const have = new Set(NPCS.map((n) => n.id));
     expect(ids.filter((id) => !have.has(id))).toEqual([]);
   });

@@ -6,9 +6,11 @@ import { rideLocksAsset } from './tools/ride-locks.ts';
 import { ridePacks } from './tools/ride-packs.ts';
 import { checkFiles } from './tools/check-files.ts';
 import { shareCard } from './tools/share-tags.ts';
+import { Honest } from './tools/honest-tests.ts';
+import { sayBuild } from './tools/build-name.ts';
 
 export default defineConfig({
-  plugins: [rapierAsset(), ridePacks(), rideGround(), rideLocksAsset(), rideGangAsset(), shareCard(), {
+  plugins: [rapierAsset(), ridePacks(), rideGround(), rideLocksAsset(), rideGangAsset(), shareCard(), sayBuild(), {
     name: 'check-manifest-files',
     apply: 'build',
     configResolved(config) { checkFiles(config.publicDir); },
@@ -33,5 +35,11 @@ export default defineConfig({
   build: { target: 'es2022', chunkSizeWarningLimit: 4000 },
   // how long a test may hang, not how fast it must be: whole-world tests take
   // minutes when many builds share one machine
-  test: { testTimeout: 300_000, hookTimeout: 900_000 },
+  test: {
+    testTimeout: 300_000, hookTimeout: 900_000,
+    // (none may pass without having looked: tools/honest-tests.ts)
+    expect: { requireAssertions: true },
+    globalSetup: './tools/honest-tests.ts',
+    reporters: ['default', ...(process.env.CI ? ['github-actions'] : []), new Honest()],
+  },
 });

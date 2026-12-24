@@ -77,7 +77,7 @@ try {
     const tag = name + (SCREEN === 'phone' ? '' : '_' + SCREEN) + (GEAR === 'right' ? '' : '_' + GEAR) + (PERSON ? '_person' : '');
     const P = await B.page({ screen: SCREEN, first: NODRAW || (SPEED ? FRAMES : '') });
     try {
-      await P.open(`play&bosses=all&opening=none&lvl=${F.lvl}&gear${gear}`);
+      await P.open(`play${args.includes('--shipped') ? '' : '&bosses=all'}&opening=none&lvl=${F.lvl}&gear${gear}`);
       await P.eval(KIT);
       await P.eval(STORY);
       await P.eval(`(() => { const g = __bc.game; ${F.story ? `__story('${F.story}', true); for (let i = 0; i < ${F.steps ?? 0}; i++) g.rpg.quests.advance('${F.story}');` : ''} for (const f of ${JSON.stringify(F.flags ?? [])}) g.state.setFlag(f, 1); g.state.save.level = ${F.lvl}; g.state.revive(1); g.state.giveItem('tonic_small', 6); ${F.tonic ? `g.state.giveItem('${F.tonic}', 5);` : ''} window.__D = { t0: 0, T: 0, wait: 0, longest: 0, waitAt: '', dead: false, deaths: 0, min: 1, kinds: {}, up: 0, seen: 0, under: 0, shut: 0, hits: 0, dmg: [], falls: 0, waits: [], hp: [] }; return 1; })()`);
@@ -224,6 +224,7 @@ try {
           const walk = async (x, z, secs, near) => { for (let i = 0; i < secs * 10 && Math.hypot(x - p.x, z - p.z) > near; i++) { await __jc.step(6, { draw: 4, each: () => { const y = g.cam.yaw, dx = x - p.x, dz = z - p.z, n = Math.hypot(dx, dz) || 1; inj.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); } }); } inj.move(0, 0); tr.push([p.x, p.y, p.z].map((v) => +v.toFixed(2)).join(' ')); };
           await walk(85, 338.2, 8, 0.6); await walk(89.6, 337.6, 8, 0.6); await walk(89.6, 335.6, 6, 0.5);
           await walk(87.5, 335.5, 3, 0.3); shut.push(+p.x.toFixed(2));
+          await walk(89.6, 336.6, 4, 0.4); await walk(89.6, 335.6, 4, 0.4);
           const it = g.rpg.interact.get('wen_cage'), reach = it ? +Math.hypot(it.pos.x - p.x, it.pos.z - p.z).toFixed(2) : null, on = it?.enabled?.() ?? null;
           for (let i = 0; i < 4 && q().state === 'active' && q().objective === from; i++) { inj.tap('interact'); await __jc.step(60, { draw: 4 }); }
           return { from, walked: tr, doorHeldAt: shut[0], reach, on, after: [q().state, q().objective] };

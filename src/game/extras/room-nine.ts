@@ -216,8 +216,12 @@ export function roomNine(m: MeshBuilder, has: { bed: boolean; wall: boolean; tak
   m.pop();
 }
 
-/** The bank's front window has a line of gilt on it for whoever has a tenth: in the bank's frame, `wide` the pane's width. */
+/**
+ * The bank's front windows say who has a tenth of it: gilt on a band of black, as a sign painter does it, for a lamplit room
+ * behind gold letters ate them. In the lower sash, clear of the blind and of the rail. From the middle of the pane, over the floor.
+ */
 export function onTheGlass(m: MeshBuilder): void {
-  for (const [w, y, tall] of [['The Drifter', 0.13, 0.115], ['one tenth', -0.05, 0.075]] as const) lettered(m, w, 0, y, 0, { tall, col: 0xf2c24a, most: 0.86 });
-  slab(m, 0, 0.065, 0.001, 0.5, 0.008, 0.002, 0xf2c24a, 'Z', 0.7);
+  slab(m, 0, 1.22, 0, 1.28, 0.44, 0.006, 0x0d1512, 'xXyYZ', 0.5);
+  for (const y of [1.025, 1.415]) slab(m, 0, y, 0.005, 1.2, 0.012, 0.002, 0xf2c24a, 'Z', 0.7);
+  for (const [w, y, tall] of [['The Drifter', 1.205, 0.17], ['one tenth', 1.06, 0.095]] as const) lettered(m, w, 0, y, 0.007, { tall, col: 0xf2c24a, most: 1.16 });
 }

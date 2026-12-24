@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUPS_PLATFORM, Physics, QUERY_LENS } from '../physics/physics';
 import { KNEE, atmo } from '../render/atmosphere';
+import { COUNT } from '../story/roll';
+import { getScene } from '../story/scenes';
 import { buildCaboose, buildFlatcar, type VehicleModel } from '../world/props/rolling';
 import { buildCreature, type Wyrm } from '../chars/creatures';
 import { Dresser } from '../world/dress';
@@ -344,6 +346,20 @@ describe('what he stands on stays in the picture', () => {
       await stand(tilted(pitch), [3, top(pitch, 4), 4]);
       for (const z of [-2, 1, 4, 7]) expect(Math.abs(over(3, top(pitch, z), z)), `pitch ${pitch}, z ${z}`).toBeLessThan(KNEE * 0.6);
     }
+  });
+
+  it('in a scene, the floor the lens looks along: the platform under the eleven lamps, on either screen', async () => {
+    const boards = 1.18; // (sets/count.ts: 1.15 and a little)
+    const four = getScene('count')!.shots.find((s) => s.t === COUNT.four)!;
+    for (const laid of [four.laid!, { ...four.laid!, ...four.tall?.laid }])
+      for (const [from, look] of [[laid.from, laid.look], [laid.to ?? laid.from, laid.lookTo ?? laid.look]] as const) {
+        const cam = await stand(tilted(0), [3, 10.05, 4]);
+        const v = (p: readonly number[]) => new THREE.Vector3(p[0], p[1], p[2]);
+        cam.director.ask('scene', { rank: 'scene', from: v(from), subject: v(look), fixed: true, whole: true });
+        const pl = new Player(await Physics.create(), new THREE.Scene());
+        for (let i = 0; i < 3; i++) cam.update(1 / 60, pl);
+        for (const z of [-1, -3, -6]) expect(over(-4, boards, z)).toBeLessThan(KNEE);
+      }
   });
 
   it('a wall at his side does not tilt it', async () => {

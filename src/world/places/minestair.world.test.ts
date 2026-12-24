@@ -34,6 +34,8 @@ describe.skipIf(!hasBake())('the stair to the drain level', () => {
   it('nobody who runs at the side of a flight goes over it', () => {
     const body = footRunner(w.physics);
     const fell: string[] = [];
+    // (whoever is stuck where he is put falls off nothing: from every start he got somewhere)
+    const went = new Map<string, number>();
     for (let i = 0; i < FLIGHTS; i++)
       for (const t of [0.06, 0.2, 0.4, 0.6, 0.8, 0.94])
         for (const lean of [-0.6, 0, 0.6])
@@ -51,9 +53,12 @@ describe.skipIf(!hasBake())('the stair to the drain level', () => {
               drop = Math.max(drop, last - body.pos.y);
               if (f % 10 === 9) last = body.pos.y;
             }
+            const from = `flight ${i} at ${t}`;
+            went.set(from, Math.max(went.get(from) ?? 0, Math.hypot(body.pos.x - p.x, body.pos.z - p.z)));
             if (drop > 1.3) fell.push(`flight ${i} at ${t}, yaw ${yaw.toFixed(2)}: from ${y0.toFixed(1)} to ${body.pos.y.toFixed(1)}`);
           }
     expect(fell).toEqual([]);
+    expect([...went].filter(([, d]) => d < 0.5)).toEqual([]);
   }, 300_000);
 
   it('one can walk it from the river to the top, and down again', () => {

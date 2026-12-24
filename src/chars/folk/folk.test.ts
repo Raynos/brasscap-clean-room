@@ -118,9 +118,12 @@ describe('the people that ship', () => {
   });
 
   it.each(ids)('%s, if a hat can come off, wears the whole of it on the hat bone at every distance', async (id) => {
+    // (where the hat sits is written once, in the first file: the close one has none, and was passed over here for it)
+    const { hat } = (await unpack(bin(`${id}.bin`))).info;
     for (const file of [`${id}.bin`, `${id}.near.bin`]) {
       const { info: i, data } = await unpack(bin(file));
-      if (!i.hat) continue;
+      // (nobody has a hat in a piece of its own and no bone to take it off by)
+      if (!hat) { expect(Object.keys(i.pieces).filter((k) => k.endsWith('.hat')), file).toEqual([]); continue; }
       for (const [name, p] of Object.entries(i.pieces)) {
         const [B4, W4, P] = [view(data, p.attributes.skinIndex!), view(data, p.attributes.skinWeight!), floats(data, p.attributes.position!)];
         const [b, w, q] = [p.attributes.skinIndex!.size, p.attributes.skinWeight!.size, p.attributes.position!.size];
@@ -137,22 +140,24 @@ describe('the people that ship', () => {
           low = Math.min(low, P[k * q + 1]!);
           high = Math.max(high, P[k * q + 1]!);
         }
-        const at = `${file} ${name}: ${on} points, ${low.toFixed(3)} to ${high.toFixed(3)} m, bone at ${i.hat[1]}`;
+        const at = `${file} ${name}: ${on} points, ${low.toFixed(3)} to ${high.toFixed(3)} m, bone at ${hat[1]}`;
         // (hair and flesh stay on the head; whoever can change clothes has the hat apart from the rest)
         const apart = Object.keys(i.pieces).some((k) => k.endsWith('.hat'));
         if (/flesh|hair/.test(name) || (apart && !name.endsWith('.hat'))) expect(on, at).toBe(0);
         else {
           expect(on, at).toBeGreaterThan(20);
           expect(shared, at).toBe(0);
-          expect(low, at).toBeLessThan(i.hat[1]);
-          expect(high, at).toBeGreaterThan(i.hat[1]);
+          expect(low, at).toBeLessThan(hat[1]);
+          expect(high, at).toBeGreaterThan(hat[1]);
         }
       }
     }
   });
 
   it('have pictures a phone can take as they are', () => {
-    for (const f of readdirSync(dir).filter((x) => x.endsWith('.ktx2'))) {
+    const pictures = readdirSync(dir).filter((x) => x.endsWith('.ktx2'));
+    expect(pictures.length).toBeGreaterThanOrEqual(ids.length);
+    for (const f of pictures) {
       const b = gunzipSync(readFileSync(`${dir}/${f}`));
       const t = blocks(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, false);
       expect(t.mipmaps.length, f).toBeGreaterThan(8);

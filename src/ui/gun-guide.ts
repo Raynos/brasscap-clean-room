@@ -24,8 +24,14 @@ export class LegTurn {
  * nearest bend in the walk can be hidden behind the station wall. */
 export function openingTurn(yaw: number, carYaw?: number, step?: number, aim?: Aim, x = 0, z = 0): number | undefined {
   if (carYaw !== undefined) return yaw - carYaw;
-  if (step !== 2 || !aim || aim.remaining < 2.5) return;
+  // (the ride down to the lift, and the walk up Main Street to the sheriff, and to her)
+  if ((step !== 2 && step !== 4 && step !== 5) || !aim || aim.remaining < 2.5) return;
   return yaw - Math.atan2(aim.x - x, aim.z - z);
+}
+
+/** How far round from the middle of the picture the way on lies; nothing when one stands at it. */
+export function pointing(yaw: number, aim: Aim | undefined, x: number, z: number): number | undefined {
+  return aim && aim.remaining >= 2.5 ? yaw - Math.atan2(aim.x - x, aim.z - z) : undefined;
 }
 
 export function bearing(dx: number, dz: number, yaw: number, range = Math.hypot(dx, dz)) {

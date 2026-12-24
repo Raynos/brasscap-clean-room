@@ -10,10 +10,10 @@
 //     [--trace]       what the page's main thread does outside its script: style, layout, paint, GC
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 const PORT = process.env.JUDGE_PORT ?? '5310';
 process.env.JUDGE_URL = `http://127.0.0.1:${PORT}/`;
-const { HERE, launch, load, sleep, SCREENS } = await import('./lib/chrome.mjs');
+const { HERE, build, launch, load, sleep, SCREENS } = await import('./lib/chrome.mjs');
 // (script time does not depend on the size: small windows leave the chip to whoever measures it)
 SCREENS.small = { w: 480, h: 300, dpr: 1, touch: false };
 SCREENS.phone1 = { w: 402, h: 874, dpr: 1, touch: true };
@@ -24,6 +24,7 @@ const has = (n) => process.argv.some((a) => a === `--${n}` || a.startsWith(`--${
 const secs = Number(opt('secs', 4)), NAMES = Number(opt('names', 30));
 const pick = (xs, k) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(k * s.length))].toFixed(1) : '-'; };
 const SPOTS = { stand: [228, 72, 0], walk: [228, 72, 0], ride: [228, 60, 0], fight: [228, 72, 0], needles: [400, 64, 0.4], ranch: [146, 236, 1.6], away: [330, 60, 1.2] };
+for (const what of opt('do', 'stand').split(',')) if (!SPOTS[what]) throw new Error(`no such place: ${what} (${Object.keys(SPOTS).join(', ')})`);
 const METER = `(() => { const raf = requestAnimationFrame.bind(window); window.__f = []; let last = 0; window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); const b = performance.now(); if (b - a > 0.3) { __f.push([a - last, b - a]); last = a; } }); })();`;
 
 const short = (u) => u.split('/').pop().split('?')[0].replace(/-[\w-]{8}\.js$/, '');
@@ -56,11 +57,12 @@ const worker = (pid) => {
 };
 const dists = opt('dists', 'dist').split(',');
 const B = await launch({ flags: has('uncapped') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [] });
-console.log(`load ${load()}`);
 try {
   for (let t = 0; t < Number(opt('times', 1)); t++) for (const dist of dists) {
     const srv = spawn(process.execPath, [join(HERE, 'serve.mjs')], { env: { ...process.env, JUDGE_PORT: PORT, JUDGE_DIST: dist }, stdio: ['ignore', 'pipe', 'inherit'] });
-    await new Promise((ok) => srv.stdout.once('data', ok));
+    await new Promise((ok, bad) => { srv.stdout.once('data', ok); srv.once('exit', () => bad(new Error(`${dist} could not be served on ${PORT}: is something else there?`))); });
+    if ((await build()).dist !== resolve(HERE, '../../../..', dist)) throw new Error(`what is served on ${PORT} is not ${dist}`);
+    console.log(`load ${load()}`);
     const P = await B.page({ screen: opt('screen', 'small'), clock: false, slow: has('settle') ? 1 : Number(opt('slow', 1)), before: METER });
     try {
       // (the processor's own time for this thread: a crowded machine makes a frame longer, not this)
@@ -78,7 +80,7 @@ try {
       const pid = renderers().sort((a, b) => b.t - (then.get(b.pid) ?? 0) - a.t + (then.get(a.pid) ?? 0))[0]?.pid;
       const work = pid ? worker(pid) : null;
       for (const what of opt('do', 'stand,walk,ride,fight').split(',')) {
-        const [x, z, yaw] = SPOTS[what] ?? SPOTS.stand;
+        const [x, z, yaw] = SPOTS[what];
         const place = () => P.eval(`(() => { const g = __bc.game; __bc.input.inject.move(0, 0); if (g.horse.mounted) g.horse.leapFrom(); g.player.mode = 'move'; g.player.teleport(${x}, g.terrain.heightAt(${x}, ${z}) + 0.2, ${z}, ${yaw}, true); g.cam.yaw = ${yaw}; g.cam.pitch = -0.08; return 1; })()`);
         const ways = opt('ab', '').split('|');
         await place();
@@ -90,7 +92,7 @@ try {
           await P.eval(`(async () => { const g = __bc.game, p = g.player.pos; g.horse.warp(p.x + 1.4, p.y, p.z, ${yaw}); for (let i = 0; i < 12 && !g.horse.mounted; i++) { await new Promise((r) => setTimeout(r, 300)); if (!g.horse.mounted) __bc.input.inject.tap('mount'); } __bc.input.inject.move(0, 1); return 1; })()`);
           await sleep(1500);
         }
-        if (what === 'fight') await P.eval(`(() => { const g = __bc.game, p = g.player.pos; const id = g.mobs.list.find((m) => !m.dead && Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < 60)?.def.id ?? 'gang_cutthroat'; for (let i = 0; i < 4; i++) { const m = g.mobs.spawn(id, p.x + Math.sin(i - 1) * 5, p.y, p.z + Math.cos(i - 1) * 5); m && g.mobs.alert(m, 1); } clearInterval(window.__hit); window.__hit = setInterval(() => __bc.input.inject.tap('attack'), 450); return id; })()`).then((id) => console.log('  against', id));
+        if (what === 'fight') await P.eval(`(() => { const g = __bc.game, p = g.player.pos; const id = g.mobs.list.find((m) => !m.dead && Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < 60)?.def.id ?? 'gang_cutthroat'; for (let i = 0; i < 4; i++) { const m = g.mobs.spawn(id, p.x + Math.sin(i - 1) * 5, p.y, p.z + Math.cos(i - 1) * 5); m && g.mobs.alert(m, 1); } clearInterval(window.__hit); window.__hit = setInterval(() => __bc.input.inject.tap('attack'), 450); return id; })()`).then(async (id) => { console.log('  against', id); if (!(await P.eval('__bc.game.mobs.list.filter((m) => !m.dead && m.aggro).length'))) throw new Error('no number for fight: nobody came to it'); });
         for (const way of ways.length > 1 ? [...ways, ...ways] : ['']) {
         if (way) { await P.eval(`${way}, 1`); await sleep(700); }
         if (what === 'walk') await walk();
@@ -104,6 +106,8 @@ try {
           await P.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline.invalidationTracking', 'v8.gc', 'disabled-by-default-v8.gc', '__metadata', 'toplevel', 'cc', 'gpu'], excludedCategories: ['*'] } });
           stopTrace = async () => { await P.send('Tracing.end'); await done; };
         }
+        await P.inPlay(what);
+        const from = await P.eval('[__bc.game.player.pos.x, __bc.game.player.pos.z]');
         await P.eval('__f.length = 0, 1');
         // Looked at in short stretches: one with a frame over 100 ms in it (a pipeline made while drawing, most times)
         // is left out of the processor's time, and said.
@@ -125,12 +129,18 @@ try {
         const cpu = has('names') ? (await P.send('Profiler.stop')).profile : null;
         const waste = has('waste') ? (await P.send('HeapProfiler.stopSampling')).profile : null;
         await stopTrace?.();
-        if (!f.length) { console.log(`${dist} ${what}: no frame of the game's ran; stopped by ${await P.eval('JSON.stringify([...(__bc.game.stops ?? [])]) + document.visibilityState + __bc.game.state.dead')}`); await P.shot(join(OUT, `script-stopped.jpg`), { px: 1 }); continue; }
+        if (!f.length) { console.log(`${dist} ${what}: no frame of the game's ran; stopped by ${await P.eval('JSON.stringify([...(__bc.game.stops ?? [])]) + document.visibilityState + __bc.game.state.dead')}`); await P.shot(join(OUT, `script-stopped.jpg`), { px: 1 }); process.exitCode = 1; continue; }
         const gap = f.map((v) => v[0]), js = f.map((v) => v[1]);
         const s = JSON.parse(await P.eval('JSON.stringify({ d: __bc.game.gfx.stat.draws, on: __bc.game.horse.mounted, mode: __bc.game.player.mode })'));
+        // (a number has the name of what he was doing: he has to have done it)
+        await P.inPlay(what);
+        const to = await P.eval('[__bc.game.player.pos.x, __bc.game.player.pos.z]'), gone = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        if (what === 'ride' && !s.on) throw new Error('no number for ride: he is not in the saddle');
+        if (/^(walk|ride)$/.test(what) && gone < secs) throw new Error(`no number for ${what}: he went ${gone.toFixed(1)} m in ${secs} s`);
         console.log(`${dist.replace(/.*dist-/, '').padEnd(8)} ${(what + (way ? ` ${way.slice(-14)}` : '')).padEnd(way ? 22 : 7)} script ${pick(js, 0.5)} / ${pick(js, 0.95)} / ${pick(js, 1)}   mean ${(js.reduce((a, b) => a + b, 0) / js.length).toFixed(2)}   gap ${pick(gap, 0.5)} / ${pick(gap, 0.95)} / ${pick(gap, 1)}   ${f.length} frames, ${gap.filter((v) => v > 100).length} over 100 ms, ${s.d} draws, ${s.mode}`);
-        const n = Math.max(1, sum.frames), each = (k) => ((sum.m[k] ?? 0) * 1000 / n).toFixed(2);
-        console.log(`${' '.repeat(9)}processor time a frame: script ${each('ScriptDuration')}, styles ${each('RecalcStyleDuration')}, layout ${each('LayoutDuration')}, all the thread does ${each('TaskDuration')}` + (work ? `; the page's process ${(sum.w[0] / 1e6 / n).toFixed(2)} million instructions, ${(sum.w[1] / 1e6 / n).toFixed(2)} million cycles` : '') + ` (${n} frames${left ? `; ${left} stretches with a long frame left out` : ''})`);
+        const n = sum.frames, each = (k) => ((sum.m[k] ?? 0) * 1000 / n).toFixed(2);
+        if (!n) { console.log(`${' '.repeat(9)}processor time a frame: NOT KNOWN, every stretch had a frame over 100 ms in it`); process.exitCode = 1; }
+        else console.log(`${' '.repeat(9)}processor time a frame: script ${each('ScriptDuration')}, styles ${each('RecalcStyleDuration')}, layout ${each('LayoutDuration')}, all the thread does ${each('TaskDuration')}` + (work ? `; the page's process ${(sum.w[0] / 1e6 / n).toFixed(2)} million instructions, ${(sum.w[1] / 1e6 / n).toFixed(2)} million cycles` : '') + ` (${n} frames${left ? `; ${left} stretches with a long frame left out` : ''})`);
         if (has('shots')) await P.shot(join(OUT, `script-${dist.replace(/\W/g, '_')}-${what}${way.replace(/\W/g, '')}.jpg`), { px: 1 });
         if (cpu) {
           const by = new Map(cpu.nodes.map((n) => [n.id, n])), t = new Map();

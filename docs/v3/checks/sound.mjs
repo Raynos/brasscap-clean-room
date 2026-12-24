@@ -51,6 +51,7 @@ try {
     await Q.nav('');
     await sleep(2000);
     const s = await Q.eval(`(async () => { const c = new AudioContext(); c.resume().catch(() => {}); await new Promise((ok) => setTimeout(ok, 700)); return c.state; })()`);
+    if (s !== 'suspended') process.exitCode = 1;
     line(`control: sound asked for with no tap is "${s}"${s === 'suspended' ? '' : '  <- the rule is OFF, the rest proves nothing'}`);
     await Q.close();
   }
@@ -65,6 +66,7 @@ try {
     const by = {};
     for (const r of rows) for (const c of r) (by[c.i] ??= []).push(c);
     const said = Object.entries(by).map(([i, cs]) => `context ${i}: ${[...new Set(cs.map((c) => c.state))].join('>')}, heard in ${cs.filter((c) => c.rms > 0.0005).length} of ${cs.length} looks (loudest ${Math.max(...cs.map((c) => c.rms))}), its clock ${cs[0].t}-${cs.at(-1).t}`);
+    if (what === 'in the game' && !rows.flat().some((c) => c.rms > 0.0005)) { process.exitCode = 1; line('  NOT HEARD: there is no sound in the game'); }
     line(`  ${what}, ${secs} s: ${said.join('; ') || 'no sound made'}`);
   };
   const log = async () => line('  log [ms, context, state]: ' + await P.eval(`JSON.stringify(__ear.log) + ' taps ' + JSON.stringify(__ear.taps.filter((t) => /touch/.test(t[0])).slice(-8))`));
@@ -92,6 +94,6 @@ try {
     await drawn();
     await listen('in the game', 12);
     await log();
-  }
+  } else { process.exitCode = 1; line('  NOT DONE: Continue is not offered'); }
   if (P.lines.length) line('console: ' + [...new Set(P.lines)].slice(0, 6).join(' | '));
 } finally { await b.close?.(); }

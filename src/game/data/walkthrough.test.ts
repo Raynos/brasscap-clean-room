@@ -927,6 +927,7 @@ describe('walkthrough: every side quest, activity and bounty', () => {
   it("does not post a main quest's bounty before the main quest takes it on (its kill would be spent early)", () => {
     const early: string[] = [];
     let w: Walk | null = null;
+    expect(RIDERS.size, 'main quests that bring a bounty').toBeGreaterThan(0);
     w = new Walk(newGame(), {
       seed: 3,
       beforeMain: (m) => {
@@ -973,6 +974,7 @@ describe('walkthrough: from a save of the V2 game', () => {
   const old: { run: string; after: string; text: string }[] = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/v2-saves.json.gz', import.meta.url))).toString());
 
   it('every one of them still finishes the story, and no quest already handed in is handed in again', () => {
+    expect(old.length).toBeGreaterThan(10);
     const bad: string[] = [];
     for (const [i, s] of old.entries()) {
       const save = load(s.text);

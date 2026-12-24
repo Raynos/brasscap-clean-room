@@ -221,8 +221,13 @@ describe('the scenes', () => {
     }
   });
 
-  it('frame everyone in them on a wide screen and on a phone held upright', () => {
-    for (const s of SCENES) {
+  // (The lens of nearly every shot is laid by hand now, and this stage has no places to lay it in: until 24 Dec 2026 nothing was
+  // shown here and nothing asked. So it is asked of the director's own framing, with the people of every scene. Whether a shot
+  // laid by hand has its people in the picture no test says: that takes eyes.)
+  it('would have everyone in the picture if the director framed them, on a wide screen and on a phone held upright', () => {
+    let asked = 0;
+    for (const own of SCENES) {
+      const s: SceneDef = { ...own, shots: own.shots.map((x) => ({ ...x, laid: undefined, focus: undefined, tall: x.tall && { ...x.tall, laid: undefined, focus: undefined } })) };
       for (const aspect of [16 / 9, 402 / 874]) {
         const g = new Fake();
         const at: Record<string, Vector3> = {};
@@ -241,9 +246,11 @@ describe('the scenes', () => {
           const shot = { ...s.shots[i]!, ...(aspect < 1 ? s.shots[i]!.tall : null) };
           const subs = shot.frame.map((m) => ({ at: at[m.split('+')[0]!]!.clone().setY(Number(m.split('+')[1] ?? 0)), r: shot.room ?? 0.35 }));
           if (shot.from) continue;
+          asked++;
           expect(fits(p.pose, subs, aspect), `${s.id} shot ${i} at ${aspect.toFixed(2)}`).toBe(true);
         }
       }
     }
+    expect(asked).toBeGreaterThan(SCENES.length);
   });
 });

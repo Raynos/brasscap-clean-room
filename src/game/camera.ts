@@ -241,6 +241,8 @@ export class CameraRig {
   filmed = false;
   /** The hands and guns before the eye (combat.ts gives them; they hang on the lens). */
   hands: THREE.Object3D | null = null;
+  /** And the empty cases out of them (spent.ts): in the air a hand from the lens they were as big as Lou's horse's head. */
+  brass: { unseen: boolean } | null = null;
   private time = 0;
   private eyeY = 1.66;
   readonly forward = new THREE.Vector3(0, 0, 1);
@@ -645,6 +647,7 @@ export class CameraRig {
     else if (this.shotW < 0.5) this.filmed = false;
     // (here, after the guns have had their turn: a shot begins on a cut, and they hung in its first pictures)
     if (this.filmed && this.hands) this.hands.visible = false;
+    if (this.brass) this.brass.unseen = this.filmed;
     const inEyes = this.filmed ? 0 : e;
     const set = this.shotW > 0;
     if (set) {
@@ -693,7 +696,9 @@ export class CameraRig {
       dir.judgeArm(dt, _look, fov, p, e < 0.5 && player.mode !== 'dead');
     }
     // (what he stands on stays in the picture; in a set shot, what whoever it is of stands on, or the lens if that is lower)
-    if (shot) atmo.uLensFoot.value.set(0, 0, Math.min(last.at.y, cam.position.y) - 1.5);
+    // (laid out by hand it may look along a floor, lower than a chest is: over the lanterns of the dead the platform's own
+    // boards were left out of the picture, a strip as wide as a body and as long as the look, and the dark under them seen)
+    if (shot) atmo.uLensFoot.value.set(0, 0, Math.min(last.at.y, cam.position.y) - (whole ? 0.75 : 1.5));
     else this.footing(dt, player);
     dir.fades(dt);
 

@@ -60,6 +60,8 @@ describe.skipIf(!hasBake())('the stair to the Mission Gate', () => {
     const fell: string[] = [];
     const body = footRunner(w.physics);
     const mid = way(0);
+    // (whoever is stuck where he is put falls off nothing: from every start he got somewhere)
+    const stuck: string[] = [];
     for (let n = 1; n < 7; n++)
       for (const t of [0.25, 0.75])
         for (const turn of [-1, 1]) {
@@ -71,10 +73,12 @@ describe.skipIf(!hasBake())('the stair to the Mission Gate', () => {
           for (let f = 0; f < 150; f++) body.frame(1 / 60, yaw, true);
           // (down its own steps, along a side or by the lower flight, is no fall)
           const q = body.pos;
+          if (Math.hypot(q.x - x, q.z - z) < 0.3) stuck.push(`${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`);
           const on = (q.x > mid[1]!.x - 3.4 && q.x < mid[4]!.x + 1.8 && Math.abs(q.z - GZ) < 1.9) || (Math.abs(q.x - mid[4]!.x) < 1.7 && q.z > GZ) || q.z > mid[7]!.z;
           if (!on && q.y < y - 1.4) fell.push(`from ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)} to ${body.pos.x.toFixed(1)}, ${body.pos.y.toFixed(1)}, ${body.pos.z.toFixed(1)}`);
         }
     expect(fell).toEqual([]);
+    expect(stuck).toEqual([]);
   }, 300_000);
 
   it('nobody walks off the trail up the butte, on to the ledge that has no way back', () => {
@@ -83,6 +87,7 @@ describe.skipIf(!hasBake())('the stair to the Mission Gate', () => {
     // (its corners, in the middle of the way)
     for (const [x, y, z] of [[77, 287.7, 253], [75, 288.9, 251], [73, 290.3, 248], [72, 290.9, 244], [70.5, 291.8, 231], [71, 293.7, 227], [71.5, 294.8, 224], [73, 296, 222], [98, 307.4, 213]] as const) {
       w.physics.ensureTerrain({ x, y, z });
+      let went = 0;
       for (let a = 0; a < 16; a++) {
         body.place(x, y + 0.2, z, 0);
         // (down the trail itself is no fall: only what is under the last ground he stood on)
@@ -91,8 +96,10 @@ describe.skipIf(!hasBake())('the stair to the Mission Gate', () => {
           body.frame(1 / 60, (a * Math.PI) / 8, true);
           if (body.player.grounded) stood = body.pos.y;
         }
+        went = Math.max(went, Math.hypot(body.pos.x - x, body.pos.z - z));
         if (body.pos.y <= stood - 3) fell.push(`from ${x}, ${y}, ${z}, heading ${a} of 16, to ${body.pos.x.toFixed(1)}, ${body.pos.y.toFixed(1)}, ${body.pos.z.toFixed(1)}`);
       }
+      expect(went, `from ${x}, ${y}, ${z} he gets nowhere`).toBeGreaterThan(1);
     }
     expect(fell).toEqual([]);
   }, 300_000);

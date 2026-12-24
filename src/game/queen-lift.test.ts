@@ -242,6 +242,7 @@ describe('she takes the coach', () => {
     h.q.mob!.hp = Math.ceil(0.31 * h.q.mob!.maxHp);
     h.q.lift.ring();
     h.until(() => h.stage.playing?.phase === 'hold', 20);
+    expect(h.stage.playing?.phase).toBe('hold');
     h.a.physics.world.free();
   }, 120_000);
 
@@ -249,6 +250,7 @@ describe('she takes the coach', () => {
     const h = await hunt(4, 0);
     h.until(() => h.q.lift.state === 'held', 60);
     h.until(() => h.q.lift.rung, LIFT.help * 4 + 20);
+    expect(h.q.lift.rung).toBeTruthy();
     h.a.physics.world.free();
   }, 180_000);
 

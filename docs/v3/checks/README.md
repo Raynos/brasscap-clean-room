@@ -37,6 +37,15 @@ written in `../build/judge/`. Bake and build first, then serve the build:
 kept as JSON in `.shots/checks/`, pictures beside them. `--screen=phone` or
 `--screen=desktop` picks one screen.
 
+- **The first line is the build**: the commit, what was changed and not
+  committed, when it was built, and the folder. A number without that line is
+  of nobody knows what. Say where the game is served with `JUDGE_URL`: without
+  it, a build that is not this checkout's is refused (port 5310 is often
+  somebody else's).
+- **No number when he was not in play** (`P.inPlay(what, { at })`): at the
+  title, dead, stopped, in a menu, or 25 m from the spot, it stops and ends 1.
+- **A part that did not come about ends 1**, and so does a name it does not
+  know. What each check could hide before is in `../build/honest-checks.md`.
 - **A clock of its own** (`lib/clock.js`). Every check but `phone.mjs` steps the
   page in exact sixtieths of a second, so a busy machine cannot change a result.
 - **Never a count on a page that runs free.** `step` refuses until the page is

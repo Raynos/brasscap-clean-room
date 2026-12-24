@@ -43,6 +43,8 @@ try {
   };
   if (screen === 'phone') for (const type of ['touchStart', 'touchEnd']) await P.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' ? [{ x: 200, y: 300 }] : [] });
   await sleep(9000);
+  await P.inPlay('the governor');
+  if (!(await P.eval('!!window.__gv'))) throw new Error('there is no governor in this game to look at');
   await say('as it is');
   if (part === 'steps') {
     await P.eval('__gv.player = false, 1'); // (the governor itself keeps still)

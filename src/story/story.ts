@@ -131,6 +131,9 @@ const SAID: Readonly<Record<string, readonly [string, string, number]>> = {
   '8.10': ['bess', 'mq08', 3], '12.32': ['crowe', 'mq12', 7], '12.33': ['crowe', 'mq12', 7],
 };
 
+/** The middle of Main Street, as far up it as the saloon and the sheriff's. */
+const UP_THE_STREET = { x: 228, z: 74 } as const;
+
 export class Story implements System, Stage {
   readonly boarding: Boarding;
   readonly page: StoryPage;
@@ -1153,8 +1156,9 @@ export class Story implements System, Stage {
   /** From the first sight of them all at home until the credits have gone by, in the town: the way home is played (game/audiobridge.ts). */
   get homeward(): boolean {
     if (this.wantHome || (this.fading && this.next === 'homecoming') || this.director.scene?.id === 'homecoming' || this.director.scene?.id === 'credits') return true;
-    const at = this.strollAt;
-    return !!at && this.seen('homecoming') && !this.seen('credits') && Math.hypot(at.x - STROLL.street.x, at.z - STROLL.street.z) < STROLL.street.r;
+    // (where they stand, not where the walk was last counted from: that begins a moment after the scene, and into that moment fell the newspaper)
+    const at = this.g.player.pos;
+    return this.seen('homecoming') && !this.seen('credits') && Math.hypot(at.x - STROLL.street.x, at.z - STROLL.street.z) < STROLL.street.r;
   }
   private readonly strolls = { m: 0, s: 0 };
   private strollAt: { x: number; z: number } | null = null;
@@ -1184,6 +1188,9 @@ export class Story implements System, Stage {
 
   private async namePage(): Promise<void> {
     const g = this.g;
+    // (his talk ended on the undertaker's front, wherever they had come from to talk to him: "up the street" is what is seen past his page)
+    const { x, z } = g.player.pos;
+    if (this.step('mq01') === 4 && Math.hypot(x - UP_THE_STREET.x, z - UP_THE_STREET.z) < 60) g.cam.director.cutTo(Math.atan2(UP_THE_STREET.x - x, UP_THE_STREET.z - z), -0.04);
     this.sheet(true);
     const n = await this.page.book(this.name);
     g.state.setFlag('name', n);

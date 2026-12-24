@@ -275,9 +275,10 @@ export const SCENES: readonly SceneDef[] = [
     id: 'homecoming',
     length: HOMECOMING.end,
     shots: [
-      { t: 0, frame: ['you'], laid: { in: 'world', from: [226.8, 254.5, 115.7], look: [228.2, 251.4, 92], to: [227.4, 253.0, 114.2], lookTo: [228.4, 251.2, 90], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
+      // (over the flags at z 109 and the lanterns at z 103, all the way: from under them both hung across WELCOME HOME)
+      { t: 0, frame: ['you'], laid: { in: 'world', from: [226.8, 256.7, 116.2], look: [228.2, 251.8, 92], to: [227.4, 255.6, 113.8], lookTo: [228.4, 251.5, 90], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
       // (over the hats of the ring, down on the two pairs and the fiddler: from among them it ended on somebody's back)
-      { t: HOMECOMING.among, frame: ['you'], laid: { in: 'world', from: [226.7, 254.2, 107.4], look: [229.2, 250.9, 98.2], to: [227.3, 253.4, 104.9], lookTo: [229.4, 251, 97.6], ease: 'both', sway: 0.004 }, fov: 42, tall: { fov: 58 } },
+      { t: HOMECOMING.among, frame: ['you'], laid: { in: 'world', from: [226.7, 254.2, 107.4], look: [229.2, 250.9, 98.2], to: [227.3, 253.4, 104.9], lookTo: [229.4, 251, 97.6], ease: 'both', sway: 0.004 }, fov: 42, tall: { fov: 50, laid: { look: [229.2, 250.3, 98.2], lookTo: [229.4, 250.4, 97.6] } } }, // (tall: the name over the street whole or not at all)
     ],
   },
   // and when they have walked through it: the names, over the street from the roofs (sets/credits.ts)

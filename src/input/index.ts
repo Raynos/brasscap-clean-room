@@ -278,7 +278,10 @@ class InputImpl implements Input, Core {
       this.pendY = 0;
       this.touch.cancelGameplay();
       this.kbm.exitLock();
-    } else this.kbm.wantLock();
+    } else {
+      this.touch.resume();
+      this.kbm.wantLock();
+    }
   }
 
   attach(canvas: HTMLCanvasElement): void {

@@ -50,6 +50,7 @@ try {
       await P.send('Page.bringToFront');
       await P.eval(`(() => { __go(true); const g = __bc.game; g.player.mode = 'move'; g.player.teleport(${x}, g.terrain.heightAt(${x}, ${z}) + 0.2, ${z}, ${yaw}, true); g.cam.yaw = ${yaw}; g.cam.pitch = ${opt('pitch', -0.08)}; return 1; })()`);
       await sleep(2000);
+      await P.inPlay(pages[i][0], { at: [x, z] });
       await P.eval('__go(false), 1');
       await P.eval('__run(8)');
       console.log(`  there: ${pages[i][0]} ${took()} s`);
@@ -58,8 +59,10 @@ try {
       const P = pages[i][1];
       const a = chip(gpu), [js, all] = await P.eval(`__run(${opt('n', 30)})`);
       await sleep(40);
+      if (!(chip(gpu) > a)) throw new Error('no number: the chip has no clock for this browser');
       got[i].push({ chip: (chip(gpu) - a) / Number(opt('n', 30)), js, all });
     }
+    if (!got[0].length) throw new Error(`no round was begun within ${TILL} s: no number`);
     for (const [i, [name, P]] of pages.entries()) {
       const s = JSON.parse(await P.eval('JSON.stringify([__bc.game.gfx.stat, __bc.game.gfx.width, __bc.game.gfx.height])')), rs = got[i];
       const rel = rs.map((r, k) => r.chip / got[0][k].chip - 1);

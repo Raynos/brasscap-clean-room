@@ -85,7 +85,7 @@
   color: #fff2d2;
 }
 #ui.ph:not(.desktop) .tracker.rpg { min-height: 48px; }
-#ui:is(.ph,.desktop) .tracker.rpg[style*="--turn"] .q:first-child[data-q="mq01"]::before {
+#ui:is(.ph,.desktop) .tracker.rpg[style*="--turn"] .q:first-child::before {
   width: 15px; height: 17px; left: 4px; top: 6px;
   clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
   transform: rotate(var(--turn));

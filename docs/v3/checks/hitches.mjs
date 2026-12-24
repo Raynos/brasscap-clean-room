@@ -78,7 +78,7 @@ const sampler = (async () => {
 })();
 
 const B = await launch();
-const out = { base: BASE, load: load(), q: opt('q', ''), long: [], phases: {} };
+const out = { base: BASE, load: load(), q: opt('q', ''), long: [], phases: {}, missed: [] };
 try {
   const P = await B.page({ screen: opt('screen', 'mac'), clock: false, before: WATCH });
   const s = P.send;
@@ -133,6 +133,8 @@ try {
     await key('keyUp', 'KeyW');
     return (await see(x, z))[0];
   };
+  /** (a part that did not come about has no long frames in it: said at the end, and ends 1) */
+  const miss = (t) => { out.missed.push(t); say('NOT DONE: ' + t); };
   const say = (t) => console.log(`  ${((Date.now() - t0) / 1000).toFixed(1)} s  ${t}`);
   await P.eval('setInterval(() => { const g = __bc.game; g.state.save.hp = g.state.maxHp; }, 200), 1');
   // (render/firsts.ts says what was new to a pass and what it took)
@@ -157,10 +159,10 @@ try {
     await sleep(1500);
   }
   if (parts.includes('still')) { await phase('still'); await sleep(Number(opt('secs', 40)) * 1000); }
-  if (parts.includes('walk') && !has('jump')) { await phase('walk'); say(`${(await go(228, 40, 9)).toFixed(0)} m short of the street`); await go(228, 72, 7); await go(228, 92, 5); }
+  if (parts.includes('walk') && !has('jump')) { await phase('walk'); say(`${(await go(228, 40, 9)).toFixed(0)} m short of the street`); await go(228, 72, 7); const d = await go(228, 92, 5); if (d > 25) miss(`the walk: ${d.toFixed(0)} m short of its end`); }
   if (parts.includes('turn')) { await phase('turn'); for (const d of [1, 1, -1, 1]) { await move(-400 * d, 0, 160); await move(-400 * d, 0, 160); await sleep(250); } }
   if (parts.includes('panels')) {
-    for (const [n, k] of [['map', 'KeyM'], ['bags', 'KeyB']]) { await phase(n); await tap(k); await sleep(900); await tap(k); await sleep(500); }
+    for (const [n, k] of [['map', 'KeyM'], ['bags', 'KeyB']]) { await phase(n); await tap(k); await sleep(900); if ((await P.eval('__bc.game.rpg.panels.current')) !== n) miss(`${n}: it did not open`); await tap(k); await sleep(500); }
     await phase('shop');
     const at = await P.eval(`(() => { const n = __bc.game.rpg.npcs?.list?.filter((n) => n.def?.shop) ?? []; const p = __bc.game.player.pos; n.sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p)); return n[0] ? [n[0].pos.x, n[0].pos.z, n[0].def.shop, n[0].def.id] : null; })()`);
     if (at) {
@@ -173,7 +175,7 @@ try {
       await sleep(1000);
       await tap('Escape'); await sleep(400); await tap('Escape'); await sleep(500);
       if (await P.eval('__bc.game.paused')) { await tap('Escape'); await sleep(400); }
-    } else say('no shopkeeper found');
+    } else miss('the shop: no shopkeeper found');
   }
   if (parts.includes('ride')) {
     await phase('mare called');
@@ -183,6 +185,7 @@ try {
       await go(...h, 2, 1.8); await tap('KeyV'); await sleep(400);
     }
     say(`riding: ${await P.eval(`__bc.game.player.mode`)}`);
+    if ((await P.eval('__bc.game.player.mode')) !== 'ride') miss('the ride: he is not in the saddle');
     await phase('ride');
     await key('rawKeyDown', 'ShiftLeft');
     for (const [x, z, t] of [[232, 84, 4], [258, 86, 5], [286, 80, 4], [330, 62, 6], [380, 50, 6]]) await go(x, z, t, 6);
@@ -199,6 +202,7 @@ try {
     await tap('Digit2'); await sleep(300);
     for (let i = 0; i < 8; i++) { f = await foe(); if (f) await turn(f[1], 60); await click(); await sleep(260); }
     say(`foe ${f}`);
+    if (!f) miss('the fight: there is nobody');
     await phase('blade');
     await tap('Digit1');
     for (let i = 0; i < 6; i++) { f = await foe(); if (f && f[0] > 2.5) await go(f[2], f[3], 1.5, 2); await click(); await sleep(300); }
@@ -213,7 +217,7 @@ try {
   if (parts.includes('blast')) { await phase('dynamite'); await tap('KeyG', 300); await sleep(3200); await phase('skills'); await tap('KeyQ'); await sleep(900); await tap('KeyE'); await sleep(1200); await tap('KeyT'); await sleep(1000); }
   if (parts.includes('scene')) for (const id of opt('scene', 'ledger').split(',')) {
     await phase(`scene ${id}`);
-    await P.eval(`(() => { try { return __bc.game.story.play('${id}'); } catch { return false; } })()`); await sleep(3500);
+    await P.eval(`(() => { try { return __bc.game.story.play('${id}'); } catch { return false; } })()`).then((ok) => { if (!ok) miss(`the scene ${id}`); }); await sleep(3500);
     await P.eval(`(() => { const d = __bc.game.story.director; d.skip?.(); if (d.scene) d.cancel?.(); return 1; })()`); await sleep(800);
   }
   if (has('trace')) {
@@ -292,6 +296,7 @@ try {
   if (programs.length) console.log(`programs compiled for what was seen first in play (${programs.length}):\n   ` + programs.map((n) => `${(n[0] / 1000).toFixed(1)} s ${n[6]}: ${n[1]} ${n[2]} ${n[3]} ${n[4].toFixed(0)} ms`).join('\n   '));
   if (got.off !== undefined) console.log(`put off to a later frame: ${got.off}`);
   if (P.lines.length) console.log('console: ' + P.lines.slice(0, 6).join('\n         '));
+  if (out.missed.length) { console.log(`NOT DONE, so nothing above says it is smooth: ${out.missed.join('; ')}`); process.exitCode = 1; }
 } finally {
   sampling = false;
   await sampler;
