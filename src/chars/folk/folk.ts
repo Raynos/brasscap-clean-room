@@ -10,7 +10,7 @@ import type { HumanLook } from '../humanoid';
 import { castsDynamic } from '../../render/shadows';
 import { buildWeapon } from '../weapons';
 import { placeNow } from '../../render/places';
-import { Face, slackAt, Soft } from './face';
+import { Face, showFace, slackAt, Soft } from './face';
 import { changes, choice, joined, loadGear, sources, type GearFile, type Worn } from './gear';
 import { prepareGrain } from './grain';
 import { breather } from '../../world/round-normals';
@@ -492,17 +492,7 @@ export class Folk implements Humanoid {
       if (this.faceIn > 0) return;
       this.faceIn = Math.max(0, this.faceIn + (this.speaks ? 0.05 : tier.faceEvery));
     }
-    for (const s of this.softs[this.level]) s.set(f.w, f.yaw, f.pitch, slack, !this.pin && dt > 0 && this.facing < -0.5);
-    const { h } = this;
-    h.shut.value.set(f.w.blinkL ?? 0, f.w.blinkR ?? 0);
-    const open = (s: number, up: boolean) => {
-      const lid = this.file.info.lids[s]![up ? 0 : 1]![0]!;
-      const low = this.file.info.lids[s]![1]![0]!;
-      const b = (s ? f.w.blinkR : f.w.blinkL) ?? 0;
-      return up ? lid + (low - lid) * b - (f.w.lidsDown ?? 0) * 0.003 - (f.w.squint ?? 0) * 0.0008 + (f.w.wide ?? 0) * 0.0015 : low + (f.w.squint ?? 0) * 0.0018;
-    };
-    h.lids.value.set(open(0, true), open(0, false), open(1, true), open(1, false));
-    h.open.value = Math.min(1, Math.max(0, (f.w.jaw ?? 0) * (1 - 0.8 * (f.w.close ?? 0)) * 2.4 + (f.w.upperUp ?? 0) * 0.4 + (f.w.lowerDown ?? 0) * 0.4));
+    showFace(f, this.file.info, this.h, this.softs[this.level], slack, !this.pin && dt > 0 && this.facing < -0.5);
   }
 
   /** triangles and draws of the level on show */
@@ -513,6 +503,10 @@ export class Folk implements Humanoid {
 }
 
 export async function makeFolk(id: string, o: FolkOpts = {}): Promise<Folk> {
-  const [file] = await Promise.all([loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc'), undefined, o.ride), prepareGrain()]);
-  return new Folk(file, o);
+  return (await folkMaker(id, !!o.renderer?.hasFeature('texture-compression-astc'), o.ride))(o);
+}
+/** all that takes time in it: what comes back makes one of them, or several, at once */
+export async function folkMaker(id: string, astc: boolean, ride?: boolean): Promise<(o: FolkOpts) => Folk> {
+  const [file] = await Promise.all([loadFolk(id, astc, undefined, ride), prepareGrain()]);
+  return (o) => new Folk(file, o);
 }

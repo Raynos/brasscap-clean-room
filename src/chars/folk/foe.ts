@@ -463,6 +463,8 @@ export function loadGang(name: string, dir = people): Promise<Gang> {
       });
     }
     coming.set(name, p);
+    // (asked for again, it is fetched again)
+    p.catch(() => coming.delete(name));
   }
   return p;
 }

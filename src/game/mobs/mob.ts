@@ -855,6 +855,7 @@ export class Mob implements MobView {
     this.setState('idle');
     this.vel.set(0, 0, 0);
     this.waitingForEntrance = true;
+    this.body.dressNow?.();
     return () => { this.waitingForEntrance = false; };
   }
 

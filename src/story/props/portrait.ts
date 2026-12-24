@@ -4,8 +4,9 @@ import { B } from '../../chars/skeleton';
 
 /** The two old stage bodies have no facial rig. Shade the sockets under
  * the brim and move the lower jaw about its hinge while they speak.
- * Only vertices on this disposable actor's head are changed. */
-export function portrait(h: Humanoid) {
+ * Only vertices on this disposable actor's head are changed. (A body with a face of its own is left alone, and speaks with it.) */
+export function portrait(h: Humanoid): (open: number) => void {
+  if (h.update) return () => {};
   const { position: p, color, skinIndex } = h.mesh.geometry.attributes;
   const jaw: { i: number; y: number; z: number; amount: number }[] = [];
   for (let i = 0; i < p.count; i++) {
