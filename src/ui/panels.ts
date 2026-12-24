@@ -18,7 +18,8 @@ import { dailyNotice } from './notices';
 import { hintDevice } from './hint-device';
 import { PanelFocus } from './panel-focus';
 import { WantsPanel } from './wants-panel';
-import { inTrunk, stow, stowable, trunkRoom, unstow } from '../game/data/trunk';
+import { inOrder } from '../game/data/counter';
+import { inTrunk, stow, stowable, trunkRoom, trunkUsed, unstow } from '../game/data/trunk';
 import { GunGuide } from './gun-guide';
 import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
@@ -39,7 +40,7 @@ import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RAR
 import { sheets } from '../game/data/doors';
 import type { Conversation, IQuestLog, QuestView, Waypoint } from '../game/quests/types';
 import { armorReduction, weaponBaseHit, weaponDps } from '../game/rules/combat';
-import { slotsFor, type EquipSlot } from '../game/rules/inventory';
+import { roomless, slotsFor, type EquipSlot } from '../game/rules/inventory';
 import { levelColor, type LevelColor } from '../game/rules/leveling';
 import type { PlayerState } from '../game/rules/player-state';
 import { buy, sell, sellValue, shopStock } from '../game/rules/shop';
@@ -1807,19 +1808,17 @@ export class Panels {
     const st = this.deps.state;
     const bags = st.save.bags;
     if (this.selBag >= bags.length) this.selBag = -1;
-    let grid = '';
-    for (let i = 0; i < st.inv.capacity; i++) {
-      const s = bags[i];
-      const def = s ? getDef(s.id) : undefined;
-      if (s && def) {
-        grid += `<button type="button" class="slotb ${i === this.selBag ? 'on' : ''}" data-act="pick" data-arg="${i}" aria-label="${esc(def.name)}">${tile(def, { count: s.count, level: st.level })}</button>`;
-      } else grid += `<span class="slotb empty"><span class="it"></span></span>`;
-    }
-    for (let i = st.inv.capacity; i < bags.length; i++) {
-      const s = bags[i]!;
+    let [grid, small, n] = ['', '', 0];
+    bags.forEach((s, i) => {
       const def = getDef(s.id);
-      if (def) grid += `<button type="button" class="slotb over ${i === this.selBag ? 'on' : ''}" data-act="pick" data-arg="${i}">${tile(def, { count: s.count, level: st.level })}</button>`;
-    }
+      if (!def) return;
+      const free = roomless(s.id);
+      const cell = `<button type="button" class="slotb ${!free && n >= st.inv.capacity ? 'over' : ''} ${i === this.selBag ? 'on' : ''}" data-act="pick" data-arg="${i}" aria-label="${esc(def.name)}">${tile(def, { count: s.count, level: st.level })}</button>`;
+      if (free) small += cell;
+      else [grid, n] = [grid + cell, n + 1];
+    });
+    for (; n < st.inv.capacity; n++) grid += `<span class="slotb empty"><span class="it"></span></span>`;
+    if (small) grid += `<h5 class="pn-h">Takes no room</h5>${small}`;
     const used = st.inv.used;
     const cap = st.inv.capacity;
     const top = `<div class="bg-cap"><span class="lbl">Slots</span><b>${used}</b><span class="of">/ ${cap}</span><i class="bar"><i style="transform:scaleX(${Math.min(1, used / cap).toFixed(3)})"></i></i></div>${coin(
@@ -2600,7 +2599,7 @@ export class Panels {
     const can = !!s && (out || stowable(s.id));
     return this.split({
       cls: 'shop',
-      top: `<div class="bg-cap"><span class="lbl">Trunk</span><b>${inTrunk(st).length}</b><span class="of">/ ${trunkRoom(st)}</span></div><div class="bg-cap"><span class="lbl">Bags</span><b>${st.inv.used}</b><span class="of">/ ${st.inv.capacity}</span></div>`,
+      top: `<div class="bg-cap"><span class="lbl">Trunk</span><b>${trunkUsed(st)}</b><span class="of">/ ${trunkRoom(st)}</span></div><div class="bg-cap"><span class="lbl">Bags</span><b>${st.inv.used}</b><span class="of">/ ${st.inv.capacity}</span></div>`,
       list: `<div class="rows">${list}</div>`,
       detail: s && def ? this.itemCard(def, { count: s.count, compare: targetSlot(def, st) }) : '',
       key: s ? `t${this.shop.tab}${this.shop.sel}:${s.id}` : '',
@@ -2633,15 +2632,19 @@ export class Panels {
     const receipt = (n: number, unit: number) =>
       `<div class="receipt"><span>${n} × $${Math.abs(unit)}</span><b>$${st.money} → $${st.money + unit * n}</b></div>`;
     if (tab === 'buy') {
-      const stock = shopStock(this.shop.id, st.level, true, stageOf(st.save.quests));
+      const stock = shopStock(this.shop.id, st.level, true, stageOf(st.save.quests), st.save.flags);
       const want = this.wants.shelf(this.shop.id, this.shop.sel);
       if (want) [list, detail, foot, key] = [want.list, want.detail, want.foot, want.key];
-      for (const l of stock) {
+      // (Fitch's best stands at the head of the shelf with its price, and what is worse than the gun in hand at its foot)
+      const { glass, rest } = this.shop.id === 'shop_gunsmith' ? inOrder(st, stock) : { glass: [], rest: stock };
+      for (const l of [...glass, ...rest]) {
         const cant = l.price > st.money;
+        const shown = glass.includes(l);
+        if (glass.length && (l === glass[0] || l === rest[0])) list += `<h5 class="pn-h">${shown ? 'Under the glass' : 'On the rack'}</h5>`;
         list += `<button type="button" class="row stk ${l.locked ? 'locked' : ''} ${cant ? 'cant' : ''} ${this.shop.sel === l.id ? 'on' : ''}" data-act="stock" data-arg="${l.id}">${tile(l.def, {
           level: st.level,
-        })}<span class="rw-t"><b style="color:${RARITY_COLOR[l.def.rarity]}">${esc(l.def.name)}</b><small>${stockSummary(l.def, st)}</small></span>${
-          l.locked ? `<span class="lv">${icon('lock')}${l.wait ? 'Later' : `Lv ${l.level}`}</span>` : coin(l.price, cant ? 'bad' : '')
+        })}<span class="rw-t"><b style="color:${RARITY_COLOR[l.def.rarity]}">${esc(l.def.name)}</b><small>${stockSummary(l.def, st)}${shown && l.locked ? ` · Level ${l.level}` : ''}</small></span>${
+          l.locked && !shown ? `<span class="lv">${icon('lock')}${l.wait ? 'Later' : `Lv ${l.level}`}</span>` : coin(l.price, cant ? 'bad' : '')
         }</button>`;
       }
       if (!stock.length && !list) list = this.emptyHtml('coin', 'Sold out', 'Nothing for sale today.');
@@ -2660,7 +2663,7 @@ export class Panels {
               ? 'Saddlebags full'
               : '';
         foot =
-          (why ? '' : receipt(n, -line.price)) + (stack ? this.stepper(n) : '') +
+          (why ? '' : receipt(n, -line.price)) + (stack ? this.stepper(n) : '') + this.wants.saveItem(line.id) +
           `<button type="button" class="pb pri grow" data-act="buy" ${why ? 'disabled' : ''}>${why || `Buy ${n > 1 ? `${n} ` : ''}· ${coin(total)}`}</button>`;
       }
     } else {

@@ -303,7 +303,7 @@ export class Wants {
   /** A word, once, when what is being saved for comes within the purse. */
   private paid(delta: number, total: number): void {
     const want = saving(this.g.state);
-    if (!want || delta <= 0 || total < want.price || total - delta >= want.price) return;
+    if (!want || delta <= 0 || total < want.price || total - delta >= want.price || (want.level ?? 0) > this.g.state.level) return;
     bus.emit('toast', { text: `You can pay for it now. ${want.name}: ${want.at}.`, kind: 'quest', key: 'want-saving' });
   }
 

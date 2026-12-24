@@ -47,6 +47,11 @@ export class WantsPanel {
     return `<div class="wt-card"><h4>${r.name}</h4><p>${r.note}</p><p class="wt-at">${icon('town')}${r.at}</p>${more}</div>`;
   }
 
+  /** The button to save for something of a shop's own, when it is on the list. */
+  saveItem(id: string): string {
+    return rungs(this.d.state).some((r) => r.id === `item:${id}`) ? this.saveButton(`item:${id}`) : '';
+  }
+
   private saveButton(id: string): string {
     const on = saving(this.d.state)?.id === id;
     return `<button type="button" class="pb ghost grow" data-act="want-save" data-arg="${id}">${on ? 'Stop saving' : 'Save for this'}</button>`;
