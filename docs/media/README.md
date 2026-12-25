@@ -96,19 +96,19 @@ no night to shoot, and the zone section says so instead.
 None. Everything is page-side, in `tools/media/adapter.js`: the game is
 reached through `window.__bc`, which the game sets itself, and its
 systems are patched from the page. For every shot: the camera hold, the
-horse kept out of a fixed lens, the touch HUD on desktop, the frame
-counter off, and, under a fixed lens, no hole cut in the walls that
-stand between the game's own camera and the drifter. For the trailer:
-guns and thrown dynamite aimed from the drifter in third person, the
-lariat's aim ring, the ground danger rings and the glowing mark on the
-Queen's coil off, the townsfolk off the street for the duel, the game's
-own face fill light used as a key light on the drifter
-(`gfx.portrait`), the glow taken off the bottles and the range's start
-post, foes held at striking range and thrown when a blow kills them, no
-loot spilling into a fight, a key light in the silver cave, the
-engine's smoke softened, no slow motion in the duel, the locomotive's
-sand-dome lid set down on its dome, and one far tree taken out behind
-the train. No game source was changed.
+horse kept out of a fixed lens, the frame counter off, a mouse for the
+HUD to find when it lays itself out for the desktop take, and, under a
+fixed lens, no hole cut in the walls that stand between the game's own
+camera and the drifter. For the trailer: guns and thrown dynamite aimed
+from the drifter in third person, the lariat's aim ring, the ground
+danger rings and the glowing mark on the Queen's coil off, the townsfolk
+off the street for the duel, the game's own face fill light used as a
+key light on the drifter (`gfx.portrait`), the glow taken off the
+bottles and the range's start post, foes held at striking range and
+thrown when a blow kills them, no loot spilling into a fight, a key
+light in the silver cave, the engine's smoke softened, no slow motion in
+the duel, the locomotive's sand-dome lid set down on its dome, and one
+far tree taken out behind the train. No game source was changed.
 
 ## How it was shot
 
@@ -118,7 +118,9 @@ build of commit `5244717b`, served locally, on 2026-12-25.
 - **Stills** are shot three times, once per layout, each with that
   layout's own HUD: 402x874 portrait and 874x402 landscape (both
   rendered at device ratio 2 and scaled down), and 1440x900 desktop,
-  JPEG quality 80. Golden frames keep the HUD off in all three. A
+  JPEG quality 80. Every layout is the one the game makes for
+  itself: for the desktop take the HUD finds a mouse, for the others a
+  touch screen. Golden frames keep the HUD off in all three. A
   lens that frames badly in one layout gets a per-view override in
   `tools/media/shots.js` (`p`, `l` and `d` keys, or a shot's `lens`);
   the caption says when a take differs. Each section README shows a

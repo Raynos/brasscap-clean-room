@@ -70,7 +70,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The handcar run off the end of the platform at Brasscap Halt: the drifter and Kenji Sato at the two ends of the pump, the first gate, the clock and the line that teaches the rhythm.
+- **What:** The handcar run off the end of the platform at Brasscap Halt: the drifter bent to the pump, the first gate and the clock, and on touch the line that teaches the rhythm.
 - **Where:** Brasscap Halt, the handcar run started; the late save (level 16).
 - **Why:** The handcar (src/game/handcar.ts) and its timed run.
 

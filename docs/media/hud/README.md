@@ -32,7 +32,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The resting HUD on main street: a health bar and the one thing to do next beside the round map, and on touch a stick and three buttons, no more.
+- **What:** The resting HUD on main street: a health bar and the one thing to do next beside the round map, on touch a stick and three buttons, no more, and on desktop the row of moves over their keys.
 - **Where:** Brasscap main street, walking south; the late save.
 - **Why:** What a player looks at most of the time (src/ui/hud.ts).
 
@@ -42,7 +42,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** In a fight the HUD fills out: tonic, weapon, skills and dynamite round the attack button, the target's name and health at the top.
+- **What:** In a fight the HUD fills out: tonic, weapon, skills and dynamite, round the attack button on touch and in one row on desktop, the target's name and health at the top.
 - **Where:** The Lazy K range on the East Mesa, two level 16 Tin Hands spawned 4-5 m ahead; the late save, the drifter made invulnerable.
 - **Why:** Enemy tags and the fight HUD (src/ui/hud.ts).
 
@@ -72,7 +72,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Aiming a rifle at a Tin Hand rifleman: the sights, the round count, and the buttons turned over to the gun; the map gives way to an arrow and a distance.
+- **What:** Aiming a rifle at a Tin Hand rifleman: the sights, the round count, and the buttons turned over to the gun; on touch the map gives way to an arrow and a distance.
 - **Where:** The Lazy K range on the East Mesa, a level 16 Tin Hand rifleman 12 m ahead; the late save.
 - **Why:** The gun stance and aim (src/game/combat.ts).
 
@@ -122,7 +122,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The saddlebags: twenty slots of tonics, weapons, clothes and dynamite, sorted with one button, the picked thing's page beside them.
+- **What:** The saddlebags: twenty slots of tonics, weapons, clothes and dynamite, sorted with one button; the wide layouts keep a page beside them for the thing picked.
 - **Where:** The bags panel, standing on main street; the late save.
 - **Why:** Inventory (src/ui/panels.ts).
 

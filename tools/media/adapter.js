@@ -267,7 +267,11 @@ window.MEDIA_ADAPTER = {
   /**
    * p portrait touch, l landscape touch, d desktop mouse. The HUD picks its
    * layout from a coarse pointer (src/ui/hud.ts), which init.js fakes for
-   * every view; the desktop view puts the desktop layout and the mouse back.
+   * every view. In the desktop view it sees a mouse while it lays itself out,
+   * and only then, so the whole desktop layout is the game's own: the bar, the
+   * buttons, the prompt. (Setting the layout's name after the touch layout had
+   * run left the thumbs' places on the bar's buttons, one over another.) What
+   * reads the pointer at load (src/game/governor.ts) is not told.
    * Safe-area insets are an iPhone's, as the game's own panel harness sets
    * them (src/ui/panels-harness.ts).
    */
@@ -280,14 +284,10 @@ window.MEDIA_ADAPTER = {
       hud.__media = true;
       const lay = hud.layout.bind(hud);
       hud.layout = () => {
-        lay();
-        if (A._view === 'd') {
-          hud.layoutKind = 'desktop';
-          hud.root.classList.remove('portrait', 'landscape');
-          hud.root.classList.add('desktop');
-          const k = Math.round(Math.max(0.85, Math.min(1.6, Math.min(innerWidth / 1600, innerHeight / 900))) * 100) / 100;
-          hud.root.style.setProperty('--k', String(k));
-        }
+        if (A._view !== 'd') return lay();
+        const mm = window.matchMedia;
+        window.matchMedia = (q) => (/pointer:\s*coarse/.test(q) ? { matches: false, media: q } : mm.call(window, q));
+        try { lay(); } finally { window.matchMedia = mm; }
       };
     }
     this.I.setDevice(view === 'd' ? 'kbm' : 'touch');

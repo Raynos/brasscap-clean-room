@@ -448,7 +448,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Old Thunder, the elder wyrm, reared up over the drifter out on the High Rim, the end of an old rope hanging from his horn.
+- **What:** Old Thunder, the elder wyrm, reared up over the drifter out on the High Rim.
 - **Where:** The High Rim, level 20. A wild fight: he is met by walking there. The drifter is made invulnerable.
 - **Why:** The elder wyrm, the one boss no chapter sends the drifter to (src/game/mobs/brains.ts).
 

@@ -141,7 +141,7 @@ Video: [dynamite.mp4](dynamite.mp4), 4 s, portrait 402x874, 381 KB.
 
 [![A fight on desktop](fight-desktop.jpg)](fight-desktop.mp4)
 
-Video: [fight-desktop.mp4](fight-desktop.mp4), 7 s, desktop 1440x900, 902 KB.
+Video: [fight-desktop.mp4](fight-desktop.mp4), 7 s, desktop 1440x900, 873 KB.
 
 - **What:** The same range fight on the desktop HUD: the maul through a gang of rustlers and gunhands.
 - **Where:** The Lazy K range on the East Mesa; the late save at level 16, the drifter made invulnerable; four level 16 Tin Hands spawned close; desktop 1440x900.

@@ -308,7 +308,7 @@ function FEATURES() {
       where: `On the moving train in the Sorrow; ${L}.`,
       async setup(M, A) { MS.late(A); A.trainAt(110); await M.frames(3); await A.onRoof(M, 4, 0, 0); const v = A.g.train.vehicles[4]; M.cam({ yaw: v.yaw + 1.9, pitch: -0.12, boom: 11, clip: true }); await M.secs(1.2); } }),
     act('handcar', 'Pump in Rhythm', 'act_handcar', [264.2, 21.75, 205], 0.8,
-      'The handcar run off the end of the platform at Brasscap Halt: the drifter and Kenji Sato at the two ends of the pump, the first gate, the clock and the line that teaches the rhythm.', 'The handcar (src/game/handcar.ts) and its timed run.', { where: `Brasscap Halt, the handcar run started; ${L}.`, boom: 10, turn: 0.5, pitch: -0.2, wait: 7 }),
+      'The handcar run off the end of the platform at Brasscap Halt: the drifter bent to the pump, the first gate and the clock, and on touch the line that teaches the rhythm.', 'The handcar (src/game/handcar.ts) and its timed run.', { where: `Brasscap Halt, the handcar run started; ${L}.`, boom: 10, turn: 0.5, pitch: -0.2, wait: 7, d: { wait: 8 } }),
     // ---------------------------------------------------------- activities
     act('gallery', 'Fitch\'s Shooting Gallery', 'act_gallery', [190, 74], -Math.PI / 2,
       'The shooting gallery behind Fitch\'s Guns on "Go!": both guns out, a painted shed with tin ducks and bunting.', 'Activities have scores and bests (src/game/extras/activities.ts).',
@@ -605,7 +605,7 @@ function BOSSES() {
       const ok = await M.until(() => { const b = A.foe(CROWE), k = b.mem; if ((k.phase ?? 1) >= 5) return true; k.vent = k.shut = k.men = 0; b.openT = 0; A.hurt(CROWE, 0); return false; }, 3600); if (!ok) M.notes.push('crowe: phase ' + A.foe(CROWE).mem.phase);
       for (const m of [...g.mobs.list]) if (m.def.id !== CROWE) g.mobs.despawn(m);
       await M.until(() => !g.bossStage.active, 900); await M.secs(1.4); aim(M, A, CROWE, { turn: 0.25, pitch: -0.04, boom: 6 }); await M.secs(0.4); }),
-    B('boss-old-thunder', 'Old Thunder', 'Old Thunder, the elder wyrm, reared up over the drifter out on the High Rim, the end of an old rope hanging from his horn.',
+    B('boss-old-thunder', 'Old Thunder', 'Old Thunder, the elder wyrm, reared up over the drifter out on the High Rim.',
       R + ' A wild fight: he is met by walking there.', 'The elder wyrm, the one boss no chapter sends the drifter to (src/game/mobs/brains.ts).', async (M, A) => { await A.meet(M, 'thunder'); await M.secs(4); const b = A.foe(THUNDER); await M.until(() => !b.burrowed && !A.g.bossStage.active, 1800); {
         const p = A.g.player.pos, w = b.wpos, n = Math.hypot(p.x - w.x, p.z - w.z) || 1, ux = (p.x - w.x) / n, uz = (p.z - w.z) / n, far = { p: 17, l: 21, d: 19 }[M.v];
         M.cam({ pos: [p.x + ux * far - uz * 6, p.y + 2.2, p.z + uz * far + ux * 6], at: [(p.x + w.x) / 2, p.y + (M.v === 'p' ? 8.5 : 6.6), (p.z + w.z) / 2], fov: M.v === 'p' ? 62 : 56 });
@@ -637,11 +637,11 @@ function HUD() {
   const panel = (name, o = {}) => async (M, A) => { MS.late(A); await MS.spot(M, A, [228, 46], [228, 100], { secs: 0.3 }); A.openPanel(name); await M.secs(o.secs ?? 0.8); };
   return [
     { id: 'hud/exploring', views: V, horse: false, title: 'Walking down main street',
-      what: 'The resting HUD on main street: a health bar and the one thing to do next beside the round map, and on touch a stick and three buttons, no more.',
+      what: 'The resting HUD on main street: a health bar and the one thing to do next beside the round map, on touch a stick and three buttons, no more, and on desktop the row of moves over their keys.',
       where: 'Brasscap main street, walking south; the late save.', why: 'What a player looks at most of the time (src/ui/hud.ts).',
       async setup(M, A) { MS.late(A); await MS.spot(M, A, [228, 40], [228, 100], { secs: 0.3, boom: 5.5, pitch: -0.12 }); A.stick({ x: 0, y: 1 }); await M.secs(1.2); A.stick(null); await M.secs(0.3); } },
     { id: 'hud/fight', views: V, title: 'In a fight',
-      what: 'In a fight the HUD fills out: tonic, weapon, skills and dynamite round the attack button, the target\'s name and health at the top.',
+      what: 'In a fight the HUD fills out: tonic, weapon, skills and dynamite, round the attack button on touch and in one row on desktop, the target\'s name and health at the top.',
       where: 'The Lazy K range on the East Mesa, two level 16 Tin Hands spawned 4-5 m ahead; the late save, the drifter made invulnerable.', why: 'Enemy tags and the fight HUD (src/ui/hud.ts).',
       async setup(M, A) {
         MS.late(A); A.god(); await MS.spot(M, A, [425, 300], [380, 300], { secs: 0.2, boom: 5.5, pitch: -0.18, clip: true });
@@ -663,7 +663,7 @@ function HUD() {
         A.spawn('boss_crowe', 394.5, 411.5, { y: 7, level: 18, aggro: true }); await M.secs(1.6);
       } },
     { id: 'hud/aiming', views: V, title: 'Aiming down the sights',
-      what: 'Aiming a rifle at a Tin Hand rifleman: the sights, the round count, and the buttons turned over to the gun; the map gives way to an arrow and a distance.',
+      what: 'Aiming a rifle at a Tin Hand rifleman: the sights, the round count, and the buttons turned over to the gun; on touch the map gives way to an arrow and a distance.',
       where: 'The Lazy K range on the East Mesa, a level 16 Tin Hand rifleman 12 m ahead; the late save.', why: 'The gun stance and aim (src/game/combat.ts).',
       async setup(M, A) {
         MS.late(A); A.god(); await MS.spot(M, A, [425, 300], [380, 300], { secs: 0.2, pitch: 0, clip: true });
@@ -696,7 +696,7 @@ function HUD() {
       where: 'Brasscap, the gunsmith\'s shop open; the late save.', why: 'Shops (src/ui/panels.ts, openShop).',
       async setup(M, A) { MS.late(A); await nearNpc(M, A, 'fitch'); A.openPanel('shop:shop_gunsmith:fitch'); await M.secs(0.8); } },
     { id: 'hud/bags', views: V, title: 'Saddlebags', setup: panel('bags'),
-      what: 'The saddlebags: twenty slots of tonics, weapons, clothes and dynamite, sorted with one button, the picked thing\'s page beside them.', where: 'The bags panel, standing on main street; the late save.', why: 'Inventory (src/ui/panels.ts).' },
+      what: 'The saddlebags: twenty slots of tonics, weapons, clothes and dynamite, sorted with one button; the wide layouts keep a page beside them for the thing picked.', where: 'The bags panel, standing on main street; the late save.', why: 'Inventory (src/ui/panels.ts).' },
     { id: 'hud/quests', views: V, title: 'The journal', setup: panel('quests'),
       what: 'The journal as an open book: "The Mother Lode" on the left page with the bounties, the chapter told on the right.', where: 'The quest panel, standing on main street; the late save.', why: 'Quests (src/ui/panels.ts).' },
     { id: 'hud/map', views: V, title: 'The map', setup: panel('map'),
