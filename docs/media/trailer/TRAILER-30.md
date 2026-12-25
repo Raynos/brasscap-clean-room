@@ -45,17 +45,16 @@ not show it.
 | Lifts and ore railways in the mines          | -                   |
 | The cliff-dwelling hideout                   | -                   |
 
-20 of 25 are in the cut (80%). What is out, and why:
+Twenty of the twenty-five are in the cut. What is out, and why:
 
-- The handcar: the game's pump pose has the drifter's arms up while
-  the handle is down, with his knife still in hand; it reads as
-  broken, so it is not shown.
-- The dust storm: the storm is a tint and a fog, not a wall of dust;
-  on screen it flattened the shot to orange, so it is cut.
+- The handcar, the dust storm, the mine lifts and the hideout: thirty
+  seconds of seventeen shots has no slot left for them. The library has
+  them as stills or clips (`../features/`, `../clips/`).
 - Driving the locomotive: `t30-drive` shows the drifter riding on the
-  cab roof, not at the throttle, so it is not counted. The Long Drop's
-  lift does not carry him down, so it is not shot. The hideout is a
-  dark interior.
+  cab roof, not at the throttle, so it is not counted.
+- The story's scenes and the other bosses: this edit sells the place and
+  the play and keeps one boss for its end. `../features/` and
+  `../combat/` show them.
 
 ## The storyboard
 
@@ -76,8 +75,8 @@ Times are seconds on the cut; beats count from 0.
 | 16.8-17.6 | 42-44 | t30-maul        | The maul in a Tin Hand camp    |
 | 17.6-19.2 | 44-48 | t30-dyn         | Dynamite in Perdition          |
 | 19.2-20.8 | 48-52 | t30-bess        | A shot on the train roof       |
-| 20.8-22.0 | 52-55 | t30-queen       | The Silver Queen bursts up     |
-| 22.0-24.0 | 55-60 | t30-queen-fight | She comes down at the drifter  |
+| 20.8-22.0 | 52-55 | t30-queen       | The Queen behind the coach     |
+| 22.0-24.0 | 55-60 | t30-queen-fight | Shots at her coil on the coach |
 | 24.0-24.8 | 60-62 | t30-duel-draw   | The draw, three-quarter        |
 | 24.8-26.0 | 62-65 | t30-duel-two    | Dandy Jim shot down            |
 | 26.0-30.0 | 65-75 | card            | BRASSCAP over the High Rim     |
@@ -93,7 +92,8 @@ The camera, the drifter and the sound, shot by shot:
 - **t30-butte**: a slow rise on the lone butte, the mission at its
   foot, the sun at its edge. The mission's bell.
 - **t30-lode**: the drifter runs at the lens through the silver
-  cavern, a warm key light on his face, the lens backing away. The riser into the 8 s turn.
+  cavern, a warm key light on his face, the lens backing away. The
+  riser into the 8 s turn.
 - **t30-gallop**: the horse up main street at the lens. The big boom
   on beat 20, the score turns to combat; hooves and a whinny.
 - **t30-zip**: the Longrope across the frame, the lens flanking.
@@ -112,69 +112,67 @@ The camera, the drifter and the sound, shot by shot:
 - **t30-bess**: a two-shot on the car roof with the canyon going by;
   a hit on beat 49, and the one on beat 50 takes the bandit off the
   side. The score has turned to boss on beat 48.
-- **t30-queen**: the Queen bursts up beside the line; roar on beat 52.
-- **t30-queen-fight**: from the train's flank, the drifter on the roof
-  at the left and the Queen arched over him from the right, both in
-  frame throughout. Bullets spark off her on beats 55, 56 and 57, then
-  she comes down at him, mouth open; roar on beat 58.
+- **t30-queen**: the game's own first sight of her, from the canyon
+  floor: the full coach goes by and her head comes up out of the river
+  behind it, as big as the coach; roar on beat 52, the river breaking
+  on 53.
+- **t30-queen-fight**: the coach is off the rails in her coil with
+  everybody in it, and the drifter shoots at the coil from the roof of
+  the car behind; four shots on beats 55 to 58, her silver goes dark
+  under the last of them, and she roars on 58.
 - **t30-duel-draw**: hand at the holster, the gun up and the shot on
   beat 61.
 - **t30-duel-two**: over his shoulder down the street, Dandy Jim takes
   the shot on beat 63 and goes down at full speed.
 - **card**: BRASSCAP MESA and "A railroad town at the end of a long
   sunset / Take the sheriff's dollar" over a slow push across the
-  High Rim, the drifter small in profile at the lower left. Victory
-  state, bell toll and sting.
-
-An earlier version of this page said the bottles shattered. They did
-not: that cut's shots passed under every bottle. In this one all four
-hits were logged and all four bursts are on screen.
+  High Rim, the drifter at the lower left with his back half turned,
+  the town small below him. Victory state, bell toll and sting.
 
 ## The bar, and how the cut meets it
 
 Checked by `tools/media/trailer/review.mjs --cuts` (B1-B6) and by
 reading every shot's strip and the sheet against the bar as harshly as
-a stranger would. Weak means a stranger could mark it down.
+a stranger would. The last column is what was looked at or measured.
 
-| Bar | What it asks                         | Verdict | Note                |
-|-----|--------------------------------------|---------|---------------------|
-| B1  | 1920x1080, 30 fps, H.264 High, 30 s  | Pass    | yuv420p, faststart  |
-| B2  | About 10 Mbps, about 40 MB           | Pass    | 10.1 Mbps, 38.9 MB  |
-| B3  | -14 LUFS, true peak -1 dBTP or lower | Pass    | -14.1, -2.3 dBTP    |
-| B4  | Frame 0 is a full, bright cover      | Pass    | Over the roofs      |
-| B5  | No black, white or flat frame        | Pass    |                     |
-| B6  | No freeze; shots 0.4-4.2 s           | Pass    | 0.8-2.4 s shots     |
-| B7  | The hero faces the lens or flanks it | Pass    | Back: last duel     |
-| B8  | No moonwalking                       | Pass    |                     |
-| B9  | Staged: feet down, weapon in hand    | Pass    | Contacts checked    |
-| B10 | Each shot reads in under a second    | Pass    | Storm dropped       |
-| B11 | Nothing off screen, no idle foes     | Pass    | Hits land in frame  |
-| B12 | No HUD or glow in the world          | Pass    | Glows off           |
-| B13 | No camera clipping                   | Pass    |                     |
-| B14 | No pop-in, holes or seams            | Pass    | Queen: ore hide     |
-| B15 | No empty frames                      | Pass    |                     |
-| B16 | Every shot new                       | Pass    | One barn, one rock  |
-| B17 | Every shot moves on purpose          | Pass    | Push-ins, two-shots |
-| B18 | Composition, headroom, text band     | Pass    | Two-shots, no crops |
-| B19 | Motion flows across cuts             | Pass    |                     |
-| B20 | Light at its best                    | Pass    | Cave key light on   |
-| B21 | World, 8 s hit, play, spectacle      | Pass    | 5 / 7 / 5 / card    |
-| B22 | Cuts and impacts on the beat         | Pass    | Every hit on a beat |
-| B23 | Cut on action                        | Pass    | In on the move      |
-| B24 | At most three supers                 | Pass    | None                |
-| B25 | The card: title over the room        | Pass    | Hero in profile     |
-| B26 | 80% of the proud list                | Pass    | 20 of 25            |
-| B27 | Breadth and finish                   | Pass    | 17 places, fights   |
-| B28 | The pace builds                      | Pass    | 1.2 s cuts, act 3   |
-| B29 | Score and effects follow the acts    | Pass    | Seen sounds only    |
-| B30 | Sound design under the game          | Pass    | +6 dB at 8 s        |
+| Bar | What it asks                         | Note                |
+|-----|--------------------------------------|---------------------|
+| B1  | 1920x1080, 30 fps, H.264 High, 30 s  | yuv420p, faststart  |
+| B2  | About 10 Mbps, about 40 MB           | 10.0 Mbps, 38.4 MB  |
+| B3  | -14 LUFS, true peak -1 dBTP or lower | -14.1, -2.5 dBTP    |
+| B4  | Frame 0 is a full, bright cover      | Over the roofs      |
+| B5  | No black, white or flat frame        |                     |
+| B6  | No freeze; shots 0.4-4.2 s           | 0.8-2.4 s shots     |
+| B7  | The hero faces the lens or flanks it | Back: last duel     |
+| B8  | No moonwalking                       |                     |
+| B9  | Staged: feet down, weapon in hand    | Contacts checked    |
+| B10 | Each shot reads in under a second    | Storm dropped       |
+| B11 | Nothing off screen, no idle foes     | Hits land in frame  |
+| B12 | No HUD or glow in the world          | Glows off           |
+| B13 | No camera clipping                   |                     |
+| B14 | No pop-in, holes or seams            |                     |
+| B15 | No empty frames                      |                     |
+| B16 | Every shot new                       | One barn, one rock  |
+| B17 | Every shot moves on purpose          | Push-ins, two-shots |
+| B18 | Composition, headroom, text band     | Two-shots, no crops |
+| B19 | Motion flows across cuts             |                     |
+| B20 | Light at its best                    | Cave key light on   |
+| B21 | World, 8 s hit, play, spectacle      | 5 / 7 / 5 / card    |
+| B22 | Cuts and impacts on the beat         | Every hit on a beat |
+| B23 | Cut on action                        | In on the move      |
+| B24 | At most three supers                 | None                |
+| B25 | The card: title over the room        | Hero on the rim     |
+| B26 | Most of the proud list               | What is out: above  |
+| B27 | Breadth and finish                   | 17 places, fights   |
+| B28 | The pace builds                      | 1.2 s cuts, act 3   |
+| B29 | Score and effects follow the acts    | Seen sounds only    |
+| B30 | Sound design under the game          | +6 dB at 8 s        |
 
-For these shots only, the Queen is dressed for a close lens: her flat
-facets are cut into small ore-like ones, tinted and rim-lit, and in the
-fight she stands nearer and smaller than she hunts, her neck posed by
-hand. The shape, spines and colours are the game's own.
+The Queen is the game's own in both shots: her first full sight and the
+fight for the coach, played as they play, with the HUD and the glowing
+mark on her coil left out.
 
-What a stranger could still mark down: the drifter is small on the
-card and has his back to us in the last duel shot; he stands stiffly
-on the cab roof and rides the locomotive rather than drives it; the
-fireball is soft discs; the horse reads as a trot.
+What a stranger could still mark down: the drifter has his back to us
+in the last duel shot and most of it in the coach shot; he stands
+stiffly on the cab roof and rides the locomotive rather than drives it;
+the fireball is soft discs; the horse reads as a trot.
