@@ -23,6 +23,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 - [A duel](#a-duel)
 - [Level up](#level-up)
 - [A happening: the dust storm](#a-happening-the-dust-storm)
+- [The page between two chapters](#the-page-between-two-chapters)
 - [Down in the dirt](#down-in-the-dirt)
 
 ## Walking down main street
@@ -31,7 +32,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The resting HUD: level badge, health and the money count, the minimap with its place name, the tracked quests, the menu buttons and, on touch, the stick and the action buttons.
+- **What:** The resting HUD on main street: a health bar and the one thing to do next beside the round map, and on touch a stick and three buttons, no more.
 - **Where:** Brasscap main street, walking south; the late save.
 - **Why:** What a player looks at most of the time (src/ui/hud.ts).
 
@@ -41,7 +42,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Two Tin Hand outlaws close in, their names, levels and health over their heads; the drifter swings the maul.
+- **What:** In a fight the HUD fills out: tonic, weapon, skills and dynamite round the attack button, the target's name and health at the top.
 - **Where:** The Lazy K range on the East Mesa, two level 16 Tin Hands spawned 4-5 m ahead; the late save, the drifter made invulnerable.
 - **Why:** Enemy tags and the fight HUD (src/ui/hud.ts).
 
@@ -51,7 +52,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Three-Finger Hale, an elite outlaw, struck: his name, level and health in the target frame, the elite mark on his plate.
+- **What:** Three-Finger Hale, an elite outlaw, struck for 129: his level, name and health in the target frame.
 - **Where:** The Lazy K range on the East Mesa, Hale spawned 3 m ahead at level 16 and hit twice; the late save, the drifter invulnerable.
 - **Why:** The target frame follows what was last hit (src/game/mobs/mobs.ts, hud.setTarget); only bosses get the bar across the top.
 
@@ -61,7 +62,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Tinplate Crowe in his steam armour, the boss bar with his name across the top.
+- **What:** Tinplate Crowe in the mouth of the Mother Lode: his name and health across the top, what the fight asks for beside the map, his own line below. In landscape his title is cut short ("Boss of th...").
 - **Where:** The Mother Lode, Crowe spawned 9 m ahead at level 18; the late save (the quest to fight him taken), the drifter invulnerable.
 - **Why:** The boss bar (src/ui/hud.ts), shown for the nearest boss in the fight.
 
@@ -71,7 +72,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Guns out and aiming: the view goes first person down the revolvers' sights, the reticle on an outlaw ahead.
+- **What:** Aiming a rifle at a Tin Hand rifleman: the sights, the round count, and the buttons turned over to the gun; the map gives way to an arrow and a distance.
 - **Where:** The Lazy K range on the East Mesa, a level 16 Tin Hand rifleman 12 m ahead; the late save.
 - **Why:** The gun stance and aim (src/game/combat.ts).
 
@@ -81,7 +82,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The drifter at a gallop on the bay mare across the open range, a butte ahead.
+- **What:** The drifter on his horse on the open range between the buttes; the action button is the horse's.
 - **Where:** The Lazy K range on the East Mesa, riding west; the late save (the horse owned).
 - **Why:** Riding (src/game/horse.ts).
 
@@ -91,7 +92,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** At the locomotive's throttle: the camera up over the cab roof, the line ahead, the driving hint on the HUD.
+- **What:** Driving the locomotive along the canyon floor, the line running on ahead.
 - **Where:** The railroad on the canyon floor east of Brasscap Halt; the late save (the train is the drifter's).
 - **Why:** Driving the train (src/game/train.ts).
 
@@ -101,7 +102,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A conversation with Sheriff Ada Larkin: her line and the answers to pick.
+- **What:** Sheriff Ada Larkin in close-up, her line in a box with her name and trade; she has more than one, so the three takes need not say the same.
 - **Where:** The sheriff's office in Brasscap; the late save.
 - **Why:** Dialogue (src/ui/panels.ts, openDialogue).
 
@@ -111,7 +112,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Gideon Fitch's shop: guns for sale with their prices and stats.
+- **What:** Gideon Fitch's shop: buy, sell and fit a gun, what is under the glass with its price and what it would add, slots and money at the top.
 - **Where:** Brasscap, the gunsmith's shop open; the late save.
 - **Why:** Shops (src/ui/panels.ts, openShop).
 
@@ -121,7 +122,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The saddlebags: a grid of weapons, clothes, tonics and dynamite, 20 slots, the money count.
+- **What:** The saddlebags: twenty slots of tonics, weapons, clothes and dynamite, sorted with one button, the picked thing's page beside them.
 - **Where:** The bags panel, standing on main street; the late save.
 - **Why:** Inventory (src/ui/panels.ts).
 
@@ -131,7 +132,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The journal: the active chapter of the main quest ("The Mother Lode") and the bounty on Tinplate Crowe, with tabs for what is available and done.
+- **What:** The journal as an open book: "The Mother Lode" on the left page with the bounties, the chapter told on the right.
 - **Where:** The quest panel, standing on main street; the late save.
 - **Why:** Quests (src/ui/panels.ts).
 
@@ -141,7 +142,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The painted map of Brasscap Mesa with every place found, the drifter's marker in town and the tracked objectives.
+- **What:** The painted map: rim, ledges, floor and below on their own tabs, places, traders and work marked, what is tracked down the side.
 - **Where:** The map panel, standing on main street; the late save (every place discovered).
 - **Why:** The map (src/ui/panels.ts, src/ui/mappins.ts).
 
@@ -151,7 +152,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The rider sheet: the outfit slots (hat, coat, boots, charm) round the drifter, and the melee, ranged, throwable and lariat slots.
+- **What:** The rider sheet: every slot of the outfit, and the drifter with his horse on a turning stand.
 - **Where:** The character panel, standing on main street; the late save.
 - **Why:** Gear and stats (src/ui/panels.ts).
 
@@ -161,7 +162,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The pause menu: resume, settings, controls and save and quit (the wide layouts open the settings beside it).
+- **What:** The pause menu: resume, settings, controls, "Unstuck" and save and quit; the wide layouts open the settings beside it.
 - **Where:** Standing on main street; the late save.
 - **Why:** Settings and the way out (src/ui/panels.ts).
 
@@ -171,7 +172,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The duel's opening card: Dandy Jim Pettibone in close-up, "Sundown on Main Street"; the HUD steps aside.
+- **What:** A duel called on main street: Dandy Jim Pettibone in his feathered hat, his name and "Sundown on Main Street" under him, the HUD gone.
 - **Where:** Brasscap main street, the Dandy Jim Pettibone duel called; the late save.
 - **Why:** Duels (src/game/duels.ts).
 
@@ -181,7 +182,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The level-up banner as the drifter reaches level 17.
+- **What:** The level card on main street, "Level 17. You feel the mesa give a little".
 - **Where:** Brasscap main street; the late save at level 16, then enough XP for one level.
 - **Why:** The level-up card (src/ui/hud.ts).
 
@@ -191,9 +192,19 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The dust storm rolling in on the canyon floor, its happening card on the HUD.
+- **What:** The dust storm come down on the canyon floor, its card counting the time to ride it out, the horse waiting.
 - **Where:** The Sorrow by Rosa's camp, the dust storm happening started; the late save.
 - **Why:** Happenings come with a card (src/game/extras/happenings.ts).
+
+## The page between two chapters
+
+<a href="chapter-p.jpg"><img src="chapter-p.jpg" height="180" alt="The page between two chapters, portrait 402x874"></a> <a href="chapter-l.jpg"><img src="chapter-l.jpg" height="180" alt="The page between two chapters, landscape 874x402"></a> <a href="chapter-d.jpg"><img src="chapter-d.jpg" height="180" alt="The page between two chapters, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The page between two chapters: a woodcut from the town's newspaper, "Going Down", over the darkened street.
+- **Where:** Brasscap main street; the late save, the page for "Going Down" put up.
+- **Why:** Each chapter opens on a cut from the town's newspaper, the Bugle, for three seconds or a tap (src/game/extras/bugle.ts, editions.ts).
 
 ## Down in the dirt
 
@@ -201,6 +212,6 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The death card, "Gone to Boot Hill: the mesa keeps what it takes", over the drifter down at 0 health.
+- **What:** "Gone to Boot Hill. The mesa keeps what it takes", over the drifter lying on the stage road.
 - **Where:** The stage road; the late save, a blow larger than the drifter's health.
 - **Why:** Dying and getting back up (src/ui/hud.ts).
