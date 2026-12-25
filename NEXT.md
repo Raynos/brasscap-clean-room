@@ -103,13 +103,16 @@ is at the end of `docs/v3/build/quiet-start.md` on that branch.
 
 ## 4. Tidying up, when somebody says so
 
-- `tmp/wt/` holds the worktrees, 133 GB. The game does not need them, but
-  5359 is served from `twelfth`, so keep that one while it is in use. Look for
-  unsaved work before removing one, and use `git worktree remove <path>`: it
-  refuses if there is any.
-- Only on that Mac: the local branch `pr-1` (two commits about where monsters
-  walk), and in `tmp/wt/judge12` a small uncommitted change to
-  `docs/v3/checks/first-frame.mjs` and a `dist-tip/` folder.
+- The finished worktrees and old builds were deleted on 24 December. Every
+  branch is on GitHub: `git worktree add <path> <branch>` brings one back.
+- `tmp/wt/` still holds five, on purpose: `eleventh` (work here), `twelfth`
+  (serves 5359), `sound` and `p-sound` (the first takes of the voices and
+  music, in `.shots/audio`, which are nowhere else), and `judge12` (a small
+  uncommitted change to `docs/v3/checks/first-frame.mjs`).
+- The local branch `pr-1` has two commits, about where monsters walk, that
+  are only on that Mac.
+- The tools that people were built with are gone too (14 GB).
+  `tools/people/fetch.sh` downloads and rebuilds them.
 - `docs/media` shows the look of early December. To shoot it again, see
   `docs/media/README.md` (about 40 minutes).
 
