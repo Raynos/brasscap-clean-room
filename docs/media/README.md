@@ -8,27 +8,34 @@ it is built that way, before reading any code.
 
 Brasscap Mesa is a single-player game that plays like one zone of an
 MMO: a railroad town on a mesa above a deep red canyon, at the end of a
-long sunset, inside a cube 500 m on a side. Four mesas split by an X of
+long sunset, inside a cube 500 m on a side. It opens at a run: the
+drifter crosses the roofs of a mine train in a dust storm to reach Sam,
+a partner chained on it, and Boiler Bess throws them off the trestle.
+Sixty people have been taken; the thirteen chapters after that find out
+by whom and bring them home, in voiced scenes with subtitles, and the
+town changes as they come back, from a street with the Company's board
+across it to one hung with "Welcome home". Four mesas split by an X of
 canyons make three worlds stacked top to bottom: the frontier on the
-mesa tops (Brasscap the depot town, the Lazy K ranch, Boot Hill and
-Mission Butte, the High Rim), the canyon below (the Sorrow river, the
-railroad, Tin Hand camps, the ghost town Perdition, the Hanging Houses
-in the wall) and the silver mines inside the rock (the Consolidated
-workings, the Hollow, Underhalt, the Deep Workings, the Mother Lode).
-A train that never stops runs a loop across the canyon floor between
-two tunnels; the drifter can ride it, fight Boiler Bess for it and then
-drive it. The drifter rides a horse, the train, a handcar, ore carts,
-cliff lifts and ziplines on old telegraph wire, and fights with mauls,
-knives, sabres, picks, hatchets, revolvers, rifles, a coach gun,
-dynamite and a lariat. Levels 1 to 20 come through thirteen main quests
-and side quests, bounties, duels, activities and happenings, with three
-mini dungeons (the Mission of the Brass Bell, the Hanging Houses, the
-Mother Lode) and the Silver Queen hunting the train at the end. The sun
-never moves (one long sunset) and the dust storm is the only weather.
-It is phone first (portrait and landscape touch HUDs) with a desktop
-HUD, third person with first person for guns, built in TypeScript with
-three.js and Rapier, no server. The brief is `README.md`, the zone spec
-`ZONE-DESCRIPTION.md` and the design `docs/DESIGN.md`.
+mesa tops (Brasscap, the Lazy K ranch, Boot Hill and Mission Butte, the
+High Rim), the canyon below (the Sorrow river, the railroad, Tin Hand
+camps, the ghost town Perdition, the Hanging Houses in the wall) and
+the silver mines inside the rock (the Hollow, Underhalt, the Deep
+Workings, the Mother Lode). The drifter rides a horse, a train that
+never stops, a handcar, ore carts, cliff lifts and ziplines, and fights
+with mauls, knives, sabres, picks, hatchets, revolvers, rifles, a coach
+gun, dynamite and a lariat, from level 1 to 20. Each of the seven
+bosses does something no other does: Lariat Lou ropes the drifter into
+fire, the Deacon's bell breaks the floor, Bess tears the train apart,
+Ma Hobb blows up her wharf, Tinplate Crowe has to be beaten through his
+boiler, Old Thunder is met only by walking to him, and the Silver Queen
+lifts a full coach off the rails. Between chapters there are side
+quests, bounties, duels, activities, happenings and a town with rooms
+to walk into. The sun never moves and the dust storm is the only
+weather. It is phone first (portrait and landscape touch HUDs) with a
+desktop HUD, third person with first person for guns, built in
+TypeScript with three.js and Rapier, no server. The brief is
+`README.md`, the zone spec `ZONE-DESCRIPTION.md` and the design
+`docs/DESIGN.md`.
 
 ## How it is organised
 
@@ -43,50 +50,40 @@ caption says so and starts "Weak:".
 | [zone/](zone/README.md)         | Mesa tops, canyon, mines, the storm   |
 | [golden/](golden/README.md)     | Fixed golden frames, HUD off          |
 | [hud/](hud/README.md)           | The HUD in three layouts; every panel |
-| [combat/](combat/README.md)     | Weapons, enemies, elites, bosses      |
-| [features/](features/README.md) | One showcase per system               |
+| [combat/](combat/README.md)     | Weapons, enemies, the seven bosses    |
+| [features/](features/README.md) | Systems, the story, rooms, the town   |
 | [clips/](clips/README.md)       | Gameplay videos, 10 s or less         |
 | [trailer/](trailer/README.md)   | The 30 s trailer, with sound          |
 
-In all: 136 stills (zone 48, golden 19, HUD 18, combat 31, features
-20), each shot in portrait, landscape and desktop (408 takes), 16
-clips with their posters, and one trailer in three files (the master, a
-web copy and a silent loop); about 133 MB.
+185 stills, each in three views (555 pictures): zone 55, golden 19, HUD
+19, combat 45, features 47. 20 clips and the trailer. 142 MB in all.
 
 ## What is not here yet
 
-- Zone stills tried and dropped, each because the frame did not show
-  what the caption would claim: the shooting gallery booth (no bearing
-  read it), the Devil's Staircase, the Sisters, the south trailhead and
-  the mouth of Stagecoach Draw (rock filled the frame from every
-  bearing tried), the Hanging Houses from Perdition and from their
-  landing (the canyon wall filled the frame), a rock at the camp gate
-  (a post across the drifter), the foot of the Long Drop (the landing
-  stair never framed) and the Longrope bridge (horse and prompt
-  clutter, the bridge never read). Brasscap from above and Mission
-  Butte from Boot Hill moved to golden/, where a fixed lens reads them.
-- Combat stills dropped: vultures (they circle above the frame and were
-  never in shot), the lariat still (the rope does not read in a still;
-  clips/ has it moving) and Old Thunder (his eruption throws the
-  drifter off the High Rim, so the wyrm never read with his bar).
-- Weak captions: the sump and Underhalt zone stills (Underhalt in
-  portrait only), the sabre whirl, the dust wyrms (the nearer one
-  hides the drifter and the second), Tinplate Crowe in the dark of
-  the Mother Lode, the stampede (its card is up but the herd is not
-  yet in frame).
-- Features tried and dropped: the horse whistle (the mare never came
-  into the frame in the stepped run) and the first-sight camera (it
-  did not trigger from a staged walk).
-- Clips tried and dropped: the lariat (in motion the rope still does
-  not read; the outlaw just stands at the drifter's side). The dust
-  storm clip is a still beat: the drifter, sent walking, stands at
-  Rosa's wagons while the dust blows through.
-- Every stamped scene is staged on a save the story was stepped to by
-  script (see "How it was shot"); most fights are on the open Lazy K
-  range, not where each enemy lives, because it is wide, flat and
-  clear. The captions say where each one lives in play.
-- Sound in the clips: clips are silent by spec. The trailer carries the
-  game's own score and effects, rendered offline.
+- Zone: the Sisters (from every stand tried the lens is against their
+  own rock) and the Hanging Houses seen from Perdition (a jail wall and
+  a rail take the frame; the hideout itself is in zone/houses-*).
+  The mouth of Stagecoach Draw is bare slope from close by; the draw is
+  shown from its head instead (zone/devils-staircase).
+- Combat: vultures on their own (they circle high and stay a speck; two
+  are in combat/boss-old-thunder) and the lariat on an outlaw as a still
+  (the loop is lost against the brush; the rope reads in
+  combat/boss-bess-rope and clips/boss-bess).
+- The first-sight camera, which turns by itself to a view the first
+  time: it does not start from a staged walk.
+- Bosses: Old Thunder is a plain fight here, as he is in play. His new
+  fight and the new ends of Crowe's and Bess's are in the code but
+  switched off (`src/game/boss-on.ts`), so they are not shown. The
+  others each have an entrance, a turn and a last blow; two or three of
+  those are shown for each.
+- The story has far more scenes than the ones shown: features/ has the
+  opening, six from the chapters and the end.
+- Every staged scene is on a save the story was stepped to by script
+  (see "How it was shot"); most fights with common enemies are on the
+  open Lazy K range, not where each enemy lives, because it is wide,
+  flat and clear. The bosses are each in their own place.
+- Sound in the clips: clips are silent by spec, voices included. The
+  trailer carries the game's own score and effects, rendered offline.
 
 ## Below the floor
 
@@ -98,29 +95,25 @@ no night to shoot, and the zone section says so instead.
 
 None. Everything is page-side, in `tools/media/adapter.js`: the game is
 reached through `window.__bc`, which the game sets itself, and its
-systems are patched from the page (the camera hold, the hidden horse,
-the touch HUD on desktop; for the trailer, guns and thrown
-dynamite aimed from the drifter in third person, the lariat's aim ring
-and the ground danger rings off, the townsfolk off the street for the
-duel, the game's own face fill light used as a key light on the
-drifter (`gfx.portrait`), and the glow taken off the bottles and the
-range's start post so they read as plain glass and wood, foes held at
-striking range and thrown when a blow kills them, no loot spilling into
-a fight, the Silver Queen's hide cut into finer facets and tinted
-silver, her size, place and pose set by hand in the fight, a key light
-in the silver cave, the engine's smoke softened, no slow motion in the
-duel, the
-locomotive's sand-dome lid set down on its dome, and one far tree taken
-out behind the train). No game
-source was changed.
+systems are patched from the page. For every shot: the camera hold, the
+horse kept out of a fixed lens, the touch HUD on desktop, the frame
+counter off, and, under a fixed lens, no hole cut in the walls that
+stand between the game's own camera and the drifter. For the trailer:
+guns and thrown dynamite aimed from the drifter in third person, the
+lariat's aim ring, the ground danger rings and the glowing mark on the
+Queen's coil off, the townsfolk off the street for the duel, the game's
+own face fill light used as a key light on the drifter
+(`gfx.portrait`), the glow taken off the bottles and the range's start
+post, foes held at striking range and thrown when a blow kills them, no
+loot spilling into a fight, a key light in the silver cave, the
+engine's smoke softened, no slow motion in the duel, the locomotive's
+sand-dome lid set down on its dome, and one far tree taken out behind
+the train. No game source was changed.
 
 ## How it was shot
 
-The stills were shot from the production build of commit `6bb9a5f`,
-served locally, on 2026-12-01, and the clips from commit `61b5ae6` the
-same day. The game's code is the same at both: the commits between them
-change only this library and its tools. The trailer was shot the same
-way from commit `0826da9` on 2026-12-18.
+Everything here, the trailer included, was shot from the production
+build of commit `5244717b`, served locally, on 2026-12-25.
 
 - **Stills** are shot three times, once per layout, each with that
   layout's own HUD: 402x874 portrait and 874x402 landscape (both
@@ -133,21 +126,24 @@ way from commit `0826da9` on 2026-12-18.
 - **Clips** are frame-stepped: the page runs on a fixed 60 Hz clock
   (`tools/media/init.js`), the shooter freezes the game every two
   simulation frames, takes a screenshot and thaws it, and ffmpeg
-  assembles the frames at 30 fps (libx264, CRF 28, `+faststart`, no
-  audio). CSS animations are paused with the game between frames;
-  timers on the wall clock are not, so toasts may leave early.
+  assembles the frames at 30 fps (libx264, CRF 31, `+faststart`, no
+  audio). `performance.now` moves a little inside a frame, as the game
+  has loops that wait on it. CSS animations are paused with the game
+  between frames; timers on the wall clock are not, so toasts may leave
+  early.
 - **The trailer** is recorded from the canvas alone (no HUD) at
   1920x1080, cut to the 150 bpm beat of the game's combat score, scored
   offline from the game's own audio code
   (`tools/media/trailer/audio.ts`), and mastered over a layer of booms,
   risers and hits (`tools/media/trailer/design-30.json`).
-- Every shot starts from a fresh save, a seeded RNG and no URL flag at
-  all (the game's own test flags change play). Most stage the scene
-  directly: the story stepped through the game's save and quest log,
-  the drifter teleported, enemies spawned, the drifter made
-  invulnerable, the camera held. That is staging, not play: the frames
-  show what a player would see at that moment, but the moment was set
-  up by script.
+- Every shot starts from a fresh save and a seeded RNG, with the opening
+  skipped by the game's own `opening=none` (the opening's own shots use
+  `opening=roof`). Most stage the scene directly: the story stepped
+  through the game's save and quest log, a scene of the story or a
+  boss's own turn started and run to a second, the drifter teleported,
+  enemies spawned, the drifter made invulnerable, the camera held. That
+  is staging, not play: the frames show what a player would see at that
+  moment, but the moment was set up by script.
 
 ## Re-shooting it
 
@@ -175,7 +171,7 @@ node tools/media/shoot.mjs --url $U all            # everything
 # 3. captions: edit shots.js / clips.js after looking, then
 node tools/media/readme.mjs
 
-# 4. the trailer, all of it: records its 17 shots and the card, then the
+# 4. the trailer, all of it: records its shots and the card, then the
 #    score, the cut, the sound design, the review, the web copy and loop
 AUDIO_PORT=27371 node tools/media/shoot.mjs --url $U --workers 2 trailer
 #    again from the same frames, after a change to the edit or the sound

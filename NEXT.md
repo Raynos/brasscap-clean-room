@@ -113,8 +113,8 @@ is at the end of `docs/v3/build/quiet-start.md` on that branch.
   are only on that Mac.
 - The tools that people were built with are gone too (14 GB).
   `tools/people/fetch.sh` downloads and rebuilds them.
-- `docs/media` shows the look of early December. To shoot it again, see
-  `docs/media/README.md` (about 40 minutes).
+- `docs/media` shows V3.1, shot on 25 December from `5244717b`. To shoot
+  it again, see `docs/media/README.md` (about an hour).
 
 ## Tests on GitHub
 
