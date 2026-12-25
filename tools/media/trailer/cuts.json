@@ -34,7 +34,7 @@
         },
         {
           "shot": "t30-lode",
-          "in": 15,
+          "in": 8,
           "beats": 4
         },
         {
@@ -79,12 +79,12 @@
         },
         {
           "shot": "t30-queen",
-          "in": 10,
+          "in": 44,
           "beats": 3
         },
         {
           "shot": "t30-queen-fight",
-          "in": 1,
+          "in": 13,
           "beats": 5
         },
         {
@@ -322,6 +322,11 @@
         },
         {
           "at": 57,
+          "sfx": "shot_lever",
+          "gain": 1
+        },
+        {
+          "at": 58,
           "sfx": "shot_lever",
           "gain": 1
         },

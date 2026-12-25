@@ -29,10 +29,11 @@
 //     A still is shot in three views, so either shape may carry per-view
 //     overrides under p, l and d (and a shot `lens: { l, d }`); camera()
 //     gets the hold already resolved for the view (runner.js, M.lens).
-//   - The query is empty: no URL flag at all. The game's own test flags
-//     (?lvl, ?gear, ?peace, ?unlock, ?train, ?horse, ?queen) change play, so
-//     the level, the kit and the story are staged from the page instead,
-//     through the game's own save and quest log (A.kit, A.story).
+//   - The query is `opening=none` (a new save would start with the scene on
+//     the train's roofs) and nothing else. The game's own test flags (?lvl,
+//     ?gear, ?peace, ?unlock, ?train, ?bosses) change play, so the level, the
+//     kit and the story are staged from the page instead, through the game's
+//     own save and quest log (A.kit, A.story).
 //   - Time: the game takes its frame time from the rAF timestamp
 //     (src/game/game.ts), so init.js's fixed 60 Hz clock steps it exactly.
 //     performance.now() and Date.now() follow that clock too (duels and the
@@ -45,7 +46,8 @@
 window.MEDIA_ADAPTER = {
   // ======================================================== node side (data)
 
-  query(item, view) { return ''; },
+  // the game's opening is a scene of its own: only the items that show it get it (item.opening)
+  query(item, view) { return 'opening=' + (item.opening || 'none'); },
 
   views: { p: [402, 874, 2], l: [874, 402, 2], d: [1440, 900, 1] },
 
@@ -78,14 +80,14 @@ window.MEDIA_ADAPTER = {
   KITS: {
     1: ['knife_bowie', 'hat_trail_stetson', 'coat_homespun_vest', 'boots_cracked'],
     3: ['knife_bowie', 'rev_navy', 'hat_trail_stetson', 'coat_homespun_vest', 'boots_cracked'],
-    5: ['knife_bowie', 'rev_navy', 'hat_drummer_bowler', 'coat_canvas_duster', 'boots_cracked', 'charm_horseshoe_nail'],
-    8: ['knife_skinner', 'rev_psalm_and_verse', 'hat_drummer_bowler', 'coat_canvas_duster', 'boots_cracked', 'charm_bell_clapper'],
-    10: ['knife_skinner', 'rev_psalm_and_verse', 'coach_messenger', 'hat_riverboat', 'coat_shell_jacket', 'boots_stovepipe', 'charm_bell_clapper'],
+    5: ['knife_bowie', 'rev_navy', 'hat_drummer_bowler', 'coat_canvas_duster', 'boots_cracked'],
+    8: ['knife_skinner', 'rev_psalm_and_verse', 'hat_riverboat', 'coat_canvas_duster', 'boots_jinglebob', 'charm_bell_clapper'],
+    10: ['knife_skinner', 'rev_psalm_and_verse', 'buffalo_big_fifty', 'hat_riverboat', 'coat_shell_jacket', 'boots_stovepipe', 'charm_bell_clapper'],
     12: ['maul_firebox', 'rev_psalm_and_verse', 'coach_messenger', 'hat_campaign', 'coat_tin_cuirass', 'boots_vaquera', 'charm_bell_clapper', 'lariat_reata'],
-    14: ['hatchet_penitent', 'rev_schofield', 'coach_messenger', 'hat_lamp_cap', 'coat_tin_cuirass', 'boots_hobnail', 'charm_bell_clapper', 'dyn_wedding_powder', 'lariat_reata'],
-    16: ['maul_trestle', 'rev_schofield', 'coach_messenger', 'hat_lamp_cap', 'coat_tin_cuirass', 'boots_hobnail', 'charm_bell_clapper', 'dyn_wedding_powder', 'lariat_reata'],
-    18: ['maul_last_spike', 'coach_howdah', 'rev_schofield', 'hat_lamp_cap', 'coat_tin_cuirass', 'boots_hobnail', 'charm_bell_clapper', 'dyn_wedding_powder', 'lariat_reata'],
-    20: ['maul_last_spike', 'coach_howdah', 'rev_schofield', 'hat_silverbelly', 'coat_tin_cuirass', 'boots_hobnail', 'charm_bell_clapper', 'dyn_wedding_powder', 'lariat_reata'],
+    14: ['maul_firebox', 'rev_schofield', 'coach_messenger', 'hat_lamp_cap', 'coat_tin_cuirass', 'boots_hobnail', 'charm_wyrm_tooth', 'dyn_wedding_powder', 'lariat_reata'],
+    16: ['maul_trestle', 'rev_schofield', 'coach_messenger', 'hat_lamp_cap', 'coat_drover', 'boots_hobnail', 'charm_wyrm_tooth', 'dyn_wedding_powder', 'lariat_reata'],
+    18: ['maul_last_spike', 'coach_howdah', 'rev_schofield', 'hat_silverbelly', 'coat_drover', 'boots_hobnail', 'charm_wyrm_tooth', 'dyn_wedding_powder', 'lariat_reata'],
+    20: ['maul_last_spike', 'lever_queensbane', 'coach_howdah', 'hat_silverbelly', 'coat_silver_serape', 'boots_hobnail', 'charm_queen_heart', 'dyn_wedding_powder', 'lariat_reata'],
   },
 
   ready(item) {
@@ -126,6 +128,8 @@ window.MEDIA_ADAPTER = {
     this.patch();
     // the loading card leaves on a wall-clock timer: take it now
     for (const e of document.querySelectorAll('#ui > .boot')) e.remove();
+    // the frame counter in the corner (Settings turns it off: src/ui/fps.ts)
+    g.fps.on = false;
     // no happening rolls up on its own in the middle of a shot
     g.extras.happenings.nextAuto = Infinity;
     // no coach lines, no first-sight camera turns, unless the item asks
@@ -165,6 +169,9 @@ window.MEDIA_ADAPTER = {
     // horse: false hides her after her own update, which shows her every frame she is near
     const hu = g.horse.update.bind(g.horse);
     g.horse.update = (dt) => { hu(dt); if (A._noHorse) g.horse.body.root.visible = false; };
+    // (nor does she say anything while she is kept out: "The bay cannot find a way to you" over a train ride)
+    const bus = window.__bc.bus, em = bus.emit.bind(bus);
+    bus.emit = (ev, d) => { if (A._noHorse && ev === 'toast' && d && /^(The bay|Major) /.test(d.text)) return; return em(ev, d); };
     // a rig hold's `fov` (degrees, vertical) stands in for the rig's own field of view for the layout
     const base = g.cam.baseFov.bind(g.cam);
     g.cam.baseFov = () => (A._hold && !A._hold.pos && A._hold.fov ? A._hold.fov : base());
@@ -174,6 +181,12 @@ window.MEDIA_ADAPTER = {
     // the camera hold is put back just before the rig places the camera, after the fight camera's nudge
     // a hold with `clip: false` keeps its full boom: walls and rock do not pull the camera in
     const up = g.cam.update.bind(g.cam), ph = g.physics, cast = ph.sphereCast.bind(ph);
+    // the round hole the game cuts in whatever hides the drifter from its own camera is not cut for a fixed lens:
+    // from across a street it reads as a black disc on a wall
+    const dr = g.cam.director, fd = dr.fades.bind(dr);
+    dr.fades = (dt) => { if (A._hold && A._hold.pos) { dr.wantNear = dr.wantLine = false; dr.fadeNear = dr.fadeLine = 0; } fd(dt); };
+    const pl = g.cam.plants, pu = pl.update.bind(pl);
+    pl.update = (dt, lens, a, b, on) => pu(dt, lens, a, b, on && !(A._hold && A._hold.pos));
     g.cam.update = (dt, p) => {
       A.applyHold(false);
       if (A._third) { g.cam.fpTarget = 0; g.cam.fp = 0; cb.vm.root.visible = false; }
@@ -200,6 +213,9 @@ window.MEDIA_ADAPTER = {
     // eyes, the first-person hands are hidden, and each shot still leaves from the drifter's eyes
     // along the rig's heading (not from wherever a held lens is), its flash at the gun in his hand
     const cb = g.combat, shoot = cb.shoot.bind(cb), cg = g.gfx.camera;
+    // (under a lens of its own the game lets nobody fire, src/game/combat.ts `filmed`: a held lens is ours, and no scene)
+    const cu = cb.update.bind(cb);
+    cb.update = (dt) => { const c = g.cam, was = c.filmed; if (A._third || (A._hold && A._hold.pos)) c.filmed = false; try { cu(dt); } finally { c.filmed = was; } };
     cb.shoot = (...a) => {
       if (!A._third) return shoot(...a);
       const T = A.THREE, pl = g.player, vm = cb.vm, mz = vm.muzzle;
@@ -355,7 +371,7 @@ window.MEDIA_ADAPTER = {
   god(on = true) { this._god = on; },
 
   /** guns drawn in third person: the body stays in a held lens's view (see patch) */
-  third(on = true) { this._third = on; },
+  third(on = true) { this._third = on; this.g.cam.third = on; },
 
   /** run fn before (every) or after (after) the game's own frame, until the next shot */
   every(fn) { this._every.push(fn); },
@@ -463,12 +479,29 @@ window.MEDIA_ADAPTER = {
     st.save.xp = 0;
     const keys = Object.keys(this.KITS).map(Number).filter((k) => k <= level);
     const ids = this.KITS[Math.max(...keys)] || this.KITS[1];
+    this.room();
     for (const id of [...ids, ...extra]) { st.giveItem(id, 1); st.equip(id); }
     st.giveItem('dynamite_stick', 12);
     st.giveItem('tonic_small', 5);
     st.addMoney(Math.max(0, 40 * level * level - st.money));
     st.revive(1);
     return st.level;
+  },
+
+  /** room in the saddlebags (20 slots, src/game/rules/inventory.ts): what a full bag will not take is not worn either */
+  room() {
+    const bags = this.g.state.inv.bags;
+    for (let i = bags.length - 1; i >= 0 && bags.length > 9; i--) if (/^(knife|sabre|maul|pick|hatchet|rev|lever|coach|buffalo|hat|coat|boots|charm)_/.test(bags[i].id)) bags.splice(i, 1);
+  },
+
+  /** a weapon in hand, whatever its level: the drifter is raised to it if need be (a legendary asks for 18 to 20). Returns the level */
+  arm(id, slot) {
+    const st = this.g.state;
+    this.room();
+    st.giveItem(id, 1);
+    for (let l = st.save.level; l <= 20; l++) { st.save.level = l; if (st.equip(id, slot).ok) break; }
+    if (slot === 'ranged') this.g.combat.gunSlot = 'ranged';
+    return st.save.level;
   },
 
   /**
@@ -480,6 +513,8 @@ window.MEDIA_ADAPTER = {
   story(upTo, level, o = {}) {
     const g = this.g, Q = g.rpg.quests, st = g.state;
     const end = upTo === 'end' ? this.MAINS.length : this.MAINS.indexOf(upTo);
+    // the scenes that belong to those chapters have been seen (none of them starts in the middle of a shot)
+    this.seen(end);
     // the level is set after, so the replay pays no XP (no level-up fireworks on the frame)
     const xp = st.gainXp;
     st.gainXp = () => 0;
@@ -501,7 +536,105 @@ window.MEDIA_ADAPTER = {
     if (level) this.kit(level, o.extra);
     // every place already found, so no 'Discovered' card lands on a staged frame
     if (o.discover !== false) this.discoverAll();
+    // and no woodcut page for the chapter just begun, unless the item asks (src/game/extras/bugle.ts)
+    if (!o.bugle) g.extras.bugle.pending = -1;
+    // what those chapters set people to say is said (src/story/story.ts keeps a queue of lines)
+    g.story.queue.length = 0; g.story.barks.length = 0;
+    // the town at the stage the story has brought it to, at once (src/game/town-stage.ts waits until nobody looks)
+    if (o.stage !== false) g.townStage.cut(o.stage);
     this.hideClutter();
+  },
+
+  /** the marks a real save carries on reaching chapter `end` + 1 (the game's own chapter saves, public/chapters) */
+  seen(end) {
+    if (end < 1) return;
+    const st = this.g.state, x = new XMLHttpRequest();
+    x.open('GET', `/chapters/${String(Math.min(13, end + 1)).padStart(2, '0')}.json`, false);
+    x.send();
+    for (const [k, v] of Object.entries(JSON.parse(x.responseText).flags)) if (/^(script|npc|rail|lift|has|train|hollow|pumps|mission|deputized|name)/.test(k)) st.setFlag(k, v);
+    if (end >= 13) for (const id of ['aboard', 'rises', 'falls', 'count', 'homecoming', 'credits']) st.setFlag('script:scene:' + id, 1);
+  },
+
+  /**
+   * A scene of the story (src/story/scenes.ts) from its beginning, run to `t` seconds in. It is
+   * marked unseen first, and it waits behind black for its people (they are fetched), so this
+   * waits for its own clock. Resolves the scene's second reached, -1 if it never got there.
+   */
+  async scene(M, id, t) {
+    const S = this.g.story;
+    this.cameraFree();
+    delete this.g.state.save.flags['script:scene:' + id];
+    if (S.director.scene && S.director.scene.id !== id) S.director.stop('skip');
+    if (!S.director.scene) { for (let k = 0; k < 200 && !S.play(id); k++) await M.frames(3); }
+    let was = -1;
+    const ok = await M.until(() => { const on = S.director.scene && S.director.scene.id === id; if (on) was = S.director.t; return (on && S.director.t >= t && !S.soon) || (!on && was >= 0); }, 5400);
+    if (!ok || !S.director.scene) M.notes.push('scene ' + id + ' stopped at ' + was.toFixed(1));
+    return S.director.scene ? S.director.t : -1;
+  },
+
+  // ----------------------------------------------------------- the bosses' own scenes
+
+  /** where each boss of the ground is met, the level and the chapter for it (the item needs `natural: true`: they are the zone's own) */
+  MEET: {
+    lou: { id: 'elite_lariat_lou', lvl: 13, at: [370, 18, 226, 2.8], story: 'mq06' },
+    deacon: { id: 'boss_deacon', lvl: 8, at: [90.4, 336.2, 219.2, 1.57], story: 'mq05', flags: ['scene:deacon', 'script:scene:deacon'] },
+    hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09' },
+    crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
+    thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], story: 'mq13', flags: ['script:queen:wakes', 'script:scene:wakes'] },
+  },
+
+  /** the drifter in front of a boss in its own place, roused, the camera free for the boss's own shots. Resolves the boss */
+  async meet(M, who) {
+    const w = this.MEET[who], g = this.g;
+    this.story(w.story, w.lvl, { take: true }); this.god(); this._noHorse = true;
+    for (const f of w.flags ?? []) g.state.setFlag(f, 1);
+    this.cameraFree();
+    await this.put(M, w.at[0], w.at[2], w.at[3], w.at[1]);
+    await M.until(() => this.foe(w.id), 900);
+    const b = this.foe(w.id);
+    if (!b) { M.notes.push('no ' + w.id); return null; }
+    b.setAggro(true); b.alerted = true;
+    await M.secs(0.5);
+    return b;
+  },
+  foe(id) { return this.g.mobs.list.find((m) => m.def.id === id && !m.dead) || null; },
+
+  /** a boss brought down to `share` of its health by plain bullets, so its fight moves on the way it does in play */
+  hurt(id, share) {
+    const b = this.foe(id), T = this.THREE;
+    if (b) for (let i = 0; i < 40 && b.hp > Math.max(b.least, share * b.maxHp) + 1; i++) this.g.mobs.damage(b, b.hp - share * b.maxHp, { kind: 'bullet', dir: new T.Vector3(0, 0, 1), flat: true });
+  },
+  /** which part of a set piece is on: 'intro', 'hold' (it waits for the last blow), 'blow'; null when none is */
+  piece() { const p = this.g.bossStage.playing; return p ? p.phase : null; },
+  /** a boss hurt to `share` until its set piece begins, then `t` seconds into that */
+  async turn(M, id, share, t) {
+    await M.until(() => !this.g.state.sceneHeld && !this.g.bossStage.active, 1500);
+    if (!await M.until(() => { this.hurt(id, share); return this.piece() === 'intro'; }, 2400)) M.notes.push(id + ': no set piece');
+    await M.secs(t);
+  },
+  /** the last blow: hurt until the boss is held, the blow struck, then `t` seconds on */
+  async lastBlow(M, id, t, wait = 1.6) {
+    if (!await M.until(() => { this.hurt(id, 0); return this.piece() === 'hold'; }, 3600)) M.notes.push(id + ': no last blow');
+    await M.secs(wait); this.tap('attack'); await M.secs(t);
+  },
+
+  /**
+   * The hunt for the Silver Queen from the train's roofs (src/game/queen.ts): the last chapter at
+   * `step` (3 she is driven off, 4 she takes the coach, 5 the count, 6 paid), the train `s` metres
+   * along the line, the drifter on the roof of car `car` with a gun out.
+   */
+  async hunt(M, step, s, car = 5) {
+    const g = this.g, Q = g.rpg.quests;
+    this.story('mq13', 20, { take: true }); this.god(); this._noHorse = true;
+    for (const f of ['wakes', 'aboard']) g.state.setFlag('script:scene:' + f, 1);
+    while (Q.objectiveIndex('mq13') < step && Q.stateOf('mq13') === 'active') Q.advance('mq13');
+    this.cameraFree();
+    if (s === undefined) return;
+    g.train.jump(s);
+    const v = g.train.vehicles[car];
+    g.player.teleport(v.pos.x, v.pos.y + 4.2, v.pos.z, v.yaw, true); g.cam.yaw = v.yaw;
+    g.combat.setStance('gun');
+    await M.secs(0.4);
   },
 
   /** every place on the map found, quietly */
@@ -509,6 +642,7 @@ window.MEDIA_ADAPTER = {
     const g = this.g, R = g.rpg;
     const ids = [...R.poiY.keys()];
     for (const id of ids) { R.discovered.add(id); if (!g.state.save.discovered.includes(id)) g.state.save.discovered.push(id); }
+    R.found = []; // (the trailhead a new game stands on: its line would come up seconds into a shot)
   },
 
   // ----------------------------------------------------------- enemies
@@ -609,7 +743,8 @@ window.MEDIA_ADAPTER = {
     canvas() { return document.getElementById('game'); },
     hud(on) {
       const ui = document.getElementById('ui');
-      if (ui) ui.style.visibility = on ? '' : 'hidden';
+      // (both: a part of the HUD that sets its own `visibility`, the health bar, shows through a hidden parent)
+      if (ui) { ui.style.visibility = on ? '' : 'hidden'; ui.style.opacity = on ? '' : '0'; }
     },
     reset() {
       const A = window.MEDIA_ADAPTER;
@@ -625,9 +760,11 @@ window.MEDIA_ADAPTER = {
       for (const id of ['hat_trail_stetson', 'coat_canvas_duster']) { st.giveItem(id, 1); st.equip(id); }
       st.giveItem('knife_bowie', 1); st.equip('knife_bowie', 'melee');
       A._noHorse = true; A.marks(false);
-      await A.put(M, 378.1, 455.3, Math.atan2(336 - 378.1, 470 - 455.3), 372.3);
-      let f0 = null;
-      M.cam({ pos: (fr) => { if (f0 === null) f0 = fr; const t = Math.min(1, (fr - f0) / 330), e = t * (2 - t); return [384.5 - e * 0.8, 376.4 - e * 0.25, 458.5 - e * 1.1]; }, at: [334, 352, 386], fov: 58 });
+      // (the end of the rim east of the pines: they stand in front of him from anywhere behind)
+      const x = 359, z = 456, ux = -0.336, uz = -0.942;
+      await A.put(M, x, z, Math.atan2(ux, uz) + 1.1, A.ground(x, z)); await M.secs(0.3);
+      const y = A.g.player.pos.y; let f0 = null;
+      M.cam({ pos: (fr) => { if (f0 === null) f0 = fr; const t = Math.min(1, (fr - f0) / 330), b = 5.6 - t * (2 - t) * 1.1; return [x - ux * b - uz * 2.9, y + 2.8, z - uz * b + ux * 2.9]; }, at: [334, y - 1.5, 386], fov: 58 });
       await M.secs(0.5);
       A.hideClutter();
     },

@@ -82,7 +82,14 @@
   if (O.virtualNow) {
     const realNow = performance.now.bind(performance), realDate = Date.now;
     const d0 = realDate() - realNow();
-    performance.now = () => (H.t0 === null ? realNow() : H.now());
+    // the clock stands still inside a frame but for a hair a call, and up to a frame of real time: a game's loop
+    // that works "until its few ms are up" (src/render/firsts.ts) would never end on a clock that does not move
+    let at = -1, r0 = 0, n = 0;
+    performance.now = () => {
+      if (H.t0 === null) return realNow();
+      if (at !== H.frame) { at = H.frame; r0 = realNow(); n = 0; }
+      return H.now() + Math.min(H.step - 1, realNow() - r0) + ++n * 0.02;
+    };
     Date.now = () => Math.round(d0 + performance.now());
   }
 
