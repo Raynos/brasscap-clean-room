@@ -32,7 +32,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Main street end to end: false fronts, lamps and boardwalks, the drifter in the road, buttes beyond the far end.
+- **What:** Main street end to end: false fronts, green and gold flags, lamps and boardwalks, the drifter in the road and buttes beyond the far end.
 - **Where:** Lens from (228, 257, 28) at (228, 250, 100), fov 55; the drifter parked at (228, 250.4, 50); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The town at eye height; the street's colours and lamps.
 
@@ -42,7 +42,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The whole town from high over the south-east rim: roofs, street and the mesa around it.
+- **What:** The whole town from high over its south-east corner: roofs, the street and the red mesa going off to the edge.
 - **Where:** Lens from (276, 290, 152) at (224, 250, 82), fov 50; the drifter parked at (236, 250.4, 110); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The town's layout and roof colours in one frame.
 
@@ -52,7 +52,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Brass Bell saloon front across the street, lit windows and balcony, Big Mags Dolan at the door.
+- **What:** The Brass Bell across the street: the red front with its balcony and lit windows, the bank beside it, the water tower and a butte behind.
 - **Where:** Lens from (221, 254, 87) at (242, 255, 74), fov 55; the drifter parked at (229, 250.4, 82.3); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The most detailed building front in town.
 
@@ -62,7 +62,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The depot and the south end of town from the street.
+- **What:** The depot and a covered wagon at the south end of town, dust hanging over the open ground.
 - **Where:** Lens from (221, 255.5, 110) at (262, 249, 152), fov 55; the drifter parked at (229.6, 250.4, 119.6); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The town's south edge against the open sky.
 
@@ -72,7 +72,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The head of the Long Drop on the rim: the cable frame and the lift line running out over the canyon, the drifter on the track down to it.
+- **What:** The track down to the Long Drop: its winding gear and fence at the rim, the canyon wall across the gap.
 - **Where:** Lens from (244, 258, 130) at (258, 228, 200), fov 60; the drifter parked at (247, 250.5, 144); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The drop from mesa top to canyon: the zone's height in one frame.
 
@@ -82,7 +82,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Over the drifter's shoulder from the Needles, buttes and spires to the south.
+- **What:** The drifter on a point of rock at the Needles, the whole canyon open to the left and right and a rope line running out over it.
 - **Where:** Lens from (440.2, 315, 24) at (440, 300, 100), fov 55 (the landscape and desktop takes aim at (418, 300, 100) with fov 42, off a spire beside the lens); the drifter parked at (440.4, 309.8, 37.9); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The spire skyline and the low sun on rock.
 
@@ -92,7 +92,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Lazy K yard and red barn, the drifter in the yard.
+- **What:** The Lazy K yard: the red barn, the ranch house, a saguaro and the cliff glowing behind them.
 - **Where:** Lens from (430, 256.5, 228) at (430, 250, 290), fov 55; the drifter parked at (430, 250.6, 243); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The ranch, the East Mesa's colours.
 
@@ -102,7 +102,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Mission Butte's sheer striped face, the mission's bell tower on its top.
+- **What:** Mission Butte from Boot Hill, dark against the sky, the mission's tower on its top. Weak: the drifter is not in the landscape and desktop takes.
 - **Where:** Lens from (192, 276, 214) at (92, 318, 236), fov 55; the drifter parked at (160, 250.5, 226); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The West Mesa's landmark and the climb to the first dungeon.
 
@@ -112,8 +112,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The mission's broken walls and well on the butte top, the plain far below.
-- **Where:** Lens from (92.2, 342, 257) at (92, 330, 190), fov 55; the drifter parked at (92, 337, 243); the late save (main quest done to the Mother Lode, level 16).
+- **What:** The mission court from its wall: the well, a dead tree, broken adobe, lanterns strung to the tower, the desert far below.
+- **Where:** Lens from (92.2, 342, 257) at (92, 330, 190), fov 55; the drifter parked at (97, 337, 241); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** Adobe and height together.
 
 ## From the High Rim
@@ -122,8 +122,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The view north from the highest rim: buttes, the canyon and the far mesas.
-- **Where:** Lens from (411, 341, 489) at (330, 300, 420), fov 55; the drifter parked at (400, 334.8, 478); the late save (main quest done to the Mother Lode, level 16).
+- **What:** North from the highest rim: twisted trees, red spires and the canyon country fading into haze.
+- **Where:** Lens from (383, 377.2, 457) at (330, 345, 380), fov 55; the drifter parked at (379, 372.3, 450); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The widest view in the zone; distance haze and colour.
 
 ## Perdition
@@ -132,8 +132,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Perdition's street and church on the bench, the Hanging Houses in the wall behind.
-- **Where:** Lens from (197, 128, 279) at (135, 125, 279), fov 55; the drifter parked at (185, 122.8, 279); the late save (main quest done to the Mother Lode, level 16).
+- **What:** Perdition from the gallows side: nooses, the church, a stone jail and the sun low over the canyon wall.
+- **Where:** Lens from (195, 127, 281) at (135, 125, 276), fov 50; the drifter parked at (184, 122.8, 279); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The ghost town and the canyon wall.
 
 ## The trestle from the shelf
@@ -142,7 +142,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The railroad trestle and the green river from a shelf high in the canyon wall.
+- **What:** The timber shelf on the canyon wall with the trestle and the green river under it.
 - **Where:** Lens from (225.9, 57, 265) at (229.3, 30, 326), fov 55; the drifter parked at (226.6, 50, 277.1); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The canyon floor, river and rail from above.
 
@@ -152,8 +152,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Rosa's wagon on the river flat, the Widow's Needle over it.
-- **Where:** Lens from (343, 20.5, 309) at (300, 40, 255), fov 55; the drifter parked at (336, 19.2, 300); the late save (main quest done to the Mother Lode, level 16).
+- **What:** Rosa's wagon and tents and a watchtower on the cracked river flat, the Widow's Needle standing out of the wall over them.
+- **Where:** Lens from (350, 21.5, 312) at (300, 31, 255), fov 55; the drifter parked at (344, 19, 304); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The canyon floor at eye height; the clear twin of "golden/storm".
 
 ## A Tin Hand stockade
@@ -162,8 +162,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A Tin Hand stockade and watchtower on the canyon floor.
-- **Where:** Lens from (365, 22.5, 203) at (419, 15, 169), fov 55; the drifter parked at (376, 18, 196); the late save (main quest done to the Mother Lode, level 16).
+- **What:** A Tin Hand stockade on the canyon floor with its watchtower and torches, a barred wagon outside.
+- **Where:** Lens from (368, 23.5, 205) at (415, 16, 172), fov 55; the drifter parked at (378, 18, 196); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The outlaws' camps, wood against the red wall.
 
 ## The West Portal
@@ -172,7 +172,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The track curving into the tunnel mouth.
+- **What:** The track curving into the lamplit mouth of the West Portal.
 - **Where:** Lens from (96.8, 24, 374) at (96.8, 16, 438), fov 55; the drifter parked at (97, 20.1, 389); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** Rail, rock and the stone portal.
 
@@ -182,7 +182,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Hollow under its lantern strings.
+- **What:** The Hollow under its lantern strings: galleries, plank walk and the great stalagmite.
 - **Where:** Lens from (160, 124, 65) at (103.4, 116.6, 39.1), fov 55; the drifter parked at (150, 120, 60); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The mines' warm lantern light, the zone's other palette.
 
@@ -192,8 +192,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The pump engine's flywheel in the dark of the upper mines.
-- **Where:** Lens from (300.2, 64, 81) at (300.2, 54.7, 17.2), fov 55 (the landscape and desktop takes narrow to fov 40, so the cave around it fills the frame); the drifter parked at (300, 60, 67); the late save (main quest done to the Mother Lode, level 16).
+- **What:** The Pump House: the green flywheel, its beam and the red steam pipes in violet light.
+- **Where:** Lens from (305.6, 62.5, 69.2) at (297, 62.5, 50), fov 55 (the landscape and desktop takes widen to fov 68: the whole flywheel, its lamps and the drifter beside it); the drifter parked at (299.5, 60, 61); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** Machinery under low light.
 
 ## The Mother Lode
@@ -202,8 +202,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The blue crystal cavern of the Mother Lode.
-- **Where:** Lens from (396, 9.5, 389) at (391.4, 17, 452.8), fov 55 (the landscape and desktop takes narrow to fov 40, so the cave around it fills the frame); the drifter parked at (395.5, 7.7, 402.5); the late save (main quest done to the Mother Lode, level 16).
+- **What:** The Mother Lode: blue crystal to the roof, veins of light in the floor, lamp posts and the drifter small in front.
+- **Where:** Lens from (399.5, 10, 409) at (386, 8, 450), fov 55; the drifter parked at (396.5, 7.7, 415); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The last dungeon's cold light, the far end of the palette.
 
 ## The dust storm
@@ -212,6 +212,6 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The same lens as "golden/widows-needle" in the dust storm.
-- **Where:** Lens from (343, 20.5, 309) at (300, 40, 255), fov 55; the drifter parked at (336, 19.2, 300); the late save (main quest done to the Mother Lode, level 16).
+- **What:** The same lens as "golden/widows-needle" in the dust storm: the wall gone, the watchtower and tents still there.
+- **Where:** Lens from (350, 21.5, 312) at (300, 31, 255), fov 55; the drifter parked at (344, 19, 304); the late save (main quest done to the Mother Lode, level 16).
 - **Why:** The only weather, against its clear twin.
