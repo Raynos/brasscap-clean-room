@@ -30,6 +30,11 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 - [The Hanging Houses, from the rim](#the-hanging-houses-from-the-rim)
 - [A yard in the Hanging Houses](#a-yard-in-the-hanging-houses)
 - [Hollis Homestead](#hollis-homestead)
+- [The shooting gallery](#the-shooting-gallery)
+- [The Longrope](#the-longrope)
+- [Stagecoach Draw from the Devil's Staircase](#stagecoach-draw-from-the-devils-staircase)
+- [The South Trailhead](#the-south-trailhead)
+- [The foot of the Long Drop](#the-foot-of-the-long-drop)
 - [The High Rim](#the-high-rim)
 - [The Sentinels](#the-sentinels)
 - [Perdition, the ghost town on the bench](#perdition-the-ghost-town-on-the-bench)
@@ -296,6 +301,56 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 - **What:** Hollis Homestead: a white picket fence, washing on the line, a windmill, and the sign of the old Hollis shaft on the right.
 - **Where:** South Mesa.
 - **Why:** The South Mesa homesteads, on the way to the High Rim.
+
+## The shooting gallery
+
+<a href="gallery-p.jpg"><img src="gallery-p.jpg" height="180" alt="The shooting gallery, portrait 402x874"></a> <a href="gallery-l.jpg"><img src="gallery-l.jpg" height="180" alt="The shooting gallery, landscape 874x402"></a> <a href="gallery-d.jpg"><img src="gallery-d.jpg" height="180" alt="The shooting gallery, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The painted booth of the shooting gallery round the back of Fitch's Guns, red and white stripes and a rock cliff behind.
+- **Where:** Brasscap, west of main street, from beside the gunsmith's.
+- **Why:** A place to play in town (src/game/extras/activities.ts); shooting it is in features/gallery.
+
+## The Longrope
+
+<a href="longrope-stand-p.jpg"><img src="longrope-stand-p.jpg" height="180" alt="The Longrope, portrait 402x874"></a> <a href="longrope-stand-l.jpg"><img src="longrope-stand-l.jpg" height="180" alt="The Longrope, landscape 874x402"></a> <a href="longrope-stand-d.jpg"><img src="longrope-stand-d.jpg" height="180" alt="The Longrope, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The top stand of the Longrope: a timber frame with a lamp, the bar on its wire and the rope bridge hanging away across the canyon.
+- **Where:** North Mesa, the rim at the Needles, looking south to the East Mesa.
+- **Why:** The long way across the canyon, by the bridge or down the wire (src/game/zipline.ts).
+
+## Stagecoach Draw from the Devil's Staircase
+
+<a href="devils-staircase-p.jpg"><img src="devils-staircase-p.jpg" height="180" alt="Stagecoach Draw from the Devil's Staircase, portrait 402x874"></a> <a href="devils-staircase-l.jpg"><img src="devils-staircase-l.jpg" height="180" alt="Stagecoach Draw from the Devil's Staircase, landscape 874x402"></a> <a href="devils-staircase-d.jpg"><img src="devils-staircase-d.jpg" height="180" alt="Stagecoach Draw from the Devil's Staircase, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The head of Stagecoach Draw: red ledges stepping down between two walls, Coach Bridge a thin line across the gap ahead.
+- **Where:** The north-west corner, at (20, 52), looking down the draw.
+- **Why:** The walking way down from the North Mesa into the canyon.
+
+## The South Trailhead
+
+<a href="south-trailhead-p.jpg"><img src="south-trailhead-p.jpg" height="180" alt="The South Trailhead, portrait 402x874"></a> <a href="south-trailhead-l.jpg"><img src="south-trailhead-l.jpg" height="180" alt="The South Trailhead, landscape 874x402"></a> <a href="south-trailhead-d.jpg"><img src="south-trailhead-d.jpg" height="180" alt="The South Trailhead, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The South Trailhead: a survey tripod, a tent and a rope fence under the spires of the High Rim.
+- **Where:** South Mesa, the south edge of the map, looking north.
+- **Why:** One of the four ways onto the mesa, and a place to travel to.
+
+## The foot of the Long Drop
+
+<a href="long-drop-foot-p.jpg"><img src="long-drop-foot-p.jpg" height="180" alt="The foot of the Long Drop, portrait 402x874"></a> <a href="long-drop-foot-l.jpg"><img src="long-drop-foot-l.jpg" height="180" alt="The foot of the Long Drop, landscape 874x402"></a> <a href="long-drop-foot-d.jpg"><img src="long-drop-foot-d.jpg" height="180" alt="The foot of the Long Drop, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The landing at the foot of the Long Drop under its timber roof, the lift's name board and lever, Brasscap Halt's red roof beyond the rail.
+- **Where:** The canyon floor at Brasscap Halt, on the lift's landing.
+- **Why:** Where the lift from the town comes down to the railroad (src/game/rides.ts).
 
 ## The High Rim
 
