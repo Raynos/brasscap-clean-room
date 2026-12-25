@@ -18,6 +18,45 @@ npm run dev -- --port 5330     # then http://localhost:5330/
 `/chapters/index.html` opens any chapter or boss. Your own game is put aside,
 and one button there brings it back.
 
+## Where it was left
+
+- **V3.1 is finished and on `main`.** The code was last tested at `72e6d281`
+  (GitHub, all six groups green). Everything after it is papers only.
+- Nothing is running or half done. The next version is only a list: it has not
+  been ordered, so do not start it without a yes.
+
+On the Mac it was built on:
+
+- **http://localhost:5359/ is V3.1.** It stops when the Mac restarts. To start
+  it again, from `tmp/wt/twelfth`:
+
+  ```sh
+  JUDGE_PORT=5359 JUDGE_DIST=.shots/dist-v31 node docs/v3/checks/lib/serve.mjs
+  ```
+
+- **http://localhost:5330/ is older.** It is the main folder's own dev server,
+  still at `2fcc406e`, from before V3.1. Nobody changes that folder until its
+  owner says "go", because they play from it. Then: save the game first, and
+  in the main folder run `git pull --ff-only origin main`, `npm install`, and
+  start the dev server again. It moves forward cleanly; nothing there is
+  unsaved.
+- Work in `tmp/wt/eleventh`, which is `v31/next` and the same as `main`.
+- Before a heavy run, ask whether another project is measuring on the same
+  Mac: two at once spoil each other's frame rates.
+
+## How the work is done
+
+- Small choices are made without asking. Only the big ones go to the owner, in
+  plain words.
+- No new spending. What is not proven stays switched off. No limit is raised
+  to make a test pass.
+- This repository is public: no secrets, and never commit `tmp/`.
+- Commits end with `Assisted-by: Claude:<exact model id>`, and never with a
+  Co-Authored-By for an AI.
+- Browsers started by a script get `--use-mock-keychain
+  --password-store=basic --mute-audio`. Stop a process by its number, never
+  with `pkill -f`.
+
 ## 1. Only a person can do these
 
 1. **Play it and say whether V3 replaces V2.** Everything else waits for this.
@@ -64,9 +103,13 @@ is at the end of `docs/v3/build/quiet-start.md` on that branch.
 
 ## 4. Tidying up, when somebody says so
 
-- `tmp/wt/` holds the worktrees, tens of gigabytes. Nothing in the game needs
-  them. Look for unsaved work before removing one, and use
-  `git worktree remove <path>`: it refuses if there is any.
+- `tmp/wt/` holds the worktrees, 133 GB. The game does not need them, but
+  5359 is served from `twelfth`, so keep that one while it is in use. Look for
+  unsaved work before removing one, and use `git worktree remove <path>`: it
+  refuses if there is any.
+- Only on that Mac: the local branch `pr-1` (two commits about where monsters
+  walk), and in `tmp/wt/judge12` a small uncommitted change to
+  `docs/v3/checks/first-frame.mjs` and a `dist-tip/` folder.
 - `docs/media` shows the look of early December. To shoot it again, see
   `docs/media/README.md` (about 40 minutes).
 
