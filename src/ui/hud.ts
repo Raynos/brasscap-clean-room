@@ -66,6 +66,8 @@ const SKILL_ICON: Record<string, string> = {
   coach_slug: 'bang',
   buffalo_steady: 'eye',
   buffalo_big_fifty: 'bang',
+  crank_reap: 'reap',
+  crank_dig_in: 'dig_in',
   knife_lunge: 'sprint',
   knife_throw: 'knife',
   sabre_whirl: 'reload',

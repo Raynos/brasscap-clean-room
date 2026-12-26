@@ -159,7 +159,8 @@ export function dressPortrait(model: Dresser, copy: THREE.Group, bones: Record<s
     const pair = d.cls === 'revolvers';
     const mask = fittings(fittedGun(d, save));
     for (const side of pair ? ['R', 'L'] : ['R']) {
-      const { mesh } = buildWeapon(d.cls, undefined, mask);
+      // (a hopper, and the colours of a drum, are the gun's own and not its kind's)
+      const { mesh } = buildWeapon(d.cls, undefined, mask, d.auto ? d : undefined);
       owned.push(mesh.geometry);
       const sign = side === 'R' ? -1 : 1;
       bones['arm' + side].rotation.z = sign * .31;

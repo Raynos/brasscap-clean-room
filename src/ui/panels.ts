@@ -414,6 +414,15 @@ function effectLines(d: ItemDef): string[] {
   return out;
 }
 
+/** What a gun does that its numbers do not say. */
+export function gunLines(w: WeaponDef): string[] {
+  const out: string[] = [];
+  if (w.auto) out.push(w.cls === 'crank' ? '<b>Hold to fire:</b> winds up, then runs until the drum is empty' : '<b>Hold to fire:</b> keeps going until it is empty');
+  if (w.auto?.tired) out.push('Slows down as the spring unwinds');
+  if (w.nth) out.push(`Every <b>${w.nth.n}th</b> round does <b>${w.nth.mult} times</b> the damage and goes through ${w.nth.pierce} foes`);
+  return out;
+}
+
 /** The slot an item would go to, and what is there now. */
 function targetSlot(def: AnyItemDef, st: PlayerState): EquipSlot | null {
   const slots = slotsFor(def);
@@ -1751,7 +1760,7 @@ export class Panels {
       if (stats.find((x) => x.k === b.k)) continue;
       rows += `<div class="st gone"><span>${esc(b.label)}</span><b>—</b><em class="${b.dir >= 0 ? 'dn' : 'up'}">${fmtStat(-b.v, b.fmt, true)}</em></div>`;
     }
-    const fx = def.type === 'item' ? effectLines(def) : [];
+    const fx = def.type === 'item' ? effectLines(def) : def.type === 'weapon' ? gunLines(def) : [];
     const skills =
       def.type === 'weapon' && def.skills.length
         ? `<div class="cd-sk">${def.skills
@@ -2806,7 +2815,7 @@ export class Panels {
     let rows: [string, string][] = [];
     if (d === 'touch') {
       const T: [string, string][] = [
-        ['attack', 'Swing, or fire in first person'],
+        ['attack', 'Swing, or fire in first person (hold to keep firing)'],
         ['aim', 'Aim down the sights'],
         ['dodge', 'Dodge roll'],
         ['jump', 'Jump'],
@@ -2829,7 +2838,7 @@ export class Panels {
         ['W A S D', 'Move'],
         ['Shift', 'Run'],
         ['Mouse', 'Look'],
-        ['Left click', 'Swing / fire'],
+        ['Left click', 'Swing / fire (hold to keep firing)'],
         ['Right click', 'Aim (again to stop)'],
         ['Space', 'Jump'],
         ['C', 'Dodge roll'],
@@ -2853,7 +2862,7 @@ export class Panels {
       rows = [
         ['L stick', 'Move (click to run)'],
         ['R stick', 'Look'],
-        ['RT', 'Swing / fire'],
+        ['RT', 'Swing / fire (hold to keep firing)'],
         ['LT', 'Aim'],
         ['A', 'Jump · confirm'],
         ['B', 'Dodge · back'],

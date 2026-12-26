@@ -20,6 +20,7 @@ it('uses the item on the receipt, never guesses at unmatched loot', () => {
   expect(receipt('Strongbox opened')).toBeUndefined();
   for (const id of allItemIds()) expect(artFor(mustDef(id)), id).toBeDefined();
   expect(artFor(mustDef('oil_hawkeye'))).toBe('dropper');
+  expect(artFor(mustDef('crank_organ'))).toBe('crank-gun');
   expect(artFor(mustDef('coffee_strong'))).toBe('mug');
   expect(artFor(mustDef('lift_key'))).toBe('brass-key');
   expect(artFor(mustDef('lift_token'))).toBe('brass-disc');

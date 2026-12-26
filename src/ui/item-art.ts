@@ -13,12 +13,13 @@ export const SHEET = [
   'bat-wing', 'blasting-cap', 'brass-disc', 'cards', 'iron-key', 'ledger',
   'map', 'pendant', 'spectacles', 'stinger', 'poster', 'valve-wheel',
   'railway-spike', 'rattle', 'bell-clapper', 'breastplate', 'serape', 'spoor',
+  'crank-gun',
 ] as const;
 const rows = Math.ceil(SHEET.length / 6);
 type Art = typeof SHEET[number] | 'sombrero';
 const arms: Record<WeaponClass, Art> = {
   hatchet: 'hatchet', knife: 'knife', sabre: 'sabre', pick: 'pick', maul: 'spike-maul', revolvers: 'revolver',
-  lever: 'repeater', coachgun: 'shotgun', buffalo: 'long-rifle', crank: 'long-rifle', dynamite: 'dynamite', lariat: 'lariat',
+  lever: 'repeater', coachgun: 'shotgun', buffalo: 'long-rifle', crank: 'crank-gun', dynamite: 'dynamite', lariat: 'lariat',
 };
 const goods = new Map<string, Art>([
   ['jerky', 'food-tin'],

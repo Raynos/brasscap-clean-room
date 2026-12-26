@@ -1099,6 +1099,8 @@ These 28 pictures bring the inventory to 54. Use the mug for both coffees
 and the plain tin for jerky and peaches. Fourteen golden buttons sit above
 the rattle’s black and cream base.
 The spoor is sand fused to amber glass where a wyrm surfaced.
+The crank gun, the 55th, is not a painting: it is the game's own model, lit
+from above left like the rest.
 
 | Item | File |
 | --- | --- |
@@ -1130,6 +1132,7 @@ The spoor is sand fused to amber glass where a wyrm surfaced.
 | Tin breastplate | [item-breastplate.png](item-breastplate.png) |
 | Serape | [item-serape.png](item-serape.png) |
 | Wyrm spoor | [item-spoor.png](item-spoor.png) |
+| Crank gun | [item-crank-gun.png](item-crank-gun.png) |
 
 <details>
 <summary>Additional inventory prompts</summary>
