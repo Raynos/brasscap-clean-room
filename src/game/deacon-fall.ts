@@ -15,7 +15,7 @@ import { brassBell, lyingBellHull, setTowerBell, setWellBroken } from '../world/
 import { MISSION_TOP } from '../world/place-data';
 import { BOSS_ON } from './boss-on';
 import type { DeaconBells } from './deacon-bells';
-import { DeaconLast } from './deacon-last';
+import { DeaconLast, DROWN } from './deacon-last';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
 import { DEACON_BELOW, DEACON_FALL } from './mobs/shouts';
@@ -100,6 +100,7 @@ export class DeaconFall implements System {
           get t() { return self.t; },
           get bell() { return self.bell; },
           get past() { return self.past; },
+          get inside() { return self.inside; },
           get down() { return self.past || self.state === 'below'; },
           get met() { return self.state === 'below' && self.who?.mem.met === 1 && !self.who.dead && !self.above && !g.state.dead; },
         })
@@ -121,6 +122,12 @@ export class DeaconFall implements System {
     return this.g.player.pos.y > TOP - 3;
   }
 
+  /** They stand in the Cistern itself: neither on the stair up out of it, nor on the one down. */
+  private get inside(): boolean {
+    const p = this.g.player.pos;
+    return Math.abs(p.y - this.pool.y) < (Math.hypot(p.x - this.pool.x, p.z - this.pool.z) < 6 ? 4 : 1.3);
+  }
+
   /** Is the bell down for good, as the story has it? */
   private get past(): boolean {
     const g = this.g;
@@ -136,8 +143,8 @@ export class DeaconFall implements System {
     if (this.who && m !== this.who && !this.who.dead && this.state !== 'nave') this.leave();
     this.who = m;
     this.shots?.flood(dt);
-    // (dead, or gone up again, or he is: the water is no more over anybody)
-    if (this.shots && this.shots.drowning !== 'no' && (!m || m.dead || this.state !== 'below' || g.state.dead || this.above)) this.shots.dry('no');
+    // (dead, or he is: the water is no more over anybody. Whoever only climbs out of it has had it: drown() below)
+    if (this.shots && this.shots.drowning !== 'no' && (!m || m.dead || this.state !== 'below' || g.state.dead)) this.shots.dry('no');
     if (this.past) {
       this.show(true);
       if (this.state !== 'nave') this.leave();
@@ -252,7 +259,7 @@ export class DeaconFall implements System {
     m.mem.poolX = this.pool.x;
     m.mem.poolZ = this.pool.z;
     m.invulnerable = false;
-    m.least = 0;
+    m.least = this.shots ? Math.ceil(m.maxHp * DROWN.at) : 0;
     // (and if they died of it while it came down, he has won: he mends, and is met in the nave again)
     m.setAggro(!g.state.dead);
     m.alerted = !g.state.dead;
@@ -268,6 +275,8 @@ export class DeaconFall implements System {
     const p = g.player;
     // (the mark goes on the way down to him, and on him from there)
     this.mark(m, this.above);
+    if (this.shots?.drowning === 'deep') g.mobs.markAt.set(this.marked, this.gong.pos);
+    if (m.mem.met === 1) this.shots?.drown(m, dt, this.inside);
     if (this.above) {
       this.stood = 0;
       if (this.chute > 0) return;
@@ -291,7 +300,6 @@ export class DeaconFall implements System {
         m.mem.sermon = m.time + 12;
       }
     }
-    if (m.mem.met === 1) this.shots?.drown(m, dt);
     if (this.shots && (this.shots.drowning === 'comes' || this.shots.drowning === 'deep')) {
       this.told = null;
       return;

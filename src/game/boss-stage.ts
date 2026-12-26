@@ -104,6 +104,8 @@ export interface Finish {
   when?(m: Mob): boolean;
   /** More than worn down: he has to be where it is played (Old Thunder ridden, Bess on her tender). */
   ready?(m: Mob): boolean;
+  /** Seconds he is kept alive while it cannot be given him (UNFIT). */
+  unfit?: number;
   begin(m: Mob, s: Stage): void;
   /** Waiting for the press: `t` seconds so far, `n` presses had. */
   hold(m: Mob, t: number, dt: number, n: number, s: Stage): void;
@@ -223,7 +225,7 @@ export class BossStage implements System, Stage {
         // (it cannot be given him from where they are, and has not been for a while: then any ball will do)
         const down = m.hp <= Math.ceil(f.at * m.maxHp) + 0.5;
         m.mem.unfit = down && m.aggro && !(f.ready?.(m) ?? true) ? (m.mem.unfit ?? 0) + real : 0;
-        if (m.mem.unfit < UNFIT) m.least = Math.max(m.least, Math.ceil(f.at * m.maxHp));
+        if (m.mem.unfit < (f.unfit ?? UNFIT)) m.least = Math.max(m.least, Math.ceil(f.at * m.maxHp));
         else if (m.least <= Math.ceil(f.at * m.maxHp)) m.least = 0;
       }
       if (g.state.dead || !m.aggro || !this.free()) continue;

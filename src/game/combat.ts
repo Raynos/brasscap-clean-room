@@ -242,6 +242,10 @@ export class Combat implements System {
   private melee(): WeaponDef | undefined {
     return this.game.state.weapon('melee');
   }
+  /** They own a gun, and have it on them. */
+  get armed(): boolean {
+    return !!this.gun();
+  }
   private gun(): WeaponDef | undefined {
     const s = this.game.state;
     return s.weapon(this.gunSlot) ?? s.weapon('ranged') ?? s.weapon('ranged2');

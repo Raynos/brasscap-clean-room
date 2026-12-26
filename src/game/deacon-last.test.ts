@@ -169,6 +169,57 @@ describe("the Deacon's bell", () => {
     outlivesFire(m, stage, a.mobs, step);
   });
 
+  const lent = () => (a.combat as unknown as { lent: string | null }).lent;
+  /** A step of the stair out of the room, 2.5 m up. */
+  const STEP = { x: 82, y: BELOW + 2.5, z: 242 };
+  const climb = () => {
+    a.physics.addBox(new THREE.Vector3(STEP.x, STEP.y - 0.25, STEP.z), new THREE.Vector3(1.5, 0.25, 1.5));
+    a.physics.step();
+    a.player.teleport(STEP.x, STEP.y, STEP.z, 0, false);
+    step(0.4);
+  };
+
+  it('they climb out of the water: the gun is theirs again, it never comes back, and he can be killed', () => {
+    below();
+    until(() => shots().drowning === 'deep', 8, hurt);
+    climb();
+    expect(lent()).toBeNull();
+    expect(shots().drowning).toBe('gone');
+    // up to the top and down again, as whoever looks for the way out does
+    a.player.teleport(92, FLOOR, 219, 0);
+    step(1);
+    a.player.teleport(92, BELOW, 249, Math.PI, false);
+    step(3, hurt);
+    expect(shots().drowning).toBe('gone');
+    // (his last blow lends a revolver, and that is all)
+    expect(lent()).not.toBe('bare');
+    until(() => stage.playing?.phase === 'hold', 12, hurt);
+  });
+
+  it('fought from the stair: nobody is carried back to the pool, and he dies there as anybody does', () => {
+    below();
+    climb();
+    until(() => m.dead, 12, () => {
+      hurt();
+      if (m.hp <= m.least + 1) a.mobs.damage(m, 50, { kind: 'bullet', dir: FWD, flat: true });
+      expect(Math.hypot(a.player.pos.x - 92, a.player.pos.z - 243.4)).toBeGreaterThan(8);
+      expect(stage.active).toBe(false);
+      expect(lent()).toBeNull();
+    });
+  });
+
+  it('with nothing in hand, a blow at the bell rings it', () => {
+    below();
+    until(() => shots().drowning === 'deep', 8, hurt);
+    let i = 0;
+    until(() => shots().drowning === 'gone', DROWN.most - 8, () => {
+      wade(92, 243.4);
+      if (i++ % 30 === 0) input.inject.tap('attack');
+    });
+    input.inject.move(0, 0);
+    expect(m.openT).toBeGreaterThan(2);
+  });
+
   it('dead in the water: they have their gun again, and it can come again', () => {
     below();
     until(() => shots().drowning === 'deep', 8, hurt);

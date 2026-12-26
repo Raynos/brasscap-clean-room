@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
+import { input } from '../input';
 import { lights, makeLit } from '../render/lit';
 import { MISSION, OCULUS, room } from '../world/mission';
 import { BELL, lyingBell } from '../world/mission-bell';
@@ -25,8 +26,8 @@ import type { HumanBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
 
 export const DEACON_LAST = 0.05;
-/** Where his health stands when he lets the water in; how deep it gets, what each toll takes off that, how many it takes, seconds between two, the share of their pace it takes from whoever wades, and the most seconds of it. */
-export const DROWN = { at: 0.18, deep: 1.15, drops: 0.24, tolls: 3, again: 2.6, heavy: 0.45, most: 40, reach: 3.9 } as const;
+/** Where his health stands when he lets the water in; how deep it gets, what each toll takes off that, how many it takes, seconds between two, the share of their pace it takes from whoever wades, the most seconds of it, and how long he waits for somebody who is not in the room to drown. */
+export const DROWN = { at: 0.18, deep: 1.15, drops: 0.24, tolls: 3, again: 2.6, heavy: 0.45, most: 25, reach: 3.9, waits: 3 } as const;
 /** The turn, by the bell's own clock (deacon-fall.ts FALL): when the lens goes round to the well, and when it is over. */
 const TURN = { cut: 3.05, long: 6.2 } as const;
 /** The last blow, on the beats of `deacon_finish` (audio/stings.ts): the chain slips, parts, the bell is over him; he beats on it; it goes over. */
@@ -126,6 +127,8 @@ export interface Falls {
   readonly bell: THREE.Mesh | null;
   /** They stand at the bottom together, and the fight is on. */
   readonly met: boolean;
+  /** The drifter is in the room with the pool, not on its stair. */
+  readonly inside: boolean;
   /** The bell belongs in the pool as things stand. */
   readonly down: boolean;
   /** The bell is down for good: whoever is met in the nave now is no part of this. */
@@ -148,6 +151,7 @@ export class DeaconLast {
   private tolls = 0;
   private tollT = 0;
   private deepT = 0;
+  private awayT = 0;
   private bare = false;
   private readonly swirl = new THREE.Vector3();
   private beat = 0;
@@ -226,16 +230,33 @@ export class DeaconLast {
 
   // ------------------------------------------------------------------ and all of the water
 
-  /** Every frame at the bottom: he has gone as low as he will before it, and then it is over them till the bell has rung it out. */
-  drown(m: Mob, dt: number): void {
+  /**
+   * Every frame once they have met: he has gone as low as he will before it, and then it is over them till the bell has
+   * rung it out, or they have climbed out of it. It comes once. (It was forgotten when they went up the stair, and one step
+   * back down brought all of it again: carried to the pool, the gun gone, and he not to be hurt, for as long as they tried.)
+   */
+  drown(m: Mob, dt: number, inside: boolean): void {
     const g = this.g;
     if (this.drowning === 'gone') return;
     if (this.drowning === 'no') {
       m.least = Math.ceil(m.maxHp * DROWN.at);
-      if (m.hp <= m.least + 0.5 && !m.busy && g.player.grounded && !g.bossStage?.active) g.bossStage?.play(m, this.comes);
+      const low = m.hp <= m.least + 0.5;
+      // (fought on the stair, there is nobody in the room to drown: then it is any other fight)
+      this.awayT = low && !inside ? this.awayT + dt : 0;
+      if (this.awayT > DROWN.waits) {
+        this.drowning = 'gone';
+        m.least = 0;
+      } else if (low && inside && !m.busy && g.player.grounded && !g.bossStage?.active) g.bossStage?.play(m, this.comes);
       return;
     }
     if (this.drowning !== 'deep') return;
+    if (!inside && g.player.grounded) {
+      this.dry('gone');
+      m.least = 0;
+      if (g.combat.armed && g.combat.stance !== 'gun') g.combat.setStance('gun');
+      this.say('You are out of the water, and your powder is dry. Finish him');
+      return;
+    }
     m.least = Math.ceil(m.maxHp * DROWN.at);
     this.deepT += dt;
     this.tollT -= dt;
@@ -247,6 +268,8 @@ export class DeaconLast {
       pl.impulse.z += (this.swirl.z - pl.vel.z) * k;
     }
     this.swirl.multiplyScalar(Math.exp(-dt * 1.8));
+    // (with nothing in hand, whoever is by the bell and strikes, strikes the bell)
+    if (input.pressed('attack') && Math.hypot(pl.pos.x - POOL.x, pl.pos.z - POOL.z) < DROWN.reach) this.toll();
     if (Math.floor(this.deepT * 1.2) !== Math.floor((this.deepT - dt) * 1.2) && this.tollT <= 0) g.vfx.ring(_a.copy(POOL).setY(Y + 1.6), 0.5, 2, 0.8, [3, 1.9, 0.6]);
     if (this.tolls >= DROWN.tolls || this.deepT > DROWN.most) this.drained(m);
   }
@@ -285,13 +308,14 @@ export class DeaconLast {
     this.wave(1.4);
     m.knockOpen(4);
     g.mobs.opened(m);
-    if (g.combat.stance !== 'gun') g.combat.setStance('gun');
+    if (g.combat.armed && g.combat.stance !== 'gun') g.combat.setStance('gun');
   }
 
   /** The gun is dry again; `to`: whether it can come again. */
   dry(to: 'no' | 'gone'): void {
     this.drowning = to;
     this.tolls = 0;
+    this.awayT = 0;
     this.swirl.set(0, 0, 0);
     if (!this.bare) return;
     this.bare = false;
@@ -348,7 +372,7 @@ export class DeaconLast {
       m.put(POOL.x - 3.6, Y, POOL.z + 2.4, m.yaw);
       m.mem.cd = m.time + 1.5;
       g.cam.director.cutTo(Math.atan2(POOL.x - g.player.pos.x, POOL.z - g.player.pos.z), -0.12);
-      this.say('Your powder is wet. Wade to the bell and ring it by hand');
+      this.say(`Your powder is wet. Wade to the bell and ring it, ${DROWN.tolls} times. Or climb out by the stair`);
     },
   };
 
@@ -469,7 +493,9 @@ export class DeaconLast {
   private readonly finish: Finish = {
     boss: 'boss_deacon', at: DEACON_LAST, label: 'Shoot', sub: 'The chain', sting: 'deacon_finish', kill: LAST.kill, end: LAST.end,
     when: () => !this.f.past,
-    ready: () => this.f.met && this.drowning === 'gone',
+    // (it is under the bell or not at all: on the stair any ball will do for him, and soon)
+    ready: () => this.f.met && this.f.inside && this.drowning === 'gone',
+    unfit: 2,
     begin: (m) => {
       const g = this.g;
       this.build();
