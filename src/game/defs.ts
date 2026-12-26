@@ -17,11 +17,28 @@ export type WeaponClass =
   | 'lever'
   | 'coachgun'
   | 'buffalo'
+  | 'crank'
   // thrown / tool
   | 'dynamite'
   | 'lariat';
 
 export type WeaponSlot = 'melee' | 'ranged' | 'thrown' | 'tool';
+
+/** How a gun that fires by itself runs. */
+export interface AutoWorks {
+  /** Seconds from still to its full rate, and from there back to still once let go. */
+  up: number;
+  down: number;
+  /** Share of its rate it starts at. */
+  from: number;
+  /** Share of its rate left at the last round, for one that runs off a spring. */
+  tired?: number;
+  /** Degrees the cone has opened by after `run` rounds without a rest. */
+  opens: number;
+  run: number;
+  /** Share of a walk left to whoever carries it while it fires. */
+  pace?: number;
+}
 
 export interface WeaponDef {
   id: string;
@@ -68,6 +85,12 @@ export interface WeaponDef {
   zoom?: number;
   /** Extra bodies a round passes through. */
   pierce?: number;
+  /** It goes on by itself while the trigger is held, at `rpm` (auto-fire.ts). */
+  auto?: AutoWorks;
+  /** Rounds that go home at a time in a reload: a drum goes on with all of them (1 if not said, a pair of revolvers one each). */
+  loads?: number;
+  /** Every `n`th round out of the magazine hits `mult` times as hard and goes through `pierce` more bodies. */
+  nth?: { n: number; mult: number; pierce: number };
 
   // --- thrown
   fuse?: number;

@@ -188,6 +188,7 @@ const CLASS_NAME: Record<WeaponClass, string> = {
   lever: 'Lever-Action',
   coachgun: 'Coach Gun',
   buffalo: 'Buffalo Rifle',
+  crank: 'Crank Gun',
   dynamite: 'Dynamite',
   lariat: 'Lariat',
 };
@@ -201,6 +202,7 @@ const CLASS_GLYPH: Record<WeaponClass, string> = {
   lever: 'rifle',
   coachgun: 'shotgun',
   buffalo: 'rifle',
+  crank: 'crank',
   dynamite: 'dynamite',
   lariat: 'lariat',
 };

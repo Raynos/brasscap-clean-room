@@ -46,6 +46,27 @@ export function ironFar(m: MeshBuilder, cls: WeaponClass, wood: Col, steel: Col,
     m.box(0, -0.019, 0.111, 0.01, 0.028, 0.008, steel, 0.46);
     m.box(0, 0.057, 0.052, 0.013, 0.023, 0.009, steel, 0.51);
     m.box(0, 0.024, 0.098, coach ? 0.054 : 0.041, 0.014, 0.042, lever ? steel : trim, 0.56);
+  } else if (cls === 'crank') {
+    m.push().rotate(Math.PI / 2, 0, 0);
+    m.loft([
+      { p: [0, -0.3, 0.068], rx: 0.027, rz: 0.071, col: wood },
+      { p: [0, -0.15, 0.037], rx: 0.023, rz: 0.054, col: wood },
+      { p: [0, 0.03, 0.002], rx: 0.019, rz: 0.028, col: wood },
+    ], 5);
+    m.pop();
+    m.box(0, -0.066, -0.3, 0.04, 0.129, 0.011, trim, 0.54);
+    m.rod([0, 0.036, 0.012], [0, 0.036, 0.18], 0.046, 0.046, 7, shade(trim, 0.63), 0.62);
+    // the cluster as a fluted bar: three bright barrels on a dark core
+    m.rod([0, 0.036, 0.18], [0, 0.036, 0.525], 0.03, 0.03, 6, shade(steel, 0.55), 0.5);
+    for (let i = 0; i < 3; i++) {
+      const a = (i * 2 * Math.PI) / 3, x = 0.027 * Math.sin(a), y = 0.036 + 0.027 * Math.cos(a);
+      m.rod([x, y, 0.18], [x, y, 0.53], 0.009, 0.0085, 4, bright, 0.7);
+    }
+    m.rod([0, 0.036, 0.43], [0, 0.036, 0.452], 0.043, 0.043, 6, trim, 0.62);
+    m.rod([0, 0.088, 0.128], [0, 0.117, 0.128], 0.064, 0.062, 9, bright, 0.5);
+    m.box(0, -0.018, 0.085, 0.012, 0.03, 0.1, steel, 0.46);
+    m.box(0.069, 0.01, 0.07, 0.008, 0.06, 0.014, bright, 0.5);
+    m.rod([0.07, -0.012, 0.07], [0.156, -0.012, 0.07], 0.013, 0.012, 4, wood, 0.2);
   } else if (cls === 'knife' || cls === 'sabre') {
     const end = cls === 'knife' ? 0.345 : 0.93;
     m.rod([0, 0, -0.065], [0, 0, 0.062], 0.017, 0.016, 5, wood, 0.16);

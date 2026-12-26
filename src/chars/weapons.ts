@@ -13,6 +13,7 @@ import { finish, mechanism, type Finish, type Works } from './iron-finish';
 import { ironFar } from './iron-far';
 import { edgeTool, charge, coil } from './edge';
 import { longGun } from './long-guns';
+import { CRANK, crankGun, RING, SHAFT } from './crank-gun';
 import { addFittings } from './fittings';
 
 export interface WeaponModel {
@@ -27,7 +28,7 @@ export interface WeaponModel {
   tip: THREE.Vector3;
   /** Near end of the striking edge, for swing trails. */
   base: THREE.Vector3;
-  /** Where the off hand holds a long gun or a two-handed haft. */
+  /** Where the off hand holds a long gun or a two-handed haft; on a crank it goes round with it. */
   support: THREE.Vector3;
   twoHanded: boolean;
   ranged: boolean;
@@ -84,6 +85,14 @@ export function buildWeapon(cls: WeaponClass, accent: number = BRASS, fittings =
       twoHanded = ranged = true;
       break;
     }
+    case 'crank': {
+      const r = crankGun(m, stock, works);
+      // (the barrel at the top is the one that fires)
+      tip.set(0, SHAFT + RING, r.tip);
+      support.set(CRANK.x, CRANK.y - CRANK.r, CRANK.z);
+      twoHanded = ranged = true;
+      break;
+    }
     case 'knife':
     case 'sabre':
     case 'hatchet':
@@ -118,7 +127,7 @@ export function buildWeapon(cls: WeaponClass, accent: number = BRASS, fittings =
       .distanceToSquared(_at.setFromMatrixPosition(mesh.matrixWorld)) > 100;
     geo.setDrawRange(distant ? near : 0, distant ? far : near);
   };
-  const action = ranged ? mechanism(mesh.geometry, works) : undefined;
+  const action = ranged ? mechanism(mesh.geometry, works, support) : undefined;
   return { cls, mesh, action, tip, base, support, twoHanded, ranged, fittings, item: item?.id, near: near / 3, far: far / 3 };
 }
 

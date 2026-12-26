@@ -5,7 +5,7 @@ import type { Stock, Works } from './iron-finish';
 
 type Gun = 'lever' | 'coachgun' | 'buffalo';
 
-function timber(m: MeshBuilder, wood: Col, stations: number[][]) {
+export function timber(m: MeshBuilder, wood: Col, stations: number[][]) {
   const start = m.count;
   m.push().rotate(Math.PI / 2, 0, 0);
   m.loft(stations.map(([z, y, rx, rz]) => ({

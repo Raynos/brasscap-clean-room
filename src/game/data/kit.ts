@@ -28,6 +28,7 @@
 // shops.
 
 import type { GearDef, GearSlot, QuestDef, Rarity, WeaponClass, WeaponDef } from '../defs';
+import { coneLands, emptied } from '../auto-fire';
 import { armorReduction, COMBO_CHAIN, falloffFactor, levelDiffDealt, reloadSeconds, TRIGGER_REPEAT, weaponLevelFactor } from '../rules/combat';
 import { MAX_LEVEL, playerBaseHp } from '../rules/leveling';
 import { getEnemy } from './enemies';
@@ -102,23 +103,36 @@ export interface Range {
 
 export const AT_RANGE: Range = { distance: 10, pelletHit: 0.6, headshots: 0.1 };
 
+/** Share of a running gun's rounds that its own cone lets land (the others are held to one good shot at a time, and the hand's part is the caller's): half of it aimed, the cone most of the way open. */
+export function steadyShare(w: WeaponDef, r: Range): number {
+  if (!w.auto || (w.pellets ?? 1) > 1) return 1;
+  // (what takes nearly every pellet of a coach gun is twice the size of a man)
+  return coneLands(((w.spread ?? 2) + (w.spreadAimed ?? 0.5)) / 2 + w.auto.opens * 0.6, r.distance * (r.pelletHit >= 0.85 ? 0.5 : 1));
+}
+
 /** Damage of one pull of the trigger (every pellet that lands). */
 export function shotDamage(w: WeaponDef, s: Stats, targetLevel: number, r: Range = AT_RANGE): number {
   const pellets = w.pellets ?? 1;
   const hs = pellets > 1 ? 0 : r.headshots;
   const crit = hs + (1 - hs) * Math.min(1, w.critChance + s.crit);
-  return hitDamage(w, s, targetLevel) * pellets * (pellets > 1 ? r.pelletHit : 1) * falloffFactor(w, r.distance) * (1 + crit * (w.critMult - 1));
+  return hitDamage(w, s, targetLevel) * pellets * (pellets > 1 ? r.pelletHit : steadyShare(w, r)) * falloffFactor(w, r.distance) * (1 + crit * (w.critMult - 1));
 }
 
 /**
  * Gun damage per second with the trigger held: revolvers fire at their rate,
  * the rest one TRIGGER_REPEAT after their cooldown; an empty gun starts its
  * reload at once and fires again when both the reload and the cooldown are done.
+ * One that runs by itself is timed by its own works (auto-fire.ts); in every
+ * `nth` round of it there is more than in the rest.
  */
 export function gunDps(w: WeaponDef, s: Stats, targetLevel: number, r: Range = AT_RANGE): number {
+  const mag = w.mag ?? 6;
+  if (w.auto) {
+    const more = w.nth ? (Math.floor(mag / w.nth.n) * (w.nth.mult - 1)) / mag : 0;
+    return (shotDamage(w, s, targetLevel, r) * (1 + more) * mag) / (emptied(w.auto, w.rpm ?? 120, mag) + reloadSeconds(w, s.reloadSpeed));
+  }
   const auto = w.cls === 'revolvers';
   const interval = 60 / (w.rpm ?? 120) + (auto ? 0 : TRIGGER_REPEAT);
-  const mag = w.mag ?? 6;
   const cycle = (mag - 1) * interval + Math.max(interval, reloadSeconds(w, s.reloadSpeed));
   return (shotDamage(w, s, targetLevel, r) * mag) / cycle;
 }
@@ -147,6 +161,12 @@ function skillHits(id: string, w: WeaponDef, r: Range): number {
     case 'coach_slug':
       // one slug worth 3.5 x 0.6 of the full load, in place of a shell
       return pellets * (2.1 - r.pelletHit);
+    case 'crank_reap':
+      // twenty-four rounds, one in seven lost between men, less what the same 1.7 s of holding on would have landed
+      return 24 * (getSkill(id)?.mult ?? 1) * 0.86 - 1.7 * ((w.rpm ?? 500) / 60);
+    case 'crank_dig_in':
+      // a third faster for 5 s: half the rounds it adds are a gain over the reload they bring on
+      return 0.5 * 0.33 * 5 * ((w.rpm ?? 500) / 60);
     case 'coach_both':
     case 'buffalo_steady':
     case 'dyn_cook':

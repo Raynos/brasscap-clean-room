@@ -157,6 +157,30 @@ const TEMPLATES: Record<WeaponClass, Template> = {
     zoom: 0.35,
     pierce: 1,
   },
+  // A drum of small rounds and a cluster of barrels to put them through. Alone
+  // against one man it is level with the rest; its cone and its short reach are
+  // what it pays for never having to stop between two of them.
+  crank: {
+    slot: 'ranged',
+    priceMult: 1.2,
+    damage: 5.2,
+    critChance: 0.05,
+    critMult: 1.8,
+    // (a stream that made a man flinch at every round would never let him up: only Reap does that)
+    stagger: 0.08,
+    rpm: 500,
+    mag: 48,
+    reload: 2.6,
+    pellets: 1,
+    spread: 2.6,
+    spreadAimed: 1.1,
+    falloff: [16, 55],
+    recoil: 0.5,
+    zoom: 0.88,
+    pierce: 0,
+    loads: 48,
+    auto: { up: 0.33, down: 0.6, from: 0.35, opens: 2, run: 26, pace: 0.72 },
+  },
   // ---- thrown / tool
   dynamite: {
     slot: 'thrown',
@@ -291,6 +315,10 @@ export const WEAPONS: WeaponDef[] = [
   w('revolvers', 'rev_schofield', 'Schofield Top-Breaks', 'rare', 12,
     'Break, dump, reload. Cavalry guns, quick as gossip.',
     { reload: 1.4 }),
+  // clockwork: it goes on by itself, quick at first and slower as the spring runs down
+  w('revolvers', 'rev_watchmaker', "Watchmaker's Pair", 'rare', 10,
+    'A Denver watchmaker put a mainspring in each. They go off like an alarm clock and tire like one.',
+    { damage: 8.8, rpm: 380, reload: 1.7, spread: 3, recoil: 0.9, critChance: 0.1, auto: { up: 0, down: 0, from: 1, tired: 0.5, opens: 1.6, run: 12 } }),
   // late tier (late-tier.ts)
   w('revolvers', 'rev_nickel', 'Nickel-Plated Pair', 'epic', 13,
     'Bright as two new dimes, so the other man sees them coming and has time to think again. Most do.',
@@ -341,6 +369,11 @@ export const WEAPONS: WeaponDef[] = [
     'Bores big enough to post a letter down. Crowe fired it from the hip with steam venting behind him.',
     { pellets: 10, recoil: 8 }),
 
+  // fed from a hopper: it does not stop at two
+  w('coachgun', 'coach_hopper', 'Hopper Gun', 'epic', 16,
+    "Crowe's works built it to feed itself from the top, like a furnace. Nobody drew in the part that stops.",
+    { damage: 5.8, rpm: 135, mag: 8, reload: 2.9, recoil: 4.5, loads: 4, auto: { up: 0, down: 0, from: 1, opens: 1.5, run: 8 } }),
+
   // ------------------------------------------------------------ buffalo rifle
   w('buffalo', 'buffalo_big_fifty', 'Buffalo Rifle', 'common', 8,
     'Single shot, big fifty. Knocks over what it hits and most of what is behind it.'),
@@ -352,6 +385,24 @@ export const WEAPONS: WeaponDef[] = [
   w('buffalo', 'buffalo_thunderclap', 'Thunderclap', 'legendary', 20,
     'The rifle that finally put Old Thunder in the ground. You hear it from the other rim.',
     { pierce: 3, mag: 2, reload: 2.4 }),
+
+  // ------------------------------------------------------------ crank gun
+  w('crank', 'crank_organ', 'Organ Grinder', 'common', 6,
+    'Built in the case of a street organ, by a man who had lost his monkey. It knows one tune and plays it fast.'),
+  w('crank', 'crank_paymaster', "Paymaster's Crank Gun", 'fine', 10,
+    'The Consolidated kept it on the pay wagon. The wagon was held up once, and they were still finding hats in the spring.'),
+  w('crank', 'crank_safety_valve', 'Safety Valve', 'rare', 12,
+    'Boiler Bess ran the barrels off her engine. Off the train you will have to turn it yourself.',
+    { price: 0, reload: 2.2 }),
+  w('crank', 'crank_threshing', 'Threshing Machine', 'epic', 15,
+    'Patented in Ohio for the harvest of wheat. There is no wheat in the drawing.'),
+  // sold dear in Brasscap
+  w('crank', 'crank_undertaker', "Undertaker's Partner", 'epic', 17,
+    "Silver plate, an ebony handle, and a cabinet-maker's card in the lid of the case. Fitch wants cash.",
+    { spread: 2.2, price: Math.round(equipWorth(17, 'epic', TEMPLATES.crank.priceMult) * DEAR) }),
+  w('crank', 'crank_twelve', 'Twelve Good Men', 'legendary', 19,
+    'Twelve barrels, and the Hanged Judge named each one for a juror. The twelfth is the foreman, and what he says goes through two men.',
+    { mag: 60, loads: 60, nth: { n: 12, mult: 3, pierce: 2 } }),
 
   // ------------------------------------------------------------ dynamite
   w('dynamite', 'dyn_blasting', 'Blasting Sticks', 'common', 5,

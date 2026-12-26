@@ -92,7 +92,7 @@ describe('DESIGN.md coverage', () => {
 
   it('has every weapon class with 3+ tiers and a skill pair', () => {
     const classes = Object.keys(CLASS_SKILLS) as WeaponClass[];
-    expect(classes.length).toBe(11);
+    expect(classes.length).toBe(12);
     for (const c of classes) {
       expect(WEAPONS.filter((w) => w.cls === c).length, c).toBeGreaterThanOrEqual(3);
     }

@@ -1,15 +1,17 @@
 import type { MeshBuilder } from './build';
 import { GUN_NAMES } from '../game/data/wants';
+import { collar, SHAFT, SIGHT } from './crank-gun';
 import { write } from './strokes';
 import type { WeaponClass } from '../game/defs';
 
-// Contact points on the four models in weapons.ts, in grip space (+Z forward).
+// Contact points on the five models in weapons.ts, in grip space (+Z forward).
 // [barrel axis, front sight z, top of sight, receiver half-width, lock z]
 const points = {
   revolvers: [0.04, 0.262, 0.065, 0.015, -0.006],
   lever: [0.034, 0.8, 0.057, 0.017, 0.106],
   coachgun: [0.03, 0.59, 0.05, 0.026, 0.072],
   buffalo: [0.036, 0.975, 0.076, 0.02, 0.087],
+  crank: [SHAFT, SIGHT.z, SIGHT.y, 0.045, 0.1],
 } as const;
 
 type Point = readonly [z: number, y: number, out: number];
@@ -20,6 +22,7 @@ const PLATES: Record<keyof typeof points, Plate> = {
   lever: { front: [-0.096, -0.0255, 0.0222], back: [-0.216, -0.0405, 0.024], h: 0.026 },
   coachgun: { front: [-0.096, -0.0255, 0.0222], back: [-0.216, -0.0535, 0.024], h: 0.026 },
   buffalo: { front: [-0.096, -0.0255, 0.0222], back: [-0.216, -0.0505, 0.024], h: 0.026 },
+  crank: { front: [-0.096, -0.0255, 0.0222], back: [-0.216, -0.0535, 0.024], h: 0.026 },
 };
 /**
  * A long gun has a second one for the shooter, on the slope of the stock that faces the eye: [z, the height of the ridge there]. Along the
@@ -29,6 +32,7 @@ const COMBS: Partial<Record<keyof typeof points, readonly [readonly [number, num
   lever: [[-0.14, 0.0164], [-0.232, 0.0045]],
   coachgun: [[-0.146, 0.0148], [-0.238, -0.0062]],
   buffalo: [[-0.143, 0.0155], [-0.235, -0.0046]],
+  crank: [[-0.146, 0.0148], [-0.238, -0.0062]],
 };
 const silver = 0xd4d8dc, ink = 0x14121a;
 
@@ -56,11 +60,25 @@ function named(m: MeshBuilder, cls: keyof typeof PLATES, name: string): void {
 }
 
 export function addFittings(m: MeshBuilder, cls: WeaponClass, mask: number): void {
-  if (cls !== 'revolvers' && cls !== 'lever' && cls !== 'coachgun' && cls !== 'buffalo') return;
+  if (cls !== 'revolvers' && cls !== 'lever' && cls !== 'coachgun' && cls !== 'buffalo' && cls !== 'crank') return;
   const [axis, z, y, lock, gate] = points[cls];
   const brass = 0xe7ac48, steel = 0xabb8b8, ebony = 0x29242a;
   const name = mask & 8 ? GUN_NAMES[mask >> 4] : undefined;
   if (name) named(m, cls, name);
+  if (cls === 'crank') {
+    // (its sights are off to the left, its barrels turn, and its reload is the drum's catch: none of the three is where the others have it)
+    if (mask & 1) {
+      m.rod([SIGHT.x, y, z - 0.007], [SIGHT.x, y, z + 0.007], 0.006, 0.005, 6, 0xffecba, 0.8);
+      m.box(SIGHT.x, y - 0.008, z, 0.012, 0.005, 0.015, ebony, 0.6);
+    }
+    if (mask & 2) collar(m, 0.456, 0.479, 0.0385, 0.0475, 12, brass, brass);
+    if (mask & 4) {
+      m.box(0, 0.088, 0.05, 0.026, 0.012, 0.022, steel, 0.85);
+      m.rod([-0.02, 0.097, 0.044], [0.02, 0.097, 0.044], 0.004, 0.004, 6, brass, 0.8);
+      for (const s of [-1, 1]) m.box(s * (lock + 0.0005), 0.036, 0.13, 0.004, 0.026, 0.034, steel, 0.85);
+    }
+    return;
+  }
   if ((mask & 1) && cls === 'coachgun') {
     // Tight collars on the two bores, below the existing bead.
     for (const x of [-0.014, 0.014]) {

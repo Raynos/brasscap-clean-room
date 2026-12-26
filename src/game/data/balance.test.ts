@@ -25,11 +25,14 @@
 //    with the kit in hand on reaching it.
 import { WARN } from '../mobs/fair-logic';
 import { describe, expect, it } from 'vitest';
-import type { Brain, EnemyDef, WeaponClass } from '../defs';
+import type { Brain, EnemyDef, WeaponClass, WeaponDef } from '../defs';
 import { armorReduction, enemyBaseDamage, enemyBaseHp, levelDiffTaken, MAX_LEVEL, bandLevels } from '../rules';
 import { ELITE_LEVEL_BONUS } from '../rules/enemy-level';
 import { BOSS_LEVELS, ELITE_LEVELS, ENEMIES, getEnemy } from './enemies';
-import { careless, classAtTier, gunDps, type Kit, meleeDps, progress, type Range, skillDps, wellGeared } from './kit';
+import { AutoFire } from '../auto-fire';
+import { reloadSeconds, TRIGGER_REPEAT } from '../rules/combat';
+import { careless, classAtTier, gunDps, type Kit, meleeDps, progress, type Range, shotDamage, skillDps, statsOf, steadyShare, wellGeared } from './kit';
+import { WEAPONS } from './weapons';
 
 // ================================================================== the player hitting
 
@@ -671,7 +674,7 @@ function kitTable(): string {
 // ================================================================== classes side by side
 
 const BLADES: WeaponClass[] = ['knife', 'sabre', 'hatchet', 'pick', 'maul'];
-const GUNS: WeaponClass[] = ['revolvers', 'lever', 'coachgun', 'buffalo'];
+const GUNS: WeaponClass[] = ['revolvers', 'lever', 'coachgun', 'buffalo', 'crank'];
 const CLASS_LEVELS = [4, 8, 12, 16, 20];
 /** The tier classes are set side by side at. */
 const SIDE_TIER = 'fine';
@@ -696,13 +699,68 @@ function classBoss(cls: WeaponClass, f: BossFight): number {
   return GUNS.includes(cls) ? r.gun : r.melee;
 }
 
+// ------------------------------------------------------------ several at once
+
+/** Seconds to bring a gun from the man who fell to the next. */
+const SWITCH = 0.35;
+/** Seconds a gun takes over `n` men of `hp` standing together `far` off, shot by shot: what a ball does past the last of a man's health is lost, and so is whatever a running gun lets go on the way to the next one. */
+function rowOfMen(w: WeaponDef, k: Kit, level: number, n: number, hp: number, far: number): number {
+  const DT = 1 / 120;
+  const pellets = w.pellets ?? 1;
+  const r: Range = { distance: w.cls === 'coachgun' ? Math.min(far, 5) : far, pelletHit: 0.6, headshots: 0.12 };
+  const more = 1 + skillDps(w, k.stats, level, r) / gunDps(w, k.stats, level, r);
+  const hit = (shotDamage(w, k.stats, level, r) / steadyShare(w, r)) * more;
+  const lands = 0.7 * steadyShare(w, r);
+  const mag = w.mag!;
+  const men = Array.from({ length: n }, () => hp);
+  const auto = w.auto && new AutoFire(w.auto);
+  const gap = 60 / w.rpm! + (w.cls === 'revolvers' ? 0 : TRIGGER_REPEAT);
+  let [t, clip, cd, turn, load, acc] = [0, mag, 0, 0, 0, 0];
+  while (men.length && t < 300) {
+    t += DT;
+    cd -= DT;
+    turn -= DT;
+    if (load > 0) {
+      if ((load -= DT) <= 0) clip = mag;
+      continue;
+    }
+    let out = 0;
+    if (auto) out = auto.step(DT, { held: true, rounds: clip, mag, rpm: w.rpm! });
+    else if (cd <= 0 && turn <= 0) (out = 1), (cd = gap);
+    for (; out > 0; out--) {
+      clip--;
+      if (turn > 0) continue;
+      acc += lands;
+      if (acc < 1) continue;
+      acc -= 1;
+      men[0]! -= hit;
+      // shot that goes by one man finds another beside him one time in three; a ball that goes through finds one behind him one in four
+      if (men[1] !== undefined) men[1] -= hit * (pellets > 1 ? (0.4 / 0.6) * 0.33 : (w.pierce ?? 0) > 0 ? 0.25 : 0);
+      if (men[0]! <= 0) men.shift(), (turn = SWITCH);
+      if (!men.length) break;
+    }
+    if (clip <= 0) (load = Math.max(reloadSeconds(w, k.stats.reloadSpeed), cd)), auto?.stop();
+  }
+  return t;
+}
+const CROWD = 5;
+function classRow(cls: WeaponClass, level: number, n = CROWD, far = 8): number {
+  const k = kitWith(cls, level);
+  const hp = median(commonsAt(level).map((c) => hpOf(c.def, c.level)));
+  return rowOfMen(k.guns[0]!, k, level, n, hp, far);
+}
+
 const KEEP_AWAY = ['boss_deacon', 'boss_ma_hobb', 'boss_silver_queen'];
 
 function classTable(): string {
   const fights = bosses.map((b) => b.geared.fight).filter((f) => f.id !== 'boss_silver_queen');
   const head = `class       ${CLASS_LEVELS.map((l) => `L${l}`.padStart(5)).join('')} |${fights.map((f) => f.id.replace(/boss_(ma_|old_)?/, '').slice(0, 7).padStart(8)).join('')}`;
   const lines = [...BLADES, ...GUNS].map((c) => `${c.padEnd(11)} ${CLASS_LEVELS.map((l) => n1(classCommon(c, l), 5)).join('')} |${fights.map((f) => n0(classBoss(c, f), 8)).join('')}`);
-  return [`Same tier (${SIDE_TIER}, at level): seconds, commons | bosses`, head, ...lines].join('\n');
+  const rows = GUNS.map((c) => `${c.padEnd(11)} ${CLASS_LEVELS.map((l) => n1(classRow(c, l), 5)).join('')} |${CLASS_LEVELS.map((l) => n1(classRow(c, l, 1, 28), 6)).join('')}`);
+  return [
+    `Same tier (${SIDE_TIER}, at level): seconds, commons | bosses`, head, ...lines, '',
+    `${CROWD} commons together at 8 m | one alone at 28 m, by level as above`, ...rows,
+  ].join('\n');
 }
 
 /** Every kind at every level it is met (BALANCE=kinds). */
@@ -856,6 +914,36 @@ describe('fight balance', () => {
       if (b.fight.bladeOut) continue;
       expect(b.gun, id).toBeLessThanOrEqual(b.melee);
       expect(classBoss('revolvers', b.fight), id).toBeLessThan(median(BLADES.map((c) => classBoss(c, b.fight))));
+    }
+  });
+
+  it('the crank gun is one of the guns against one man, the first of them against five, and the last at a distance', () => {
+    const others = GUNS.filter((c) => c !== 'crank');
+    for (const l of CLASS_LEVELS) {
+      const one = others.map((c) => classCommon(c, l));
+      // (inside what the other four spread over, a tenth either way)
+      expect(classCommon('crank', l), `L${l} one`).toBeGreaterThanOrEqual(Math.min(...one) * 0.9);
+      expect(classCommon('crank', l), `L${l} one`).toBeLessThanOrEqual(Math.max(...one) * 1.1);
+      const five = others.map((c) => classRow(c, l));
+      expect(classRow('crank', l), `L${l} five`).toBeLessThanOrEqual(Math.min(...five));
+      expect(classRow('crank', l), `L${l} five`).toBeGreaterThanOrEqual(Math.min(...five) * 0.7);
+      expect(classRow('crank', l, 1, 28), `L${l} far`).toBeGreaterThan(classRow('lever', l, 1, 28) * 1.5);
+    }
+  });
+
+  it('every gun that runs by itself is worth what a gun of its level is worth', () => {
+    const at = (w: WeaponDef): number => {
+      const s = statsOf(Math.max(w.reqLevel, 8), []);
+      return [8, 14].reduce((n, distance) => n + gunDps(w, s, s.level, { distance: w.cls === 'coachgun' ? distance / 2 : distance, pelletHit: 0.6, headshots: 0.12 }) / 2, 0);
+    };
+    const autos = WEAPONS.filter((w) => w.auto);
+    expect(autos.length).toBeGreaterThanOrEqual(8);
+    for (const w of autos) {
+      const near = WEAPONS.filter((o) => o.slot === 'ranged' && !o.auto && Math.abs(o.reqLevel - w.reqLevel) <= 3 && o.rarity === w.rarity).map(at);
+      expect(near.length, w.id).toBeGreaterThan(0);
+      if (process.env.BALANCE) console.log(w.id.padEnd(18), at(w).toFixed(0).padStart(4), '|', near.map((n) => n.toFixed(0)).join(' '));
+      expect(at(w), w.id).toBeGreaterThanOrEqual(Math.min(...near) * 0.8);
+      expect(at(w), w.id).toBeLessThanOrEqual(Math.max(...near) * 1.25);
     }
   });
 });

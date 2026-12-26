@@ -14,6 +14,7 @@ const bench = {
   lever: ['Barleycorn sight', 'Brass barrel bands', 'Smoothed carrier'],
   coachgun: ['Full choke', 'Weighted rib', 'Spring extractors'],
   buffalo: ['Globe sight', 'Heavy muzzle ring', 'Honed falling block'],
+  crank: ['Offset bead', 'Weighted barrel band', 'Quick drum catch'],
 };
 export function fitName(cls: WeaponClass, fit: typeof FITS[number]): string {
   return bench[cls as keyof typeof bench]?.[FITS.indexOf(fit)] ?? fit.label;

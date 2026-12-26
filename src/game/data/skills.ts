@@ -194,6 +194,27 @@ export const SKILLS: SkillDef[] = [
     mult: 2.5,
     params: { pierce: 3, walls: 1, wallDepth: 1.5, stagger: 1 },
   },
+  // ---- crank gun
+  {
+    id: 'crank_reap',
+    name: 'Reap',
+    desc: 'Walk the barrels down the row: 24 rounds, shared out between everybody ahead of you within 16 metres. Whoever they find stops what he is doing.',
+    icon: 'skill_reap',
+    cooldown: 12,
+    cost: 25,
+    mult: 1.2,
+    params: { shots: 24, interval: 0.07, range: 16, arc: 80, stagger: 0.3 },
+  },
+  {
+    id: 'crank_dig_in',
+    name: 'Dig In',
+    desc: 'Plant your feet. For 5 seconds the barrels hold still and turn a third faster, and you go at a third of a walk.',
+    icon: 'skill_dig_in',
+    cooldown: 14,
+    cost: 20,
+    mult: 1,
+    params: { seconds: 5, rpmMult: 1.33, spreadMult: 0.5, recoilMult: 0.25, pace: 0.33 },
+  },
   // ---- dynamite
   {
     id: 'dyn_cook',
@@ -270,6 +291,7 @@ export const CLASS_SKILLS: Record<WeaponClass, [string, string]> = {
   lever: ['lever_rapid', 'lever_crack'],
   coachgun: ['coach_both', 'coach_slug'],
   buffalo: ['buffalo_steady', 'buffalo_big_fifty'],
+  crank: ['crank_reap', 'crank_dig_in'],
   dynamite: ['dyn_cook', 'dyn_bundle'],
   lariat: ['lariat_hogtie', 'lariat_grapple'],
 };

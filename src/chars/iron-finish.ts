@@ -17,11 +17,16 @@ export function finish(w?: Finish, accent = 0xc9973a): Stock {
 }
 
 type Span = [first: number, end: number, pivotY: number, pivotZ: number];
-export type Works = Partial<Record<'hammer' | 'lever' | 'hinge' | 'cylinder' | 'sight', Span>>;
+export type Works = Partial<Record<'hammer' | 'lever' | 'hinge' | 'cylinder' | 'sight' | 'barrels' | 'crank' | 'drum', Span>> & {
+  /** How many barrels go round. */
+  count?: number;
+};
+/** Rounds to one turn of a crank, and to one of a drum. */
+const PER_CRANK = 4, PER_DRUM = 24;
 
 // Rigid spans in a single vertex buffer. A stroke always starts from
 // the original positions, so no number of shots can bend the steel.
-export function mechanism(geo: THREE.BufferGeometry, parts: Works) {
+export function mechanism(geo: THREE.BufferGeometry, parts: Works, handle?: THREE.Vector3) {
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
   const make = (span: Span | undefined, axial = false) => {
     if (!span) return;
@@ -49,9 +54,49 @@ export function mechanism(geo: THREE.BufferGeometry, parts: Works) {
   const hammer = make(parts.hammer), lever = make(parts.lever);
   const hinge = make(parts.hinge), cylinder = make(parts.cylinder, true);
   const sight = make(parts.sight);
+  const barrels = make(parts.barrels, true), crank = make(parts.crank);
+  // The drum lies on its back and turns about the upright; off its seat it goes wherever the hand that has it goes.
+  const pan = parts.drum;
+  const lies = pan && pos.array.slice(pan[0] * 3, pan[1] * 3);
+  let turned = 0;
+  let held = false;
+  function drum(at: THREE.Matrix4 | null): void {
+    if (!pan || !lies || (!at && !held && turned === lastDrum)) return;
+    held = !!at;
+    lastDrum = turned;
+    const a = -(turned / PER_DRUM) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
+    for (let i = 0, j = pan[0] * 3; i < lies.length; i += 3, j += 3) {
+      const x = lies[i]!, z = lies[i + 2]! - pan[3];
+      _p.set(x * c + z * s, lies[i + 1]!, pan[3] + z * c - x * s);
+      if (at) _p.applyMatrix4(at);
+      pos.array[j] = _p.x;
+      pos.array[j + 1] = _p.y;
+      pos.array[j + 2] = _p.z;
+    }
+    pos.needsUpdate = true;
+  }
+  let lastDrum = 0;
+  const grip = handle?.clone();
   sight?.(-Math.PI / 2);
   let elapsed = 1, chamber = 0;
   return {
+    /** Rounds' worth of turning (auto-fire.ts): a barrel on for each, the crank once round for every four, and the hand's place with it. */
+    turn(rounds: number) {
+      if (rounds === turned || !parts.barrels) return;
+      turned = rounds;
+      barrels?.((rounds / (parts.count ?? 6)) * 2 * Math.PI);
+      const a = (rounds / PER_CRANK) * 2 * Math.PI;
+      crank?.(a);
+      if (handle && grip && parts.crank) {
+        const [, , y, z] = parts.crank;
+        const dy = grip.y - y, dz = grip.z - z;
+        handle.y = y + dy * Math.cos(a) - dz * Math.sin(a);
+        handle.z = z + dy * Math.sin(a) + dz * Math.cos(a);
+      }
+      if (!held) drum(null);
+    },
+    /** The drum is in somebody's hand (its seat moved by this, in the gun's own space), or on its seat. */
+    drum,
     fire() {
       if (cylinder) chamber = (chamber + 1) % 6;
       elapsed = 0;
@@ -67,3 +112,5 @@ export function mechanism(geo: THREE.BufferGeometry, parts: Works) {
     },
   };
 }
+
+const _p = new THREE.Vector3();
