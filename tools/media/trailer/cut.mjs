@@ -17,6 +17,7 @@
 // An edit may set:
 //   bpm      its own tempo, over the file's
 //   grid     take each cut's frame from the beat grid, so none drifts
+//   beatAt   the seconds of every beat and of the end, for a recorded track
 //   crf, maxrate, bufsize  the encode (default 20, 3.5M, 7M; about 16, 11M,
 //            22M keeps sand, leaves and dust from blocking)
 // Its shots, in order: { shot, in, beats } is frames of a recorded shot from
@@ -26,6 +27,7 @@ import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync, statSy
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { beatClock } from './edit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
@@ -55,7 +57,7 @@ const entry = (p) => `file '${p}'\noption framerate ${FPS}\nduration ${(1 / FPS)
 for (const eid of EDITS) {
   const e = cuts.edits[eid];
   if (!e) throw new Error('no edit ' + eid + ' in cuts.json');
-  const PER_BEAT = (FPS * 60) / (e.bpm || cuts.bpm), want = Math.round(e.beats * PER_BEAT);
+  const secAt = beatClock(e, cuts), frameAt = (b) => Math.round(secAt(b) * FPS), PER_BEAT = (FPS * 60) / (e.bpm || cuts.bpm), want = frameAt(e.beats);
   for (const asp of ASPECTS) {
     const seq = [], log = [];
     let cardAt = -1, at = 0;
@@ -63,7 +65,7 @@ for (const eid of EDITS) {
       // (the same rounding as edit.mjs) on the grid, every cut lands on the frame nearest its beat; per shot, a
       // 2-beat shot of 34.6 frames rounds to 35 and the cuts slip
       const n = s.beats === 'rest' ? want - seq.length
-        : e.grid ? Math.round((at + s.beats) * PER_BEAT) - Math.round(at * PER_BEAT) : Math.round(s.beats * PER_BEAT);
+        : e.beatAt || e.grid ? frameAt(at + s.beats) - frameAt(at) : Math.round(s.beats * PER_BEAT);
       if (s.beats !== 'rest') at += s.beats;
       let fr, name;
       if (s.card) {
@@ -91,7 +93,7 @@ for (const eid of EDITS) {
     for (const [i, t] of (e.titles || []).entries()) {
       const png = join(FR, 'titles', `${eid}-${i}-${asp}.png`);
       if (!existsSync(png)) throw new Error(`${eid} ${asp}: no title overlay ${png} (run titles.mjs)`);
-      const a = Math.round(t.at * PER_BEAT), n = Math.min(seq.length - a, Math.round(t.beats * PER_BEAT));
+      const a = frameAt(t.at), n = Math.min(seq.length - a, frameAt(t.at + t.beats) - a);
       const d = n / FPS, f = Math.min(0.35, d / 4), dir = join(work, `title-${eid}-${asp}-${i}`), part = dir + '.txt';
       mkdirSync(dir, { recursive: true });
       writeFileSync(part, seq.slice(a, a + n).map((p) => entry(p)).join('') + `file '${seq[a + n - 1]}'\n`);
@@ -120,7 +122,7 @@ for (const eid of EDITS) {
     ff(...cmd, out);
     console.log(`${base}.mp4: ${dur.toFixed(1)} s, ${(statSync(out).size / 1e6).toFixed(1)} MB, ${sound ? 'sound' : 'silent'}`);
     for (const l of log) console.log('   ', l);
-    const pf = e.poster !== undefined ? Math.round(e.poster * PER_BEAT) : cardAt >= 0 ? cardAt : Math.floor(seq.length / 2);
+    const pf = e.poster !== undefined ? frameAt(e.poster) : cardAt >= 0 ? cardAt : Math.floor(seq.length / 2);
     ff('-i', seq[Math.min(seq.length - 1, pf)], '-vf', `scale=${size}:flags=lanczos`, '-q:v', '3', join(OUT, base + '-poster.jpg'));
     const cols = asp === 'l' ? 10 : 15, w = asp === 'l' ? 192 : 128, rows = Math.ceil(Math.floor(dur * 2) / cols);
     ff('-i', out, '-vf', `fps=2,scale=${w}:-1,tile=${cols}x${rows}`, '-frames:v', '1', join(work, base + '-sheet.jpg'));

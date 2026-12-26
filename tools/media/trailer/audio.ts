@@ -21,7 +21,7 @@ const SR = 48000;
 const LEAD = 0.06;
 
 interface Cue { at: number; sfx: string; gain?: number; pm?: number }
-interface Edit { beats: number; music: { at: number; state: string }[]; cues: Cue[] }
+interface Edit { beats: number; bpm?: number; beatAt?: number[]; music?: { at: number; state: string }[]; cues: Cue[] }
 
 /** what the game's audio code must offer the renderer */
 interface Sound {
@@ -80,15 +80,18 @@ function buildSound(ctx: OfflineAudioContext): Sound {
 
 async function renderEdit(id: string, post: string): Promise<string> {
   const cuts = await (await fetch('./cuts.json')).json();
-  const e: Edit = cuts.edits[id], beat = 60 / cuts.bpm, len = e.beats * beat;
+  const e: Edit = cuts.edits[id], beat = 60 / (e.bpm ?? cuts.bpm), B = e.beatAt;
+  /** seconds of beat `b`: from the edit's own list (a recorded track), or from the tempo */
+  const sec = (b: number): number => { if (!B) return b * beat; const i = Math.min(Math.max(0, Math.floor(b)), B.length - 2); return B[i] + (B[i + 1] - B[i]) * (b - i); };
+  const len = sec(e.beats);
   const ctx = new OfflineAudioContext(2, Math.ceil(SR * len), SR);
   const snd = buildSound(ctx);
   const missing: string[] = [];
-  for (const c of e.cues) if (!snd.cue(c.sfx, Math.max(0, c.at * beat), { gain: c.gain ?? 1, pm: c.pm ?? 1 })) missing.push(c.sfx);
+  for (const c of e.cues) if (!snd.cue(c.sfx, Math.max(0, sec(c.at)), { gain: c.gain ?? 1, pm: c.pm ?? 1 })) missing.push(c.sfx);
   // the score: each state from its beat to the next, switched on the audio clock
-  const music = [...e.music].sort((a, b) => a.at - b.at);
+  const music = [...(e.music ?? [])].sort((a, b) => a.at - b.at);
   for (let i = 0; i < music.length; i++) {
-    const m = music[i], at = Math.max(0, m.at * beat - LEAD), until = i + 1 < music.length ? music[i + 1].at * beat - LEAD : len;
+    const m = music[i], at = Math.max(0, sec(m.at) - LEAD), until = i + 1 < music.length ? sec(music[i + 1].at) - LEAD : len;
     const go = (): void => snd.music(m.state, Math.max(until, at + 0.01));
     if (at <= 0) go();
     else void ctx.suspend((Math.round((at * SR) / 128) * 128) / SR).then(() => { go(); void ctx.resume(); });

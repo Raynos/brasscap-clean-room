@@ -107,6 +107,8 @@ window.MEDIA_ADAPTER = {
   _every: [],
   _after: [],
   _tracerTo: null,
+  /** how big a third-person gun's flash is, and whether it keeps its strength within 2.4 m of the lens (the game thins it out there) */
+  _flashK: 0.2, _flashClose: false,
 
   async freshStart(item, view, M) {
     const g = this.g;
@@ -123,7 +125,7 @@ window.MEDIA_ADAPTER = {
     this._key = false;
     this._every = [];
     this._after = [];
-    this._tracerTo = null; this._keyPower = 0; this._softSmoke = false;
+    this._tracerTo = null; this._flashK = 0.2; this._flashClose = false; this._keyPower = 0; this._softSmoke = false;
     if (this.g.gfx.portrait === this._keyAt) this.g.gfx.portrait = null;
     this.patch();
     // the loading card leaves on a wall-clock timer: take it now
@@ -228,7 +230,7 @@ window.MEDIA_ADAPTER = {
       // (one gun is drawn in the third-person body, in the right hand, even of a pair: every shot leaves its barrel)
       vm.muzzle = (c, out) => A.gunTip(out) || pl.human.sockets.handR.getWorldPosition(out).addScaledVector(dir, 0.3);
       // (without the game's flash lamp: a lens an arm's length off sees it paint him yellow)
-      const vmz = g.vfx.muzzle; g.vfx.muzzle = (at, d) => A.flash(at, d, 0.2);
+      const vmz = g.vfx.muzzle; g.vfx.muzzle = (at, d) => A.flash(at, d, A._flashK);
       try { return shoot(...a); } finally {
         vm.muzzle = mz; g.vfx.muzzle = vmz;
         cg.position.copy(p0); cg.quaternion.copy(q0); cg.updateMatrixWorld(true);
@@ -238,6 +240,11 @@ window.MEDIA_ADAPTER = {
     // rather than along the eye's line past it (A._tracerTo)
     const mu = g.mobs.update.bind(g.mobs);
     g.mobs.update = (...a) => { mu(...a); for (const f of A._after) f(); };
+    // the spent cases of a gun shot in third person: the game draws none while a lens is held (src/game/spent.ts `unseen`),
+    // and throws them to the lens's right, which is only the drifter's own right when the lens is the player's
+    const ej = g.vfx.eject.bind(g.vfx);
+    g.vfx.eject = (at, side, shell) => ej(at, A._third ? new A.THREE.Vector3(-Math.cos(g.cam.yaw), 0, Math.sin(g.cam.yaw)).multiplyScalar(side.length()) : side, shell);
+    if (g.cam.brass) { let off = false; Object.defineProperty(g.cam.brass, 'unseen', { configurable: true, get: () => off && !A._third, set: (v) => { off = v; } }); }
     // no loot chests spilling into a trailer's fight (A.marks(false))
     const od = g.mobs.onDrops; g.mobs.onDrops = (...a) => { if (!A._noMarks) od(...a); };
     // the key light at a given strength (A.key(true, 1.5) in the silver cave, where his face is black); the game's talk code clears
@@ -388,7 +395,7 @@ window.MEDIA_ADAPTER = {
   /** a muzzle flash, smoke and a tracer without the game's flash lamp, which paints a man at arm's length yellow all over */
   flash(at, dir, k = 0.3, to = null) {
     const v = this.g.vfx;
-    v.star(at, { n: 5, r: k, w: k * 0.16, life: 0.05, hole: 0.1, dir, tongue: k * 1.9, core: 0.28, c0: [4.2, 2.0, 0.55], c1: [5, 3.6, 1.6], add: true, tip: 0, near: true });
+    v.star(at, { n: 5, r: k, w: k * 0.16, life: 0.05, hole: 0.1, dir, tongue: k * 1.9, core: 0.28, c0: [4.2, 2.0, 0.55], c1: [5, 3.6, 1.6], add: true, tip: 0, near: !this._flashClose });
     v.smoke(at, dir, 3, 0.05, 0.22, 3.4, 0.36, 0.9);
     v.burst(at, { n: 4, speed: [3, 11], dir, cone: 0.7, life: [0.12, 0.3], size: [0.03, 0.06], color: [9, 5.2, 1.6], add: true, gravity: 16, drag: 1.2 });
     if (to) v.tracer(at, to, 0.035);
@@ -741,6 +748,12 @@ window.MEDIA_ADAPTER = {
   // ============================================================== trailer
   trailer: {
     canvas() { return document.getElementById('game'); },
+    /** tell `cb` the name of every effect the game plays from now on */
+    heard(cb) {
+      const s = window.MEDIA_ADAPTER.g.sound, play = s.play, hoof = s.hoof;
+      s.play = function (n, o) { cb(n); return play.call(this, n, o); };
+      s.hoof = function (...o) { cb('hoof'); return hoof.apply(this, o); };
+    },
     hud(on) {
       const ui = document.getElementById('ui');
       // (both: a part of the HUD that sets its own `visibility`, the health bar, shows through a hidden parent)

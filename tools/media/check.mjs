@@ -28,7 +28,7 @@
 //   4. every still is a real JPEG at one of the expected sizes;
 //   5. with ffprobe: every clip is H.264 at 30 fps, at most 10 s, with a
 //      poster. The trailer folder holds exactly the files
-//      floors.trailers.files names, the master, its web copy and its loop,
+//      floors.trailers.files names (but no master marked `repo: false`), the master, its web copy and its loop,
 //      each H.264 High, yuv420p, 30 fps and +faststart, with its own size,
 //      length, sound and cap, and a poster where the file says so; any other
 //      video or poster there is an old one and fails;
@@ -325,10 +325,16 @@ if (tsec) {
   if (!Object.keys(wanted).length) fail('trailers', `${rel(FLOORS)}: trailers.files names no file (the master, its -web copy and its -loop)`);
   for (const f of mediaFiles.filter(inTrailer)) {
     const n = relative(trailerDir, f);
+    if (wanted[n]?.repo === false) { fail('trailers', `${rel(f)}: a master, kept out of git (${rel(FLOORS)}, "repo": false); move it to tmp/`); continue; }
     if (isVid(f) ? !(n in wanted) : isImg(f) && n.includes(TR.poster ?? '-poster') && !posters.includes(n)) fail('trailers', `${rel(f)}: not one of the trailer's files (${rel(FLOORS)}, trailers.files); delete it`);
   }
   for (const [n, w] of Object.entries(wanted)) {
     const f = join(trailerDir, n);
+    if (w.repo === false) {
+      const p = join(trailerDir, posterOf(n)), s = existsSync(p) && jpegSize(p);
+      if (w.poster && (!s || s.join('x') !== w.size)) fail('trailers', `${rel(p)}: ${s ? s.join('x') : 'missing'}, want the trailer's poster at ${w.size}`);
+      continue;
+    }
     if (!existsSync(f)) { if (!(tsec in below)) fail('trailers', `${rel(f)} is missing`); continue; }
     const mb = statSync(f).size / 1e6;
     if (w.maxMB && mb > w.maxMB) fail('trailers', `${rel(f)}: ${mb.toFixed(1)} MB, over ${w.maxMB} MB`);

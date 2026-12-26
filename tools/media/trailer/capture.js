@@ -86,6 +86,9 @@
       H.seed(4242 + (s.seed ?? 0));
       const c = {};
       await s.setup(M, A, T, c);
+      // every sound the game asks for while the shot is recorded, by its frame: the cue sheet of the sound edit
+      const heard = [];
+      if (TA.heard) TA.heard((n) => { if (T.rec) heard.push(T.rec.n + ':' + n); });
       await T.recStart(name + '-' + (innerWidth > innerHeight ? 'l' : 'p'));
       const act = s.action ? s.action(M, A, T, c) : Promise.resolve();
       await M.secs(s.dur);
@@ -93,6 +96,7 @@
       await Promise.race([act, M.frames(1)]);
       if (s.after) await s.after(M, A, T, c);
       T.note(name + ': ' + T.sent + ' frames sent');
+      if (heard.length) T.note('heard ' + heard.join(' '));
     },
     /** T.done: a promise of the final status, for shoot.mjs to await */
     start(name) {

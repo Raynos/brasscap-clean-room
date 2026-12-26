@@ -12,354 +12,470 @@
       "poster": 0,
       "beats": 75,
       "shots": [
-        {
-          "shot": "t30-rim",
-          "in": 0,
-          "beats": 6
-        },
-        {
-          "shot": "t30-train",
-          "in": 30,
-          "beats": 4
-        },
-        {
-          "shot": "t30-perdition",
-          "in": 20,
-          "beats": 3
-        },
-        {
-          "shot": "t30-butte",
-          "in": 5,
-          "beats": 3
-        },
-        {
-          "shot": "t30-lode",
-          "in": 8,
-          "beats": 4
-        },
-        {
-          "shot": "t30-gallop",
-          "in": 40,
-          "beats": 5
-        },
-        {
-          "shot": "t30-zip",
-          "in": 30,
-          "beats": 4
-        },
-        {
-          "shot": "t30-drive",
-          "in": 42,
-          "beats": 4
-        },
-        {
-          "shot": "t30-lariat",
-          "in": 4,
-          "beats": 4
-        },
-        {
-          "shot": "t30-bottles",
-          "in": 3,
-          "beats": 5
-        },
-        {
-          "shot": "t30-maul",
-          "in": 35,
-          "beats": 2
-        },
-        {
-          "shot": "t30-dyn",
-          "in": 6,
-          "beats": 4
-        },
-        {
-          "shot": "t30-bess",
-          "in": 1,
-          "beats": 4
-        },
-        {
-          "shot": "t30-queen",
-          "in": 44,
-          "beats": 3
-        },
-        {
-          "shot": "t30-queen-fight",
-          "in": 13,
-          "beats": 5
-        },
-        {
-          "shot": "t30-duel-draw",
-          "in": 6,
-          "beats": 2
-        },
-        {
-          "shot": "t30-duel-two",
-          "in": 48,
-          "beats": 3
-        },
-        {
-          "card": true,
-          "beats": 10
-        }
+        { "shot": "t30-rim", "in": 0, "beats": 6 },
+        { "shot": "t30-train", "in": 30, "beats": 4 },
+        { "shot": "t30-perdition", "in": 20, "beats": 3 },
+        { "shot": "t30-butte", "in": 5, "beats": 3 },
+        { "shot": "t30-lode", "in": 8, "beats": 4 },
+        { "shot": "t30-gallop", "in": 40, "beats": 5 },
+        { "shot": "t30-zip", "in": 30, "beats": 4 },
+        { "shot": "t30-drive", "in": 42, "beats": 4 },
+        { "shot": "t30-lariat", "in": 4, "beats": 4 },
+        { "shot": "t30-bottles", "in": 3, "beats": 5 },
+        { "shot": "t30-maul", "in": 35, "beats": 2 },
+        { "shot": "t30-dyn", "in": 6, "beats": 4 },
+        { "shot": "t30-bess", "in": 1, "beats": 4 },
+        { "shot": "t30-queen", "in": 44, "beats": 3 },
+        { "shot": "t30-queen-fight", "in": 13, "beats": 5 },
+        { "shot": "t30-duel-draw", "in": 6, "beats": 2 },
+        { "shot": "t30-duel-two", "in": 48, "beats": 3 },
+        { "card": true, "beats": 10 }
       ],
       "music": [
-        {
-          "at": 0,
-          "state": "explore"
-        },
-        {
-          "at": 20,
-          "state": "combat"
-        },
-        {
-          "at": 48,
-          "state": "boss"
-        },
-        {
-          "at": 60,
-          "state": "duel"
-        },
-        {
-          "at": 65,
-          "state": "victory"
-        }
+        { "at": 0, "state": "explore" },
+        { "at": 20, "state": "combat" },
+        { "at": 48, "state": "boss" },
+        { "at": 60, "state": "duel" },
+        { "at": 65, "state": "victory" }
       ],
       "cues": [
-        {
-          "at": 1,
-          "sfx": "coyote_howl",
-          "gain": 0.45
-        },
-        {
-          "at": 3,
-          "sfx": "vulture_screech",
-          "gain": 0.45
-        },
-        {
-          "at": 6,
-          "sfx": "whistle",
-          "gain": 0.9
-        },
-        {
-          "at": 13,
-          "sfx": "bell_toll",
-          "gain": 0.6
-        },
-        {
-          "at": 16,
-          "sfx": "step_rock",
-          "gain": 0.6
-        },
-        {
-          "at": 17,
-          "sfx": "step_rock",
-          "gain": 0.6
-        },
-        {
-          "at": 17,
-          "sfx": "drip",
-          "gain": 0.8
-        },
-        {
-          "at": 18,
-          "sfx": "step_rock",
-          "gain": 0.6
-        },
-        {
-          "at": 19,
-          "sfx": "step_rock",
-          "gain": 0.6
-        },
-        {
-          "at": 20,
-          "sfx": "hoof",
-          "gain": 1
-        },
-        {
-          "at": 21,
-          "sfx": "hoof",
-          "gain": 0.9
-        },
-        {
-          "at": 22,
-          "sfx": "whinny",
-          "gain": 0.8
-        },
-        {
-          "at": 23,
-          "sfx": "hoof",
-          "gain": 0.9
-        },
-        {
-          "at": 24,
-          "sfx": "hoof",
-          "gain": 0.9
-        },
-        {
-          "at": 25,
-          "sfx": "creak",
-          "gain": 0.9
-        },
-        {
-          "at": 27,
-          "sfx": "creak",
-          "gain": 0.8
-        },
-        {
-          "at": 29,
-          "sfx": "whistle",
-          "gain": 1
-        },
-        {
-          "at": 33,
-          "sfx": "lariat_throw",
-          "gain": 1
-        },
-        {
-          "at": 35,
-          "sfx": "lariat_snap",
-          "gain": 1
-        },
-        {
-          "at": 38,
-          "sfx": "shot_revolver",
-          "gain": 1
-        },
-        {
-          "at": 38,
-          "sfx": "glass_break",
-          "gain": 1
-        },
-        {
-          "at": 39,
-          "sfx": "shot_revolver",
-          "gain": 1
-        },
-        {
-          "at": 39,
-          "sfx": "glass_break",
-          "gain": 1
-        },
-        {
-          "at": 40,
-          "sfx": "shot_revolver",
-          "gain": 1
-        },
-        {
-          "at": 40,
-          "sfx": "glass_break",
-          "gain": 0.9
-        },
-        {
-          "at": 41,
-          "sfx": "shot_revolver",
-          "gain": 1
-        },
-        {
-          "at": 41,
-          "sfx": "glass_break",
-          "gain": 0.8
-        },
-        {
-          "at": 42,
-          "sfx": "swing_heavy",
-          "gain": 0.9
-        },
-        {
-          "at": 43,
-          "sfx": "maul_slam",
-          "gain": 1
-        },
-        {
-          "at": 43,
-          "sfx": "grunt",
-          "gain": 0.7
-        },
-        {
-          "at": 44,
-          "sfx": "fuse_light",
-          "gain": 1
-        },
-        {
-          "at": 46,
-          "sfx": "explosion",
-          "gain": 1
-        },
-        {
-          "at": 49,
-          "sfx": "shot_revolver",
-          "gain": 1
-        },
-        {
-          "at": 50,
-          "sfx": "shot_revolver",
-          "gain": 1
-        },
-        {
-          "at": 50,
-          "sfx": "impact_flesh",
-          "gain": 0.9
-        },
-        {
-          "at": 52,
-          "sfx": "queen_roar",
-          "gain": 1
-        },
-        {
-          "at": 53,
-          "sfx": "wyrm_burst",
-          "gain": 0.9
-        },
-        {
-          "at": 55,
-          "sfx": "shot_lever",
-          "gain": 1
-        },
-        {
-          "at": 56,
-          "sfx": "shot_lever",
-          "gain": 1
-        },
-        {
-          "at": 57,
-          "sfx": "shot_lever",
-          "gain": 1
-        },
-        {
-          "at": 58,
-          "sfx": "shot_lever",
-          "gain": 1
-        },
-        {
-          "at": 58,
-          "sfx": "queen_roar",
-          "gain": 1
-        },
-        {
-          "at": 60,
-          "sfx": "duel_draw",
-          "gain": 1
-        },
-        {
-          "at": 61,
-          "sfx": "shot_revolver",
-          "gain": 1
-        },
-        {
-          "at": 63,
-          "sfx": "shot_revolver",
-          "gain": 1
-        },
-        {
-          "at": 63,
-          "sfx": "impact_flesh",
-          "gain": 1
-        },
-        {
-          "at": 65,
-          "sfx": "bell_toll",
-          "gain": 0.8
-        }
+        { "at": 1, "sfx": "coyote_howl", "gain": 0.45 },
+        { "at": 3, "sfx": "vulture_screech", "gain": 0.45 },
+        { "at": 6, "sfx": "whistle", "gain": 0.9 },
+        { "at": 13, "sfx": "bell_toll", "gain": 0.6 },
+        { "at": 16, "sfx": "step_rock", "gain": 0.6 },
+        { "at": 17, "sfx": "step_rock", "gain": 0.6 },
+        { "at": 17, "sfx": "drip", "gain": 0.8 },
+        { "at": 18, "sfx": "step_rock", "gain": 0.6 },
+        { "at": 19, "sfx": "step_rock", "gain": 0.6 },
+        { "at": 20, "sfx": "hoof", "gain": 1 },
+        { "at": 21, "sfx": "hoof", "gain": 0.9 },
+        { "at": 22, "sfx": "whinny", "gain": 0.8 },
+        { "at": 23, "sfx": "hoof", "gain": 0.9 },
+        { "at": 24, "sfx": "hoof", "gain": 0.9 },
+        { "at": 25, "sfx": "creak", "gain": 0.9 },
+        { "at": 27, "sfx": "creak", "gain": 0.8 },
+        { "at": 29, "sfx": "whistle", "gain": 1 },
+        { "at": 33, "sfx": "lariat_throw", "gain": 1 },
+        { "at": 35, "sfx": "lariat_snap", "gain": 1 },
+        { "at": 38, "sfx": "shot_revolver", "gain": 1 },
+        { "at": 38, "sfx": "glass_break", "gain": 1 },
+        { "at": 39, "sfx": "shot_revolver", "gain": 1 },
+        { "at": 39, "sfx": "glass_break", "gain": 1 },
+        { "at": 40, "sfx": "shot_revolver", "gain": 1 },
+        { "at": 40, "sfx": "glass_break", "gain": 0.9 },
+        { "at": 41, "sfx": "shot_revolver", "gain": 1 },
+        { "at": 41, "sfx": "glass_break", "gain": 0.8 },
+        { "at": 42, "sfx": "swing_heavy", "gain": 0.9 },
+        { "at": 43, "sfx": "maul_slam", "gain": 1 },
+        { "at": 43, "sfx": "grunt", "gain": 0.7 },
+        { "at": 44, "sfx": "fuse_light", "gain": 1 },
+        { "at": 46, "sfx": "explosion", "gain": 1 },
+        { "at": 49, "sfx": "shot_revolver", "gain": 1 },
+        { "at": 50, "sfx": "shot_revolver", "gain": 1 },
+        { "at": 50, "sfx": "impact_flesh", "gain": 0.9 },
+        { "at": 52, "sfx": "queen_roar", "gain": 1 },
+        { "at": 53, "sfx": "wyrm_burst", "gain": 0.9 },
+        { "at": 55, "sfx": "shot_lever", "gain": 1 },
+        { "at": 56, "sfx": "shot_lever", "gain": 1 },
+        { "at": 57, "sfx": "shot_lever", "gain": 1 },
+        { "at": 58, "sfx": "shot_lever", "gain": 1 },
+        { "at": 58, "sfx": "queen_roar", "gain": 1 },
+        { "at": 60, "sfx": "duel_draw", "gain": 1 },
+        { "at": 61, "sfx": "shot_revolver", "gain": 1 },
+        { "at": 63, "sfx": "shot_revolver", "gain": 1 },
+        { "at": 63, "sfx": "impact_flesh", "gain": 1 },
+        { "at": 65, "sfx": "bell_toll", "gain": 0.8 }
+      ]
+    },
+    "trailer-45": {
+      "file": "brasscap-trailer-45s",
+      "crf": 17,
+      "maxrate": "13M",
+      "bufsize": "26M",
+      "poster": 0,
+      "design": "design-45.json",
+      "beats": 96,
+      "beatAt": [0.0, 0.452, 0.892, 1.334, 1.776, 2.218, 2.66, 3.101, 3.546, 3.995, 4.445, 4.894, 5.342, 5.792, 6.237, 6.683, 7.129, 7.575, 8.02, 8.465, 8.909, 9.349, 9.789, 10.228, 10.664, 11.102, 11.537, 11.972, 12.404, 12.836, 13.267, 13.696, 14.126, 14.555, 14.982, 15.408, 15.84, 16.278, 16.717, 17.156, 17.595, 18.057, 18.5, 18.939, 19.377, 19.814, 20.254, 20.691, 21.127, 21.562, 21.995, 22.428, 22.861, 23.295, 23.731, 24.164, 24.595, 25.027, 25.458, 25.887, 26.318, 26.749, 27.178, 27.608, 28.035, 28.463, 28.888, 29.314, 29.739, 30.165, 30.589, 31.013, 31.436, 31.859, 32.282, 32.704, 33.127, 33.552, 33.977, 34.401, 34.823, 35.246, 35.669, 36.091, 36.515, 36.939, 37.364, 37.788, 38.211, 38.634, 39.057, 39.481, 39.904, 40.328, 40.75, 41.171, 45.0],
+      "shots": [
+        { "shot": "t45-herd", "in": 6, "beats": 4 },
+        { "shot": "t45-leap", "in": 0, "beats": 4 },
+        { "shot": "t45-raid", "in": 6, "beats": 2 },
+        { "shot": "t45-cart", "in": 62, "beats": 2 },
+        { "shot": "t45-lariat", "in": 0, "beats": 2 },
+        { "shot": "t45-jump", "in": 38, "beats": 2 },
+        { "shot": "t45-wire", "in": 36, "beats": 3 },
+        { "shot": "t45-underhalt", "in": 5, "beats": 2 },
+        { "shot": "t45-handcar", "in": 32, "beats": 3 },
+        { "shot": "t45-houses", "in": 6, "beats": 2 },
+        { "shot": "t45-perdition", "in": 36, "beats": 2 },
+        { "shot": "t45-boothill", "in": 6, "beats": 2 },
+        { "shot": "t45-chase", "in": 14, "beats": 3 },
+        { "shot": "t45-wyrm", "in": 58, "beats": 3 },
+        { "shot": "t45-drop", "in": 44, "beats": 2 },
+        { "shot": "t45-stare", "in": 60, "beats": 2 },
+        { "shot": "t45-draw", "in": 9, "beats": 2 },
+        { "shot": "t45-lou", "in": 0, "beats": 2 },
+        { "shot": "t45-deacon-bell", "in": 30, "beats": 2 },
+        { "shot": "t45-deacon", "in": 124, "beats": 2 },
+        { "shot": "t45-deacon-last", "in": 35, "beats": 2 },
+        { "shot": "t45-bridge", "in": 7, "beats": 2, "blast": 19 },
+        { "shot": "t45-crowe", "in": 21, "beats": 2 },
+        { "shot": "t45-roof", "in": 18, "beats": 2 },
+        { "shot": "t45-hobb", "in": 47, "beats": 4, "blast": 60 },
+        { "shot": "t45-reap", "in": 7, "beats": 4 },
+        { "shot": "t45-gun-close", "in": 4, "beats": 2 },
+        { "shot": "t45-portal", "in": 36, "beats": 2 },
+        { "shot": "t45-bess", "in": 48, "beats": 3 },
+        { "shot": "t45-thunder", "in": 84, "beats": 3 },
+        { "shot": "t45-queen-run", "in": 63, "beats": 4 },
+        { "shot": "t45-strike", "in": 42, "beats": 2 },
+        { "shot": "t45-chase", "in": 84, "beats": 2 },
+        { "shot": "t45-cart", "in": 92, "beats": 2 },
+        { "shot": "t45-wyrm", "in": 113, "beats": 2 },
+        { "shot": "t45-hobb", "in": 99, "beats": 1.5 },
+        { "shot": "t45-draw", "in": 34, "beats": 1.5 },
+        { "shot": "t45-queen-last", "in": 27, "beats": 6 },
+        { "card": true, "beats": 1 }
+      ],
+      "track": {
+        "file": "public/audio/tune_lift.mp3",
+        "gain": -4,
+        "segments": [
+          [14.455, 18.0013, 0.0],
+          [30.6216, 42.915, 3.5463],
+          [42.915, 43.9725, 15.8397, 0.18],
+          [45.5475, 46.425, 16.7172],
+          [46.425, 70.001, 17.5947],
+          [42.915, 46.36, 41.171, 1.6]
+        ]
+      },
+      "clips": [
+        { "t": 0.0, "clip": "hoof_dirt", "db": -5 },
+        { "t": 0.1, "clip": "hoof_dirt", "db": -5 },
+        { "t": 0.233, "clip": "hoof_dirt", "db": -5 },
+        { "t": 0.433, "clip": "hoof_dirt", "db": -5 },
+        { "t": 0.667, "clip": "hoof_dirt", "db": -5 },
+        { "t": 0.667, "clip": "wyrm_roar", "db": -3, "slow": 0.02 },
+        { "t": 0.767, "clip": "hoof_dirt", "db": -5 },
+        { "t": 0.867, "clip": "hoof_dirt", "db": -5 },
+        { "t": 1.0, "clip": "hoof_dirt", "db": -5 },
+        { "t": 1.1, "clip": "hoof_dirt", "db": -5 },
+        { "t": 1.267, "clip": "hoof_dirt", "db": -5 },
+        { "t": 1.533, "clip": "hoof_dirt", "db": -5 },
+        { "t": 1.733, "clip": "hoof_dirt", "db": -5 },
+        { "t": 1.933, "clip": "hoof_dirt", "db": -5 },
+        { "t": 2.067, "clip": "hoof_dirt", "db": -5 },
+        { "t": 2.2, "clip": "boot_metal", "db": -6 },
+        { "t": 2.2, "clip": "hoof_dirt", "db": -5 },
+        { "t": 2.367, "clip": "boot_dirt", "db": -9 },
+        { "t": 2.4, "clip": "hoof_dirt", "db": -5 },
+        { "t": 2.533, "clip": "hoof_dirt", "db": -5 },
+        { "t": 2.7, "clip": "boot_dirt", "db": -9 },
+        { "t": 2.8, "clip": "hoof_dirt", "db": -5 },
+        { "t": 2.9, "clip": "hoof_dirt", "db": -5 },
+        { "t": 3.033, "clip": "hoof_dirt", "db": -5 },
+        { "t": 3.133, "clip": "boot_wood", "db": -3 },
+        { "t": 3.233, "clip": "hoof_dirt", "db": -5 },
+        { "t": 3.333, "clip": "hoof_dirt", "db": -5 },
+        { "t": 3.433, "clip": "hoof_dirt", "db": -5 },
+        { "t": 3.467, "clip": "boot_metal", "db": -8 },
+        { "t": 3.533, "clip": "revolver", "db": 0, "echo": 0.5 },
+        { "t": 3.533, "clip": "hit_flesh", "db": -2 },
+        { "t": 3.567, "clip": "death", "db": -8 },
+        { "t": 3.633, "clip": "boot_dirt", "db": -9 },
+        { "t": 3.667, "clip": "hoof_dirt", "db": -5 },
+        { "t": 3.767, "clip": "hoof_dirt", "db": -5 },
+        { "t": 3.833, "clip": "boot_dirt", "db": -9 },
+        { "t": 3.9, "clip": "hoof_dirt", "db": -5 },
+        { "t": 3.9, "clip": "revolver", "db": 0, "echo": 0.5 },
+        { "t": 4.067, "clip": "boot_dirt", "db": -9 },
+        { "t": 4.1, "clip": "hoof_dirt", "db": -5 },
+        { "t": 4.167, "clip": "death", "db": -8 },
+        { "t": 4.2, "clip": "hoof_dirt", "db": -5 },
+        { "t": 4.267, "clip": "revolver", "db": 0, "echo": 0.5 },
+        { "t": 4.3, "clip": "boot_dirt", "db": -9 },
+        { "t": 4.3, "clip": "hoof_dirt", "db": -5 },
+        { "t": 4.867, "clip": "hit_blunt", "db": -10 },
+        { "t": 5.367, "clip": "hoof_dirt", "db": -5 },
+        { "t": 5.5, "clip": "hoof_dirt", "db": -5 },
+        { "t": 5.733, "clip": "hoof_dirt", "db": -5 },
+        { "t": 5.8, "clip": "death", "db": -8 },
+        { "t": 5.867, "clip": "hoof_dirt", "db": -5 },
+        { "t": 6.0, "clip": "hoof_dirt", "db": -5 },
+        { "t": 6.3, "clip": "hoof_dirt", "db": -5 },
+        { "t": 7.7, "clip": "hoof_dirt", "db": -5 },
+        { "t": 8.467, "clip": "hit_tin", "db": -5 },
+        { "t": 8.467, "clip": "hit_blade", "db": -3 },
+        { "t": 8.633, "clip": "death", "db": -8 },
+        { "t": 8.7, "clip": "boot_rock", "db": -9 },
+        { "t": 8.9, "clip": "hit_tin", "db": -5 },
+        { "t": 8.9, "clip": "hit_blade", "db": -3 },
+        { "t": 9.167, "clip": "boot_wood", "db": -3 },
+        { "t": 9.233, "clip": "boot_rock", "db": -9 },
+        { "t": 9.433, "clip": "hoof_dirt", "db": -5 },
+        { "t": 9.533, "clip": "hoof_dirt", "db": -5 },
+        { "t": 9.7, "clip": "hoof_dirt", "db": -5 },
+        { "t": 9.9, "clip": "hoof_dirt", "db": -5 },
+        { "t": 10.033, "clip": "hoof_dirt", "db": -5 },
+        { "t": 10.133, "clip": "hoof_dirt", "db": -5 },
+        { "t": 10.3, "clip": "hoof_dirt", "db": -5 },
+        { "t": 10.433, "clip": "hoof_dirt", "db": -5 },
+        { "t": 10.6, "clip": "hoof_dirt", "db": -5 },
+        { "t": 10.933, "clip": "death", "db": -8 },
+        { "t": 11.067, "clip": "hit_blunt", "db": 2 },
+        { "t": 11.533, "clip": "hoof_dirt", "db": -5 },
+        { "t": 11.533, "clip": "revolver", "db": 0, "echo": 0.5 },
+        { "t": 11.533, "clip": "hit_flesh", "db": -2 },
+        { "t": 11.533, "clip": "shout", "db": -8 },
+        { "t": 11.6, "clip": "death", "db": -8 },
+        { "t": 11.733, "clip": "hoof_dirt", "db": -5 },
+        { "t": 11.833, "clip": "hoof_dirt", "db": -5 },
+        { "t": 11.9, "clip": "revolver", "db": 0, "echo": 0.5 },
+        { "t": 11.967, "clip": "hoof_dirt", "db": -5 },
+        { "t": 12.133, "clip": "death", "db": -8 },
+        { "t": 12.167, "clip": "hoof_dirt", "db": -5 },
+        { "t": 12.267, "clip": "revolver", "db": 0, "echo": 0.5 },
+        { "t": 12.267, "clip": "hoof_dirt", "db": -5 },
+        { "t": 12.433, "clip": "death", "db": -8 },
+        { "t": 12.467, "clip": "shotgun", "db": 1, "echo": 0.5 },
+        { "t": 12.467, "clip": "hit_flesh", "db": -2 },
+        { "t": 12.633, "clip": "hoof_dirt", "db": -5 },
+        { "t": 12.767, "clip": "hoof_dirt", "db": -5 },
+        { "t": 12.867, "clip": "hoof_dirt", "db": -5 },
+        { "t": 12.9, "clip": "death", "db": -8 },
+        { "t": 12.9, "clip": "shotgun", "db": 1, "echo": 0.5 },
+        { "t": 13.067, "clip": "hoof_dirt", "db": -5 },
+        { "t": 13.267, "clip": "hoof_dirt", "db": -5 },
+        { "t": 13.5, "clip": "hoof_dirt", "db": -5 },
+        { "t": 13.633, "clip": "hoof_dirt", "db": -5 },
+        { "t": 13.733, "clip": "hoof_dirt", "db": -5 },
+        { "t": 13.967, "clip": "hoof_dirt", "db": -5 },
+        { "t": 14.1, "clip": "hoof_dirt", "db": -5 },
+        { "t": 14.2, "clip": "hoof_dirt", "db": -5 },
+        { "t": 14.4, "clip": "hoof_dirt", "db": -5 },
+        { "t": 14.633, "clip": "boot_rock", "db": -9 },
+        { "t": 14.867, "clip": "boot_rock", "db": -9 },
+        { "t": 14.867, "clip": "hit_flesh", "db": -2 },
+        { "t": 14.867, "clip": "pain", "db": -8 },
+        { "t": 14.867, "clip": "rockfall", "db": 0 },
+        { "t": 15.033, "clip": "rifle", "db": 1, "echo": 0.5 },
+        { "t": 15.033, "clip": "hit_flesh", "db": -2 },
+        { "t": 15.067, "clip": "boot_rock", "db": -9 },
+        { "t": 15.233, "clip": "wyrm_roar", "db": -3, "slow": 0.02 },
+        { "t": 15.533, "clip": "boot_rock", "db": -9 },
+        { "t": 15.8, "clip": "boot_rock", "db": -9 },
+        { "t": 15.833, "clip": "hoof_dirt", "db": -5 },
+        { "t": 15.933, "clip": "hoof_dirt", "db": -5 },
+        { "t": 16.033, "clip": "hoof_dirt", "db": -5 },
+        { "t": 16.267, "clip": "hoof_dirt", "db": -5 },
+        { "t": 16.367, "clip": "hoof_dirt", "db": -5 },
+        { "t": 16.467, "clip": "hoof_dirt", "db": -5 },
+        { "t": 16.667, "clip": "hoof_dirt", "db": -5 },
+        { "t": 17.6, "clip": "revolver", "db": 3 },
+        { "t": 18.0, "clip": "revolver", "db": 0 },
+        { "t": 18.433, "clip": "revolver", "db": 0 },
+        { "t": 18.667, "clip": "hoof_dirt", "db": -5 },
+        { "t": 18.667, "clip": "boot_dirt", "db": -9 },
+        { "t": 18.767, "clip": "hoof_dirt", "db": -5 },
+        { "t": 18.9, "clip": "boot_dirt", "db": -9 },
+        { "t": 19.067, "clip": "hoof_dirt", "db": -5 },
+        { "t": 19.167, "clip": "hoof_dirt", "db": -5 },
+        { "t": 20.233, "clip": "coupler", "db": 2, "rate": 0.6, "echo": 0.7 },
+        { "t": 20.233, "clip": "hit_blunt", "db": 0 },
+        { "t": 20.267, "clip": "coupler", "db": 2, "rate": 0.6, "echo": 0.7 },
+        { "t": 20.7, "clip": "coupler", "db": 2, "rate": 0.6, "echo": 0.7 },
+        { "t": 20.7, "clip": "hit_blunt", "db": 0 },
+        { "t": 20.7, "clip": "rockfall", "db": 0 },
+        { "t": 21.3, "clip": "bodyfall", "db": -3 },
+        { "t": 21.4, "clip": "boot_wood", "db": -3 },
+        { "t": 21.533, "clip": "boot_rock", "db": -9 },
+        { "t": 21.567, "clip": "splash", "db": -3 },
+        { "t": 21.567, "clip": "coupler", "db": 2, "rate": 0.6, "echo": 0.7 },
+        { "t": 21.833, "clip": "boot_rock", "db": -9 },
+        { "t": 22.0, "clip": "hoof_dirt", "db": -5 },
+        { "t": 22.2, "clip": "hoof_dirt", "db": -5 },
+        { "t": 22.3, "clip": "hoof_dirt", "db": -5 },
+        { "t": 22.367, "clip": "explosion", "db": 4, "echo": 0.6 },
+        { "t": 22.367, "clip": "death", "db": -8 },
+        { "t": 22.433, "clip": "hoof_dirt", "db": -5 },
+        { "t": 22.633, "clip": "hoof_dirt", "db": -5 },
+        { "t": 22.733, "clip": "hoof_dirt", "db": -5 },
+        { "t": 22.833, "clip": "hoof_dirt", "db": -5 },
+        { "t": 23.3, "clip": "hit_blunt", "db": 3, "rate": 0.7 },
+        { "t": 23.3, "clip": "rockfall", "db": -4 },
+        { "t": 23.867, "clip": "boot_metal", "db": -8 },
+        { "t": 23.867, "clip": "hoof_dirt", "db": -5 },
+        { "t": 23.967, "clip": "hoof_dirt", "db": -5 },
+        { "t": 24.0, "clip": "boot_metal", "db": -6 },
+        { "t": 24.1, "clip": "hoof_dirt", "db": -5 },
+        { "t": 24.133, "clip": "boot_dirt", "db": -9 },
+        { "t": 24.3, "clip": "hoof_dirt", "db": -5 },
+        { "t": 24.4, "clip": "hoof_dirt", "db": -5 },
+        { "t": 24.5, "clip": "boot_wood", "db": -3 },
+        { "t": 24.533, "clip": "hoof_dirt", "db": -5 },
+        { "t": 24.9, "clip": "hoof_dirt", "db": -5 },
+        { "t": 24.9, "clip": "splash", "db": -3 },
+        { "t": 25.033, "clip": "explosion", "db": 4, "echo": 0.6 },
+        { "t": 25.033, "clip": "death", "db": -8 },
+        { "t": 25.2, "clip": "explosion", "db": 4, "echo": 0.6 },
+        { "t": 25.367, "clip": "explosion", "db": 4, "echo": 0.6 },
+        { "t": 25.367, "clip": "hoof_dirt", "db": -5 },
+        { "t": 25.5, "clip": "explosion", "db": 4, "echo": 0.6 },
+        { "t": 25.667, "clip": "explosion", "db": 4, "echo": 0.6 },
+        { "t": 25.8, "clip": "hoof_dirt", "db": -5 },
+        { "t": 25.8, "clip": "explosion", "db": 4, "echo": 0.6 },
+        { "t": 26.033, "clip": "explosion", "db": 4, "echo": 0.6 },
+        { "t": 26.2, "clip": "hoof_dirt", "db": -5 },
+        { "t": 26.333, "clip": "hoof_dirt", "db": -5 },
+        { "t": 26.433, "clip": "hoof_dirt", "db": -5 },
+        { "t": 26.633, "clip": "hoof_dirt", "db": -5 },
+        { "t": 26.767, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 26.767, "clip": "hit_flesh", "db": -2 },
+        { "t": 26.767, "clip": "hoof_dirt", "db": -5 },
+        { "t": 26.833, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 26.9, "clip": "death", "db": -8 },
+        { "t": 26.9, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 26.9, "clip": "hit_flesh", "db": -2 },
+        { "t": 26.9, "clip": "hit_blunt", "db": 0 },
+        { "t": 26.9, "clip": "hoof_dirt", "db": -5 },
+        { "t": 27.0, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.067, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.067, "clip": "hit_flesh", "db": -2 },
+        { "t": 27.133, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.133, "clip": "hoof_dirt", "db": -5 },
+        { "t": 27.233, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.233, "clip": "hit_flesh", "db": -2 },
+        { "t": 27.3, "clip": "death", "db": -8 },
+        { "t": 27.3, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.3, "clip": "hit_blunt", "db": 0 },
+        { "t": 27.3, "clip": "hoof_dirt", "db": -5 },
+        { "t": 27.4, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.4, "clip": "hit_flesh", "db": -2 },
+        { "t": 27.467, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.5, "clip": "hoof_dirt", "db": -5 },
+        { "t": 27.533, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.533, "clip": "hit_flesh", "db": -2 },
+        { "t": 27.533, "clip": "hit_blunt", "db": 0 },
+        { "t": 27.667, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.667, "clip": "hit_flesh", "db": -2 },
+        { "t": 27.667, "clip": "hoof_dirt", "db": -5 },
+        { "t": 27.733, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.8, "clip": "death", "db": -8 },
+        { "t": 27.8, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.8, "clip": "hit_flesh", "db": -2 },
+        { "t": 27.8, "clip": "hit_blunt", "db": 0 },
+        { "t": 27.933, "clip": "boot_dirt", "db": -9 },
+        { "t": 27.933, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 27.933, "clip": "hit_flesh", "db": -2 },
+        { "t": 28.0, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 28.033, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 28.033, "clip": "hit_tin", "db": -5 },
+        { "t": 28.033, "clip": "hoof_dirt", "db": -5 },
+        { "t": 28.133, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 28.133, "clip": "shout", "db": -8 },
+        { "t": 28.167, "clip": "hoof_dirt", "db": -5 },
+        { "t": 28.267, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 28.267, "clip": "hit_tin", "db": -5 },
+        { "t": 28.3, "clip": "hoof_dirt", "db": -5 },
+        { "t": 28.4, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 28.4, "clip": "hit_tin", "db": -5 },
+        { "t": 28.5, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 28.5, "clip": "hoof_dirt", "db": -5 },
+        { "t": 28.633, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 28.633, "clip": "hit_tin", "db": -5 },
+        { "t": 28.633, "clip": "hoof_dirt", "db": -5 },
+        { "t": 28.733, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 28.8, "clip": "hoof_dirt", "db": -5 },
+        { "t": 28.867, "clip": "revolver", "db": -4, "rate": 1.24, "len": 0.2, "echo": 0.25 },
+        { "t": 28.867, "clip": "hit_tin", "db": -5 },
+        { "t": 28.933, "clip": "hoof_dirt", "db": -5 },
+        { "t": 29.167, "clip": "hoof_dirt", "db": -5 },
+        { "t": 29.3, "clip": "hoof_dirt", "db": -5 },
+        { "t": 29.567, "clip": "hoof_dirt", "db": -5 },
+        { "t": 29.667, "clip": "hoof_dirt", "db": -5 },
+        { "t": 29.767, "clip": "boot_wood", "db": -3 },
+        { "t": 30.033, "clip": "boot_wood", "db": -3 },
+        { "t": 30.1, "clip": "boot_metal", "db": -8 },
+        { "t": 30.3, "clip": "boot_wood", "db": -3 },
+        { "t": 30.333, "clip": "boot_metal", "db": -8 },
+        { "t": 30.567, "clip": "boot_wood", "db": -3 },
+        { "t": 30.833, "clip": "boot_wood", "db": -3 },
+        { "t": 31.133, "clip": "hoof_dirt", "db": -5 },
+        { "t": 31.167, "clip": "hit_flesh", "db": -2 },
+        { "t": 31.167, "clip": "pain", "db": -8 },
+        { "t": 31.2, "clip": "rifle", "db": 1, "echo": 0.5 },
+        { "t": 31.267, "clip": "hit_blunt", "db": 2, "rate": 0.7 },
+        { "t": 31.367, "clip": "boot_dirt", "db": -9 },
+        { "t": 31.533, "clip": "hoof_dirt", "db": -5 },
+        { "t": 31.7, "clip": "rifle", "db": 1, "echo": 0.5 },
+        { "t": 31.7, "clip": "hit_flesh", "db": -2 },
+        { "t": 31.833, "clip": "boot_dirt", "db": -9 },
+        { "t": 31.833, "clip": "hoof_dirt", "db": -5 },
+        { "t": 32.1, "clip": "boot_dirt", "db": -9 },
+        { "t": 32.133, "clip": "hoof_dirt", "db": -5 },
+        { "t": 32.2, "clip": "rifle", "db": 1, "echo": 0.5 },
+        { "t": 32.2, "clip": "hit_flesh", "db": -2 },
+        { "t": 34.167, "clip": "rifle", "db": 1, "echo": 0.5 },
+        { "t": 34.267, "clip": "hit_flesh", "db": -2 },
+        { "t": 34.267, "clip": "pain", "db": -8 },
+        { "t": 34.533, "clip": "boot_metal", "db": -8 },
+        { "t": 34.7, "clip": "rifle", "db": 1, "echo": 0.5 },
+        { "t": 34.833, "clip": "rifle", "db": 1, "echo": 0.5 },
+        { "t": 34.9, "clip": "hoof_dirt", "db": -5 },
+        { "t": 35.1, "clip": "hoof_dirt", "db": -5 },
+        { "t": 35.233, "clip": "hoof_dirt", "db": -5 },
+        { "t": 35.367, "clip": "hoof_dirt", "db": -5 },
+        { "t": 35.567, "clip": "hoof_dirt", "db": -5 },
+        { "t": 36.167, "clip": "boot_wood", "db": -8 },
+        { "t": 36.367, "clip": "boot_wood", "db": -8 },
+        { "t": 36.733, "clip": "rifle", "db": 1, "echo": 0.5 },
+        { "t": 36.733, "clip": "hit_flesh", "db": -2 },
+        { "t": 36.933, "clip": "hit_flesh", "db": -2 },
+        { "t": 36.933, "clip": "pain", "db": -8 },
+        { "t": 37.633, "clip": "hoof_dirt", "db": -5 },
+        { "t": 37.8, "clip": "explosion", "db": 4, "echo": 0.6 },
+        { "t": 38.0, "clip": "revolver", "db": 3 }
+      ],
+      "cues": [
+        { "t": 2.2, "sfx": "swing_heavy", "gain": 0.7 },
+        { "t": 5.333, "sfx": "lariat_throw", "gain": 1 },
+        { "t": 5.767, "sfx": "lariat_snap", "gain": 1 },
+        { "t": 11.433, "sfx": "swing_heavy", "gain": 0.7 },
+        { "t": 14.867, "sfx": "wyrm_burst", "gain": 1 },
+        { "t": 20.233, "sfx": "bell_roll", "gain": 0.8 },
+        { "t": 24.0, "sfx": "swing_heavy", "gain": 0.7 },
+        { "t": 26.367, "sfx": "crank_up", "gain": 1.3 },
+        { "t": 26.733, "sfx": "swing_heavy", "gain": 0.7 },
+        { "t": 26.767, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 26.833, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 26.9, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.0, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.067, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.133, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.233, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.3, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.4, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.467, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.533, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.667, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.733, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.8, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 27.933, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 28.0, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 28.033, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 28.133, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 28.267, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 28.4, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 28.5, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 28.633, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 28.733, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 28.867, "sfx": "shot_crank", "gain": 0.3 },
+        { "t": 29.067, "sfx": "whistle", "gain": 0.8 },
+        { "t": 33.933, "sfx": "queen_roar", "gain": 1.2 },
+        { "t": 34.3, "sfx": "queen_bite", "gain": 1 },
+        { "t": 34.7, "sfx": "queen_roar", "gain": 1.2 },
+        { "t": 38.867, "sfx": "queen_roar", "gain": 1.3 }
       ]
     }
   }

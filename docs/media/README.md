@@ -53,10 +53,10 @@ caption says so and starts "Weak:".
 | [combat/](combat/README.md)     | Weapons, enemies, the seven bosses    |
 | [features/](features/README.md) | Systems, the story, rooms, the town   |
 | [clips/](clips/README.md)       | Gameplay videos, 10 s or less         |
-| [trailer/](trailer/README.md)   | The 30 s trailer, with sound          |
+| [trailer/](trailer/README.md)   | Two trailers, 45 s and 30 s, sound    |
 
 185 stills, each in three views (555 pictures): zone 55, golden 19, HUD
-19, combat 45, features 47. 20 clips and the trailer. 142 MB in all.
+19, combat 45, features 47. 20 clips and two trailers. 127 MB in all.
 
 ## What is not here yet
 
@@ -112,8 +112,10 @@ far tree taken out behind the train. No game source was changed.
 
 ## How it was shot
 
-Everything here, the trailer included, was shot from the production
-build of commit `5244717b`, served locally, on 2026-12-25.
+Everything here, the 30 s trailer included, was shot from the production
+build of commit `5244717b`, served locally, on 2026-12-25. The 45 s
+trailer was shot the day after: the crank gun and the falling bell from
+`e7cdf985`, all the rest from `9eb29ab1`.
 
 - **Stills** are shot three times, once per layout, each with that
   layout's own HUD: 402x874 portrait and 874x402 landscape (both
@@ -137,7 +139,10 @@ build of commit `5244717b`, served locally, on 2026-12-25.
   1920x1080, cut to the 150 bpm beat of the game's combat score, scored
   offline from the game's own audio code
   (`tools/media/trailer/audio.ts`), and mastered over a layer of booms,
-  risers and hits (`tools/media/trailer/design-30.json`).
+  risers and hits (`tools/media/trailer/design-30.json`). The 45 s one
+  is cut to a recorded track of the score, each cut on a beat read off
+  its drums, with the game's recorded effects laid by
+  `tools/media/trailer/mix.mjs`.
 - Every shot starts from a fresh save and a seeded RNG, with the opening
   skipped by the game's own `opening=none` (the opening's own shots use
   `opening=roof`). Most stage the scene directly: the story stepped
@@ -195,6 +200,7 @@ what its caption says.
 
 Sizes: this folder is in git, so keep stills at phone resolution (JPEG
 q80), clips under about 3 MB each, and the whole folder under 150 MB.
-The trailer runs at about 10 Mbps so water, dust and fast moves never
-block. `tools/media/floors.json` (`trailers.files`) caps the master at
-45 MB, the web copy at 24 MB and the loop at 8 MB.
+The trailers run at 10 and 13 Mbps so water, dust and fast moves never
+block. `tools/media/floors.json` (`trailers.files`) caps a web copy at
+24 MB and the loop at 8 MB. The masters are over the folder's size
+and are not kept here.

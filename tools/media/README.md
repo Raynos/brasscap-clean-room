@@ -74,6 +74,7 @@ browser.
 | `audio.html`          | The page `render.mjs` opens                |
 | `vite.audio.config.ts`| Its own dev server for that page           |
 | `render.mjs`          | Renders the edit's WAV                     |
+| `mix.mjs`             | Or lays the edit over a recorded track     |
 | `titles.mjs`          | Draws an edit's `titles` lines as PNGs     |
 | `cut.mjs`             | Cuts the picture, poster, contact sheet    |
 | `polish.mjs`          | Sound-design layer and -14 LUFS master     |
@@ -92,7 +93,8 @@ out.
 ## The trailer
 
 A room has one trailer: 30 s, landscape, 1080p with sound. It ships as
-four files, named by the edit's `file` in `cuts.json`:
+four files, named by the edit's `file` in `cuts.json` (this room has a
+second, 45 s one, "A second edit" below):
 
 | File                           | What                              |
 |--------------------------------|-----------------------------------|
@@ -134,6 +136,23 @@ the same after the stills and clips. `--out tmp/try` sends the result to
   the trailer folder may hold, each with its `size`, `secs`, `audio`
   and `maxMB`. `check.mjs` fails a missing file, one that breaks its
   line, and any other video or poster left in the folder.
+
+## A second edit
+
+`cuts.json` may hold more than one edit. The first is the room's
+trailer; `--edit <id>` names another, for `shoot.mjs trailer` and for
+`trailer/make.mjs`. Its files need their own lines in `floors.json`;
+without a line for the loop, no loop is made.
+
+An edit cut to a recorded piece of the score carries `track` (the file
+and which seconds of it go where), `beatAt` (the second of every beat
+and of the end: a band drifts, and a fixed tempo walks off it) and
+`clips` (the game's recorded effects, by second). `mix.mjs` lays them
+together with no browser; only `cues`, the effects the game makes in
+code, still go through `render.mjs`. While a trailer shot is recorded
+its log line ends in `heard`: every effect the game asked for, by frame,
+which is where the clips and cues come from (the adapter's
+`trailer.heard`; a room without it logs none).
 
 ## Three views
 

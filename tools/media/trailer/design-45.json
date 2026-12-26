@@ -1,0 +1,46 @@
+{
+  "about": "The sound-design layer under the trailer-45 edit, for trailer/polish.mjs, then trailer/levels.mjs; seconds on the cut. The score carries the pace, so the layer is thin: a boom where the music has none of its own, risers into the turns, air into the fast cuts, the sting under the card. `levels` is the shape: the ring-out before the duel is a breath, and the last act stands over the first.",
+  "booms": [
+    [0, 1.0],
+    [17.595, 1.4],
+    [24.595, 1.2],
+    [32.282, 1.2],
+    [38.634, 1.0]
+  ],
+  "risers": [
+    [17.595, 1.7],
+    [32.282, 1.2],
+    [41.171, 1.4]
+  ],
+  "whooshes": [1.776, 4.445, 7.129, 6.237, 13.267, 23.731, 28.888, 33.977],
+  "hits": [
+    [18.5, 0.8],
+    [20.254, 0.9],
+    [20.691, 0.9],
+    [21.975, 0.5],
+    [23.731, 0.8],
+    [28.035, 0.6],
+    [29.739, 0.8],
+    [31.013, 0.7],
+    [34.823, 0.7],
+    [35.669, 0.6],
+    [36.515, 0.8]
+  ],
+  "sting": 41.171,
+  "duck": [],
+  "levels": [
+    [0, 1],
+    [15.69, 1],
+    [15.99, -2],
+    [17.244999999999997, -3],
+    [17.515, -5],
+    [17.595, 2],
+    [24.494999999999997, 1.5],
+    [24.695, 2.5],
+    [33.027, 1.5],
+    [33.327000000000005, 3],
+    [41.121, 3],
+    [41.321, 0],
+    [45, 0]
+  ]
+}

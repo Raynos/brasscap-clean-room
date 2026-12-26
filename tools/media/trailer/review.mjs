@@ -35,9 +35,11 @@ const MIN_MBPS = Number(opt('min-mbps', 7));
 // between shots of one palette (an arena, a yard) and so merges them into one long shot; given the
 // list, the shots are its cuts plus any detected cut more than 0.1 s from one (a flash, a glitch).
 const KNOWN = (opt('cuts') || '').split(',').filter(Boolean).map(Number).filter((t) => t > 0.05);
+// --blasts 21.9,...: moments inside a shot that are meant to flash (an explosion): not counted as cuts
+const BLASTS = (opt('blasts') || '').split(',').filter(Boolean).map(Number);
 const FILE = args[0];
 if (!FILE) {
-  console.error('usage: review.mjs <trailer.mp4> --out <dir> [--card <s>] [--cuts <t,t,...>] [--len 30] [--min-mbps 7]');
+  console.error('usage: review.mjs <trailer.mp4> --out <dir> [--card <s>] [--cuts <t,t,...>] [--blasts <t,t,...>] [--len 30] [--min-mbps 7]');
   process.exit(1);
 }
 rmSync(OUT, { recursive: true, force: true });
@@ -107,7 +109,7 @@ const sc = log(['-i', FILE, '-an', '-vf', "select='gt(scene,0.28)',showinfo", '-
 const cuts = [...sc.matchAll(/pts_time:([\d.]+)/g)].map((m) => Number(m[1])).filter((t) => t > 0.05);
 // the card's start is a known cut too, even when its backdrop looks like the shot before it
 const known = [...KNOWN, ...(CARD !== null && CARD < dur && KNOWN.every((k) => Math.abs(k - CARD) > 0.1) ? [CARD] : [])];
-const extra = cuts.filter((t) => known.every((k) => Math.abs(k - t) > 0.1));
+const extra = cuts.filter((t) => known.every((k) => Math.abs(k - t) > 0.1) && BLASTS.every((b) => Math.abs(b - t) > 0.15));
 const edges = [0, ...[...known, ...extra].sort((x, y) => x - y), dur];
 r.shots = edges.slice(0, -1).map((s, i) => ({ at: +s.toFixed(2), secs: +(edges[i + 1] - s).toFixed(2) }));
 for (const s of r.shots) {

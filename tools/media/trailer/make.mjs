@@ -6,6 +6,7 @@
 //
 //   node tools/media/trailer/make.mjs --from <frames dir> [--out docs/media/trailer]
 //     [--edit trailer-30] [--score <wav>] [--work tmp/trailer-make] [--keep]
+//     [--masters tmp/trailer-masters]
 //   node tools/media/trailer/make.mjs --copies <master.mp4> [--out ...] [--edit ...]
 //
 //   --from   the frames: <shot>-l and <card>-l folders, one per take of the
@@ -13,21 +14,29 @@
 //   --copies make only the web copy and the loop, from a master that is already
 //            finished; the master and its poster are not touched
 //   --out    where the finished files go, once the review is green
-//   --edit   which edit of cuts.json (default: its only one)
+//   --masters  where a master goes that floors.json marks `repo: false` (too big
+//            for git), when --out is the media library (default
+//            tmp/trailer-masters); with any other --out it goes there too
+//   --edit   which edit of cuts.json (default: its first)
 //   --score  a WAV already rendered for this edit (default: render it now, in
 //            a browser of its own; AUDIO_PORT is render.mjs's port)
 //   --keep   leave all of --work behind; without it a green run leaves only
 //            the review's strips, <work>/review
 //
-// It writes four files, <file> being the edit's name in cuts.json:
+// It writes up to four files, <file> being the edit's name in cuts.json:
 //   <file>.mp4         the master: 1080p, sound
 //   <file>-poster.jpg  the master's poster (the edit's `poster` beat)
 //   <file>-web.mp4     1080p, sound, small enough for a website
-//   <file>-loop.mp4    720p, silent, the shots before the title card only
+//   <file>-loop.mp4    720p, silent, the shots before the title card only;
+//                      left out when floors.json names no such file
 // The size caps are floors.json's (trailers.files, `maxMB`).
 //
 // Nothing in --out changes until the review passes and every file is under
 // its cap. A red run exits 1 and leaves --work to look at.
+//
+// An edit with a `track` is laid over a recorded piece of the game's score by
+// mix.mjs, which needs no browser; only its `cues`, the effects the game makes
+// in code, are rendered first.
 //
 // The sound design is the edit's `design` file (default design-30.json):
 // polish.mjs and levels.mjs say what it holds. Read here: `lufs` (polish.mjs
@@ -48,6 +57,7 @@ const flag = (n) => { const i = args.indexOf('--' + n); if (i < 0) return false;
 const KEEP = flag('keep');
 const FROM = opt('from'), COPIES = opt('copies'), OUT = resolve(opt('out', join(ROOT, 'docs/media/trailer')));
 const WORK = resolve(opt('work', join(ROOT, 'tmp/trailer-make')));
+const LIBRARY = join(ROOT, 'docs/media/trailer'), MASTERS = resolve(opt('masters', OUT === LIBRARY ? join(ROOT, 'tmp/trailer-masters') : OUT));
 const SCORE = opt('score'), EDIT = opt('edit');
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const SESSION = process.env.MEDIA_SESSION || 'media';
@@ -60,7 +70,9 @@ const design = FROM ? JSON.parse(readFileSync(E.design, 'utf8')) : {};
 const FILES = JSON.parse(readFileSync(join(HERE, '../floors.json'), 'utf8')).trailers?.files || {};
 const cap = (name) => FILES[name]?.maxMB ?? die(`floors.json has no trailers.files entry with a maxMB for ${name}`);
 const MASTER = E.file + '.mp4', POSTER = E.file + '-poster.jpg', WEB = E.file + '-web.mp4', LOOP = E.file + '-loop.mp4';
-const CAPS = { [MASTER]: cap(MASTER), [WEB]: cap(WEB), [LOOP]: cap(LOOP) };
+const COPY = [WEB, ...(FILES[LOOP] ? [LOOP] : [])], CAPS = Object.fromEntries([MASTER, ...COPY].map((n) => [n, cap(n)]));
+/** the folder a finished file goes to: a master that git does not keep has its own */
+const home = (n) => (FILES[n]?.repo === false ? MASTERS : OUT);
 const from = FROM && resolve(FROM);
 const gone = FROM ? E.takes.filter((t) => !existsSync(join(from, t + '-l'))) : [];
 if (gone.length) die(`${from} has no frames for ${gone.join(', ')}: record them (shoot.mjs ${gone.map((t) => 'trailer/' + t).join(' ')})`);
@@ -99,27 +111,28 @@ const copies = (master) => {
   });
   console.log('\n== the web copy and the loop');
   copy(WEB, E.secs, E.total, '', ['-map', '0:a:0', '-c:a', 'copy'], 260e3);
-  copy(LOOP, E.card, E.cardFrame, 'scale=1280:720:flags=lanczos', ['-an'], 0);
+  if (CAPS[LOOP]) copy(LOOP, E.card, E.cardFrame, 'scale=1280:720:flags=lanczos', ['-an'], 0);
 };
 /** move the finished files into --out: all of them, or none */
 const publish = (names) => {
   for (const n of names) if (CAPS[n] && mb(join(done, n)) > CAPS[n]) die(`${n}: ${mb(join(done, n)).toFixed(1)} MB, over ${CAPS[n]} MB (floors.json). Nothing was published; the work is in ${WORK}`);
-  mkdirSync(OUT, { recursive: true });
-  for (const n of names) copyFileSync(join(done, n), join(OUT, n + '.new'));
-  for (const n of names) { renameSync(join(OUT, n + '.new'), join(OUT, n)); console.log(`${join(OUT, n)}  ${mb(join(OUT, n)).toFixed(1)} MB`); }
-  if (!KEEP) for (const d of ['frames', 'cut', 'done', 'polished.mp4', 'score.wav', 'pass-0.log', 'pass-0.log.mbtree']) rmSync(join(WORK, d), { recursive: true, force: true });
+  for (const n of names) mkdirSync(home(n), { recursive: true });
+  for (const n of names) copyFileSync(join(done, n), join(home(n), n + '.new'));
+  for (const n of names) { renameSync(join(home(n), n + '.new'), join(home(n), n)); console.log(`${join(home(n), n)}  ${mb(join(home(n), n)).toFixed(1)} MB`); }
+  if (!KEEP) for (const d of ['frames', 'cut', 'done', 'polished.mp4', 'score.wav', 'mix.wav', 'pass-0.log', 'pass-0.log.mbtree']) rmSync(join(WORK, d), { recursive: true, force: true });
 };
 if (COPIES) {
   copies(resolve(COPIES));
-  publish([WEB, LOOP]);
+  publish(COPY);
   if (!KEEP) rmSync(WORK, { recursive: true, force: true });
   process.exit(0);
 }
 
 // 1. the score, rendered from the game's own audio. The page posts its WAV to a serve.mjs of its own
 let wav = join(frames, `trailer-${E.id}.wav`);
+const CUED = E.edit.track && !E.edit.cues?.length; // (nothing to render)
 if (SCORE) copyFileSync(resolve(SCORE), wav);
-else {
+else if (!CUED) {
   const port = await new Promise((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
   const server = spawn(process.execPath, [join(HERE, '../serve.mjs'), '--dir', WORK, '--out', frames, '--port', String(port)], { stdio: 'ignore' });
   process.on('exit', () => server.kill());
@@ -128,6 +141,11 @@ else {
   tool('render.mjs', [E.id], { MEDIA_URL: url, MEDIA_SESSION: SESSION + '-audio' });
   server.kill();
   if (!existsSync(wav)) die(`render.mjs left no ${wav}`);
+}
+if (E.edit.track && !SCORE) {
+  const t = join(WORK, 'mix.wav');
+  tool('mix.mjs', [E.id, '--out', t, ...(CUED ? [] : ['--cues', wav])]);
+  copyFileSync(t, wav);
 }
 
 // 2. the picture: titles, when the edit has them, then the cut and its poster
@@ -146,9 +164,9 @@ if (design.levels) tool('levels.mjs', [polished, '--design', E.design, '--out', 
 copyFileSync(join(WORK, 'cut', POSTER), join(done, POSTER));
 
 // 4. the machine review, against the edit's own cuts
-tool('review.mjs', [master, '--out', review, '--card', String(E.card), '--cuts', E.cuts.join(','), '--len', String(E.secs)]);
+tool('review.mjs', [master, '--out', review, '--card', String(E.card), '--cuts', E.cuts.join(','), '--blasts', E.blasts.join(','), '--len', String(E.secs)]);
 
 // 5. the two small copies, then publish
 copies(master);
-publish([MASTER, POSTER, WEB, LOOP]);
+publish([MASTER, POSTER, ...COPY]);
 console.log(`trailer made in ${((Date.now() - T0) / 1000).toFixed(0)} s (${times.join(', ')}); read the strips in ${review} before you commit it`);

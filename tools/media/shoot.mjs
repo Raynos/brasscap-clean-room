@@ -7,7 +7,7 @@
 //   node tools/media/shoot.mjs [--url http://127.0.0.1:5211] [--out docs/media] [--q k=v&..]
 //     [--view p,l,d] [--workers N] [--recycle K] [--bench <file.json>]
 //     [--same-stage | --no-same-stage] [--fast-pump | --no-fast-pump]
-//     [--frames <dir>] <sel>...
+//     [--frames <dir>] [--edit <id>] <sel>...
 //
 //   <sel>      an id ("zone/market"), a prefix ("zone/", "clips/"), "stills",
 //              "clips", "trailer" (every shot and card the trailer's edit
@@ -31,6 +31,8 @@
 //   --frames   where the trailer's frames land: serve.mjs's --out (default:
 //              asked of the server). They stay there: trailer/make.mjs --from
 //              makes the trailer again from them, with no recording
+//   --edit     which edit of trailer/cuts.json "trailer" records and makes
+//              (default: its first)
 //
 // Each take loads the page fresh with ?media plus the adapter's query, on the
 // fixed 60 Hz clock with a seeded RNG and a fresh save (init.js), so a
@@ -80,6 +82,7 @@ const WORKERS = Math.max(1, Number(opt('workers', process.env.MEDIA_WORKERS || 3
 const RECYCLE = Math.max(0, Number(opt('recycle', 40)) | 0);
 const BENCH = opt('bench', '');
 const FRAMES0 = opt('frames', '');
+const EDIT_ID = opt('edit');
 // the old waits (100 ms load polls, 250 ms status polls), for the bench only
 const POLL = flag('poll');
 // the opt-ins: the adapter's, unless the command line says otherwise
@@ -103,7 +106,7 @@ const viewsOf = (s) => s.views || (s.clip ? ['p'] : TAKES);
 const unexplained = (s) => !s.clip && !TAKES.every((v) => viewsOf(s).includes(v)) && !(typeof s.single === 'string' && s.single.trim());
 const TRAILER_NAMES = has('trailer/shots.js') ? [...src('trailer/shots.js').matchAll(/\bname:\s*'([\w-]+)'/g)].map((m) => m[1]) : [];
 /** the trailer's edit (trailer/cuts.json), and what it is made of: landscape takes of its shots and cards */
-const EDIT = TRAILER_NAMES.length && has('trailer/cuts.json') ? loadEdit(join(HERE, 'trailer')) : null;
+const EDIT = TRAILER_NAMES.length && has('trailer/cuts.json') ? loadEdit(join(HERE, 'trailer'), EDIT_ID) : null;
 const TAKEN = EDIT ? EDIT.takes : [];
 if (args[0] === 'list' || !args.length) {
   for (const s of ALL) console.log(s.id.padEnd(40), viewsOf(s).join(','), s.clip ? s.secs + ' s' : s.single ? 'single: ' + s.single : unexplained(s) ? 'NEEDS single (names fewer views)' : '');
@@ -338,12 +341,12 @@ failed += await runPool({
 const shotWall = Date.now() - T0;
 await Promise.all(encodes);
 const missed = tpick.filter((n) => !recorded.has(n));
-const again = `node tools/media/trailer/make.mjs --from ${FRAMES}`;
+const again = `node tools/media/trailer/make.mjs --from ${FRAMES}${EDIT_ID ? ` --edit ${EDIT_ID}` : ''}`;
 if (MAKE && missed.length) console.error(`trailer not made: ${missed.join(', ')} failed. Shoot ${missed.map((n) => 'trailer/' + n).join(' ')}, then ${again}`);
 else if (MAKE) {
   // the pool's browsers are closed by now; make.mjs opens one of its own for the score. It leaves the
   // trailer in <out>/trailer alone unless its review passes
-  try { await new Promise((ok, no) => spawn(process.execPath, [join(HERE, 'trailer/make.mjs'), '--from', FRAMES, '--out', join(OUT, 'trailer')], { cwd: ROOT, stdio: 'inherit' }).on('close', (code) => (code ? no(code) : ok()))); } catch (code) { console.error('FAILED trailer/make.mjs, exit', code); failed++; }
+  try { await new Promise((ok, no) => spawn(process.execPath, [join(HERE, 'trailer/make.mjs'), '--from', FRAMES, '--out', join(OUT, 'trailer'), ...(EDIT_ID ? ['--edit', EDIT_ID] : [])], { cwd: ROOT, stdio: 'inherit' }).on('close', (code) => (code ? no(code) : ok()))); } catch (code) { console.error('FAILED trailer/make.mjs, exit', code); failed++; }
 } else if (tpick.length) console.log(`recorded to ${FRAMES}; to make the trailer: ${again}`);
 const wall = Date.now() - T0;
 if (BENCH) {

@@ -1,8 +1,18 @@
-# The trailer
+# The trailers
 
-![Poster: Brasscap's roofs from the air](brasscap-trailer-30s-poster.jpg)
+![Poster: a stampede coming at the lens, the drifter riding beside it](brasscap-trailer-45s-poster.jpg)
+
+## Brasscap Mesa in action, 45 s
+
+How much there is to do on the mesa, at a gallop: turn a stampede, leap
+from the saddle to the roof of a moving train, ride an ore cart, a wire
+and a handcar, outrun a dust storm, draw first on main street, and meet
+all seven bosses, from Lariat Lou's ring of fire to the Silver Queen.
+Every shot is the game itself, cut to its own score.
 
 ## Brasscap Mesa in 30 s
+
+![Poster: Brasscap's roofs from the air](brasscap-trailer-30s-poster.jpg)
 
 A railroad town stands on the rim of a red canyon, at the end of a
 sunset that never finishes. Gallop down its main street, ride a wire
@@ -13,22 +23,37 @@ game itself, cut to its own score.
 
 ## The files
 
-| File                              | What it is               | Size    |
-|-----------------------------------|--------------------------|---------|
-| `brasscap-trailer-30s.mp4`        | The master, 1080p, sound | 38.4 MB |
-| `brasscap-trailer-30s-web.mp4`    | The same, for a website  | 23.0 MB |
-| `brasscap-trailer-30s-loop.mp4`   | 720p, silent, no card    | 7.7 MB  |
-| `brasscap-trailer-30s-poster.jpg` | Frame 0 of the master    | 0.3 MB  |
+| File                              | What it is              | Size    |
+|-----------------------------------|-------------------------|---------|
+| `brasscap-trailer-45s-web.mp4`    | 45 s, 1080p, sound      | 23.1 MB |
+| `brasscap-trailer-45s-poster.jpg` | Its first frame         | 0.3 MB  |
+| `brasscap-trailer-30s-web.mp4`    | 30 s, 1080p, sound      | 23.0 MB |
+| `brasscap-trailer-30s-loop.mp4`   | 720p, silent, no card   | 7.7 MB  |
+| `brasscap-trailer-30s-poster.jpg` | Its first frame         | 0.3 MB  |
 
-Watch [the master](brasscap-trailer-30s.mp4), [the web
-copy](brasscap-trailer-30s-web.mp4) or [the
+Watch [the 45 s film](brasscap-trailer-45s-web.mp4), [the 30 s
+one](brasscap-trailer-30s-web.mp4) or [the
 loop](brasscap-trailer-30s-loop.mp4). All are H.264 High at 30 fps. The
-loop is the shots before the title card only, so it crops cleanly on a
-tall screen.
+loop is the 30 s film's shots before the title card, so it crops cleanly
+on a tall screen.
 
-The master holds 900 frames with the card on frame 780, and the loop is
-the 780 before it (26 s), so `make.mjs --copies` can make the web copy
-and the loop again from the master.
+The masters (74 MB and 38 MB) are too big to keep here. `make.mjs` makes
+one again from its frames; the 30 s one is also in this repository's
+history.
+
+## The 45 s film
+
+- What: 38 shots and a card: the world and its rides, a breath in the
+  mine's lift, a duel, then a big moment from each of the seven bosses.
+  No words before the title.
+- Where: the `t45-` scenes in `tools/media/trailer/shots.js`; the edit
+  is `trailer-45` in `cuts.json`, the sound design `design-45.json`. The
+  storyboard, what was measured on the sound, and the checks are in
+  [TRAILER-45.md](TRAILER-45.md).
+- How: as the 30 s one, below, but cut to a recorded track of the score,
+  every cut on a beat read off its drums.
+
+## The 30 s film
 
 - What: 17 shots and a card in three acts: the world (the town, the
   train on its trestle, Perdition, the lone butte, the Mother Lode),
@@ -53,7 +78,7 @@ and the loop again from the master.
   storm, the throttle, the mine lifts and the hideout (TRAILER-30.md
   says why).
 
-## Remaking it
+## Remaking them
 
 One command, with `serve.mjs` running on a build ("Re-shooting it" in
 `../README.md`):
@@ -63,7 +88,15 @@ node tools/media/shoot.mjs trailer
 ```
 
 It records the shots and the card, renders the score, cuts, masters and
-reviews, and replaces the four files here only when the review passes.
+reviews, and replaces the files here only when the review passes (the
+master goes to `tmp/trailer-masters/`).
 After a change to the edit or the sound alone, `trailer/make.mjs --from
 <frames>` does the same from frames already recorded, in under two
 minutes.
+
+The 45 s film the same way, from its own edit:
+
+```sh
+node tools/media/trailer/shoot.mjs l --url $U --edit trailer-45
+node tools/media/trailer/make.mjs --edit trailer-45 --from <frames>
+```
