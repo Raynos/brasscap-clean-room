@@ -18,7 +18,7 @@ import { getEnemy, raresOf } from '../data/enemies';
 import { getItem } from '../data/items';
 import type { EnemyDef } from '../defs';
 import type { Game, System } from '../game';
-import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemyLoot } from '../rules';
+import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemyLoot, toughness } from '../rules';
 import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
 import type { Body } from './body';
@@ -156,6 +156,12 @@ interface Plate {
   say: HTMLElement;
   mob: Mob | null;
 }
+
+/** From this many times its own health on, a foe's name says that it is not what it was. */
+const HARDENED = 1.3;
+/** An arm this much better than the best before it is talked about (a level alone gives 5 in a hundred); and the flag of the best. */
+const TALKED = 1.07;
+const ARMS = 'arms:best';
 
 export class Mobs implements System, MobHost {
   readonly list: Mob[] = [];
@@ -295,6 +301,7 @@ export class Mobs implements System, MobHost {
     }
     const level = o.level ?? rollEnemyLevel(def, this.rand, this.game.state.level);
     const m = new Mob(def, level, brainFor(def), this, Math.floor(this.rng.next() * 1e6) + 1, o.body);
+    m.toughen(toughness(def, level, this.game.state.arms));
     m.camp = o.camp ?? '';
     m.deck = isDeck(m.camp);
     m.place(x, y, z, yaw, o.frame ?? null);
@@ -1033,6 +1040,19 @@ export class Mobs implements System, MobHost {
   }
 
   // ================================================================ frame
+  /** Whoever is not in a fight is as tough as the drifter's arms ask; and a better one than they ever had is talked about, once. */
+  private outgun(arms: number): void {
+    for (const m of this.list) m.toughen(toughness(m.def, m.level, arms));
+    const was = this.armsWas;
+    this.armsWas = arms;
+    const flags = this.game.state.save.flags;
+    if (!(arms > was * TALKED) || !(arms > Number(flags[ARMS] ?? 0) * TALKED)) return;
+    flags[ARMS] = arms;
+    // (not for what they came in with, nor for the first gun: nobody has heard of them yet)
+    if (was > 0 && this.game.state.level > 3) bus.emit('toast', { text: 'Word gets round of what you carry. They will be harder to put down.', kind: 'info' });
+  }
+  private armsWas = 0;
+
   update(dt: number): void {
     // (after a perfect dodge the foes, and all they have thrown, hang in the air)
     if (this.reprieve > 0) {
@@ -1062,6 +1082,7 @@ export class Mobs implements System, MobHost {
     if (this.scanT <= 0) {
       this.scanT = 0.4;
       this.scan();
+      this.outgun(g.state.arms);
     }
 
     this.siege.update(g, dt);
@@ -1617,7 +1638,7 @@ export class Mobs implements System, MobHost {
     if (f && (f.dead || this.focusT <= 0 || f.wpos.distanceTo(pp) > 60)) this.focus = null;
     if (this.focus && !this.focus.def.boss) {
       const m = this.focus;
-      g.hud.setTarget({ name: m.def.name, level: m.level, frac: m.hpFrac, kind: m.def.elite ? 'elite' : m.def.rareOf ? 'rare' : '', color: LEVEL_COLORS[levelColor(m.level, g.state.level)] });
+      g.hud.setTarget({ name: (m.tough >= HARDENED && !m.def.boss ? 'Hardened ' : '') + m.def.name, level: m.level, frac: m.hpFrac, kind: m.def.elite ? 'elite' : m.def.rareOf ? 'rare' : '', color: LEVEL_COLORS[levelColor(m.level, g.state.level)] });
     } else g.hud.setTarget(null);
     // boss bar
     // the bar is for the boss being fought: the nearest one roused, not one passed on the line or left
