@@ -333,7 +333,8 @@ export class Viewmodel {
     const halfW = tanY * (o.aspect ?? 1) * -def.hip.z;
     const halfH = tanY * -def.hip.z;
     const hipX = Math.min(def.hip.x, halfW * 0.62);
-    const hipY = -Math.min(-def.hip.y, halfH * 0.44);
+    // (a crank gun sits lower: at the top of its turn the fist stood beside the mark, over whoever was there)
+    const hipY = -Math.min(-def.hip.y, halfH * (this.cls === 'crank' ? 0.54 : 0.44));
     const pair = this.cls === 'revolvers';
     const rise = this.gunR!.tip.y;
     const far = (o.far ?? 30) / this.root.scale.x;
