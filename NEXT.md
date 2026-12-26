@@ -1,6 +1,7 @@
 # NEXT
 
-Written 24 December 2026, at the end of V3.1. V2 is still the live game. The
+Written 24 December 2026, at the end of V3.1; brought up to date on the 26th.
+V3.1 is live on the showcase site, which plays a pinned commit of `main`. The
 page this replaces, of V3, is in git: `ccebc9c8:NEXT.md`.
 
 - What is new and where to click: `docs/RELEASE-3.md`
@@ -20,8 +21,16 @@ and one button there brings it back.
 
 ## Where it was left
 
-- **V3.1 is finished and on `main`.** The code was last tested at `72e6d281`
-  (GitHub, all six groups green). Everything after it is papers only.
+- **V3.1 is finished and on `main`.** After it, on 26 December, from its owner
+  playing it:
+  - The Deacon's flood comes once and can be left: three pulls of the bell, or
+    the stair. He is fought on wherever they meet. `docs/v3/checks/deacon-out.mjs`
+  - Pictures asked for from the top of the site were broken on the showcase,
+    where the game lives in a folder. `docs/v3/checks/pictures.mjs`
+  - Foes keep up with better arms: `docs/v3/build/toughness.md`
+  - The crank gun, and guns that run while held: `docs/v3/build/guns.md`
+  - A 45 s trailer: `docs/media/trailer/`
+- The code was last tested at `e7cdf985` (GitHub, all six groups).
 - Nothing is running or half done. The next version is only a list: it has not
   been ordered, so do not start it without a yes.
 
@@ -59,10 +68,10 @@ On the Mac it was built on:
 
 ## 1. Only a person can do these
 
-1. **Play it and say whether V3 replaces V2.** Everything else waits for this.
-   No host or deploy for V3 is set up in this repository.
+1. **Play the crank gun** and say if it is too strong or too weak: Fitch sells
+   the first one from level 7.
 2. **Listen.** Ten minutes, ten entries: `docs/v3/build/listen.md`. Nobody has
-   heard the voices or the music.
+   heard the voices or the music, nor the crank gun.
 3. **Try it on a real iPhone:** frames a second, heat, touch, sound. All phone
    numbers here come from a simulated one.
 4. **Say whose name stands in the credits.** Until then nobody's does.
