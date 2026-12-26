@@ -52,7 +52,7 @@ function bladeOff(w: { mesh: THREE.Object3D; base: THREE.Vector3; tip: THREE.Vec
 
 describe('the numbers', () => {
   it('a ball holds the world for a beat when it kills, finds a head or comes from a heavy gun, and never as long as a maul', () => {
-    const at = (cls: string, o: Partial<{ hits: number; head: boolean; kill: boolean }> = {}) => gunHold({ cls, hits: 1, head: false, kill: false, ...o });
+    const at = (cls: string, o: Partial<{ hits: number; head: boolean; kill: boolean; stream: boolean }> = {}) => gunHold({ cls, hits: 1, head: false, kill: false, ...o });
     expect(at('revolvers', { hits: 0 })).toBe(0);
     // (three in a second: it would stutter)
     expect(at('revolvers')).toBe(0);
@@ -60,6 +60,9 @@ describe('the numbers', () => {
     expect(at('coachgun')).toBeGreaterThan(0.04);
     expect(at('revolvers', { head: true })).toBeLessThan(at('revolvers', { head: true, kill: true }));
     expect(at('buffalo', { head: true, kill: true })).toBeLessThan(0.15);
+    // (eight heads in a second from a crank gun would stop the world a quarter of the time)
+    expect(at('crank', { head: true, stream: true })).toBe(0);
+    expect(at('crank', { kill: true, stream: true })).toBeGreaterThan(0.04);
   });
 
   it('knows which side a blow came from', () => {

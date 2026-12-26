@@ -1311,7 +1311,7 @@ export class Combat implements System {
       if (end === wallDist && wallN) g.vfx.impact(_c, wallN, surface, dir);
     }
     if (hits) g.hud.hitMarker(kills > 0);
-    const hold = gunHold({ cls: w.cls, hits, head, kill: kills > 0 });
+    const hold = gunHold({ cls: w.cls, hits, head, kill: kills > 0, stream: !!w.auto && w.cls !== 'coachgun' });
     if (hold) g.hitstop(hold);
     // (the clockwork pair goes off too fast for a pistol's long tail: its own is cut, and ticks)
     bus.emit('sfx', { name: `shot_${w.auto && w.cls === 'revolvers' ? 'watch' : w.cls}` });

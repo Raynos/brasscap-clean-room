@@ -91,7 +91,10 @@ ground slam), `hatchet` (quick, throwable).
 
 Ranged: `revolvers` pair of revolvers (fast; Fan the Hammer), `lever`
 brass lever-action (accurate, mid range), `coachgun` sawn-off coach gun
-(two barrels of buckshot), `buffalo` buffalo rifle (scope, pierces).
+(two barrels of buckshot), `buffalo` buffalo rifle (scope, pierces),
+`crank` crank gun (held down it winds up and streams, opening as it
+runs; for crowds, and poor at range). A few of the others keep going
+while held too: `auto` on the weapon says how.
 
 Thrown / tool: `dynamite` (fuse, cook it), `lariat` (rope riders, trip
 runners, haul yourself onto the train or up to anchor points).
