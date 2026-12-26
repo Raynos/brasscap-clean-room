@@ -195,6 +195,8 @@ export class Mob implements MobView {
   /** The daily dungeon rule this one fights under ('' = none), and what it does to it. */
   rule = '';
   hpScale = 1;
+  /** How many times its own health it has, for the arms the drifter carries (rules/toughness.ts). */
+  tough = 1;
   dmgScale = 1;
   /** Feet, in the mob's frame. */
   readonly pos = new THREE.Vector3();
@@ -354,6 +356,13 @@ export class Mob implements MobView {
     return this.def.dmgMult * this.dmgScale;
   }
 
+  /** As much more to kill as the drifter's arms ask. Not once a fight has begun: nobody mends because a gun was changed. */
+  toughen(k: number): void {
+    if (this.dead || this.aggro || this.hp < this.maxHp || Math.abs(k - this.tough) < 0.01) return;
+    this.maxHp = this.hp = Math.max(1, Math.round((this.maxHp / this.tough) * k));
+    this.tough = k;
+  }
+
   /** Put a daily dungeon's rule on a fresh foe (before it is hurt): more or less to kill, heavier blows. */
   underRule(rule: { id: string; foeHp: number; foeDamage: number }): void {
     const base = Math.max(1, Math.round(enemyBaseHp(this.level) * this.def.hpMult * (1 - this.plate)));
@@ -361,7 +370,7 @@ export class Mob implements MobView {
     this.rule = rule.id;
     this.hpScale = rule.foeHp;
     this.dmgScale = r.dmgMult;
-    this.maxHp = this.hp = r.maxHp;
+    this.maxHp = this.hp = Math.max(1, Math.round(r.maxHp * this.tough));
   }
 
   place(x: number, y: number, z: number, yaw: number, frame: MobFrame | null = null): void {

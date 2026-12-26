@@ -11,7 +11,7 @@ export async function loadPortraits(): Promise<boolean> {
   if (ink) return true;
   const image = new Image();
   image.fetchPriority = 'low';
-  image.src = '/wanted.png';
+  image.src = import.meta.env.BASE_URL + 'wanted.png';
   try { await image.decode(); } catch { return false; }
   ink = image;
   document.documentElement.classList.add('portraits');

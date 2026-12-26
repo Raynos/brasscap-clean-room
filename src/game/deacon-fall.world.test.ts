@@ -86,7 +86,7 @@ describe.skipIf(!hasBake())('the way down the well', () => {
   for (const [x, z] of [[92, 240.6], [89.4, 243.4], [94.4, 244.6]] as const) {
     it(`goes from the garth at ${x}, ${z} to the stones of the Cistern`, () => {
       const pl = new Player(w.physics, new THREE.Scene());
-      const m = { def: { id: 'boss_deacon' }, spawnId: 'mission.deacon', mem: { below: 1 } as Record<string, number>, aggro: true, dead: false, hp: 10, maxHp: 40, time: 0 };
+      const m = { def: { id: 'boss_deacon' }, spawnId: 'mission.deacon', mem: { below: 1 } as Record<string, number>, aggro: true, dead: false, hp: 10, maxHp: 40, time: 0, wpos: new THREE.Vector3(97, 325, 243) };
       let down: { enabled?: () => boolean; use: () => void } | undefined;
       const said: string[] = [];
       const g = {

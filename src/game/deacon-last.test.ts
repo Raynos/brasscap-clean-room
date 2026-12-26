@@ -182,6 +182,10 @@ describe("the Deacon's bell", () => {
   it('they climb out of the water: the gun is theirs again, it never comes back, and he can be killed', () => {
     below();
     until(() => shots().drowning === 'deep', 8, hurt);
+    step(0.1);
+    // (the mark is on what is to be struck, not on him who cannot be hurt)
+    const mark = a.mobs.markAt.get(m.spawnId ?? '')!;
+    expect(Math.hypot(mark.x - m.wpos.x, mark.z - m.wpos.z)).toBeGreaterThan(0.5);
     climb();
     expect(lent()).toBeNull();
     expect(shots().drowning).toBe('gone');

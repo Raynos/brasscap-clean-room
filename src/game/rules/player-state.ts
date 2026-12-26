@@ -3,13 +3,14 @@
 // the rest of the game cares about goes out on the bus.
 
 import { bus } from '../../core/events';
-import { fittedGun } from '../extras/fittings';
+import { fittedGun, fittings } from '../extras/fittings';
 import type { GearDef, ItemDef, SaveData, WeaponDef } from '../defs';
 import { BAG_UPGRADE_SLOTS, cooldownGroup, getDef, getGear, getItem, getWeapon, STARTER_WEAPON } from '../data';
 import { poi } from '../../world/pois';
 import { TACK_FLAG, tackOf } from '../data/tack';
 import { BASE_BAG_SLOTS, type EquipResult, type EquipSlot, Inventory } from './inventory';
 import { MAX_LEVEL, playerBaseHp, playerBaseStamina, xpToNext } from './leveling';
+import { armsOf, armStrength } from './toughness';
 
 /** The save's version (rules/save.ts): 2 is the enveloped save with its world stamp. */
 import { SAVE_VERSION } from './slot';
@@ -169,6 +170,16 @@ export class PlayerState {
   /** Fractional damage bonus. */
   get power(): number {
     return this.gearSum('power') + this.buffSum('power');
+  }
+  /** What the blade and the better gun they carry are worth, with what they wear for good (no tonic): foes are as tough as this asks (toughness.ts). */
+  get arms(): number {
+    const power = this.gearSum('power');
+    const worth = (slot: 'melee' | 'ranged' | 'ranged2'): number => {
+      const w = this.weapon(slot);
+      const fits = w ? fittings(w) : 0;
+      return w ? armStrength(w, this.save.level, power, (fits & 1) + ((fits >> 1) & 1) + ((fits >> 2) & 1)) : 0;
+    };
+    return armsOf(worth('melee'), Math.max(worth('ranged'), worth('ranged2')));
   }
   /** Added crit chance. */
   get crit(): number {

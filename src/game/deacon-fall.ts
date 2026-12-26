@@ -274,13 +274,15 @@ export class DeaconFall implements System {
     this.chute = Math.max(0, this.chute - dt);
     const p = g.player;
     // (the mark goes on the way down to him, and on him from there)
-    this.mark(m, this.above);
+    // (but once he has met them he comes up the stair after them: then he is not to be looked for below)
+    const lost = this.above && !(m.mem.met === 1 && m.aggro && m.wpos.distanceTo(p.pos) < 16);
+    this.mark(m, lost);
     if (this.shots?.drowning === 'deep') g.mobs.markAt.set(this.marked, this.gong.pos);
     if (m.mem.met === 1) this.shots?.drown(m, dt, this.inside);
     if (this.above) {
       this.stood = 0;
       if (this.chute > 0) return;
-      this.tell('He went down the well after it. Follow him down');
+      this.tell(lost ? 'He went down the well after it. Follow him down' : 'Bring down The Deacon');
       return;
     }
     // out of the neck of the well, past the bell, to the side he is seen from

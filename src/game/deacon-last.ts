@@ -254,7 +254,7 @@ export class DeaconLast {
       this.dry('gone');
       m.least = 0;
       if (g.combat.armed && g.combat.stance !== 'gun') g.combat.setStance('gun');
-      this.say('You are out of the water, and your powder is dry. Finish him');
+      this.say('Your powder is dry again. Finish him');
       return;
     }
     m.least = Math.ceil(m.maxHp * DROWN.at);
@@ -372,7 +372,7 @@ export class DeaconLast {
       m.put(POOL.x - 3.6, Y, POOL.z + 2.4, m.yaw);
       m.mem.cd = m.time + 1.5;
       g.cam.director.cutTo(Math.atan2(POOL.x - g.player.pos.x, POOL.z - g.player.pos.z), -0.12);
-      this.say(`Your powder is wet. Wade to the bell and ring it, ${DROWN.tolls} times. Or climb out by the stair`);
+      this.say(`Powder's wet! Ring the bell ${DROWN.tolls} times, or climb out`);
     },
   };
 

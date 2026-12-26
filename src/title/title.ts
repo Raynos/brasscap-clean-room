@@ -50,7 +50,7 @@ export interface Title {
   close(): void;
 }
 
-const STILL: Still = { p: '/loading-p.jpg', d: '/loading-d.jpg' };
+const STILL: Still = { p: import.meta.env.BASE_URL + 'loading-p.jpg', d: import.meta.env.BASE_URL + 'loading-d.jpg' };
 
 export function openTitle(o: TitleOpts): Title {
   const logic = new TitleLogic(o.hasSave);

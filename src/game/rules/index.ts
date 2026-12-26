@@ -3,6 +3,7 @@
 export * from './leveling';
 export * from './combat';
 export * from './enemy-level';
+export * from './toughness';
 export * from './inventory';
 export * from './player-state';
 export * from './loot-roll';

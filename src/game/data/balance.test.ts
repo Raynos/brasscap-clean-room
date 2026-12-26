@@ -26,12 +26,12 @@
 import { WARN } from '../mobs/fair-logic';
 import { describe, expect, it } from 'vitest';
 import type { Brain, EnemyDef, WeaponClass, WeaponDef } from '../defs';
-import { armorReduction, enemyBaseDamage, enemyBaseHp, levelDiffTaken, MAX_LEVEL, bandLevels } from '../rules';
+import { AutoFire } from '../auto-fire';
+import { armorReduction, enemyBaseDamage, enemyBaseHp, levelDiffTaken, MAX_LEVEL, bandLevels, toughness } from '../rules';
+import { reloadSeconds, TRIGGER_REPEAT } from '../rules/combat';
 import { ELITE_LEVEL_BONUS } from '../rules/enemy-level';
 import { BOSS_LEVELS, ELITE_LEVELS, ENEMIES, getEnemy } from './enemies';
-import { AutoFire } from '../auto-fire';
-import { reloadSeconds, TRIGGER_REPEAT } from '../rules/combat';
-import { careless, classAtTier, gunDps, type Kit, meleeDps, progress, type Range, shotDamage, skillDps, statsOf, steadyShare, wellGeared } from './kit';
+import { careless, classAtTier, gunDps, type Kit, kitArms, meleeDps, progress, type Range, shotDamage, skillDps, statsOf, steadyShare, wellGeared } from './kit';
 import { WEAPONS } from './weapons';
 
 // ================================================================== the player hitting
@@ -77,8 +77,9 @@ interface Offense {
   gun: number;
 }
 
-function hpOf(d: EnemyDef, level: number): number {
-  return Math.max(1, Math.round(enemyBaseHp(level) * d.hpMult));
+/** (whoever is well armed is met by tougher ones: rules/toughness.ts) */
+function hpOf(d: EnemyDef, level: number, k: Kit): number {
+  return Math.max(1, Math.round(enemyBaseHp(level) * d.hpMult * toughness(d, level, kitArms(k))));
 }
 
 function meleeRate(k: Kit, level: number): number {
@@ -95,7 +96,7 @@ function gunRate(k: Kit, d: EnemyDef, level: number, distance?: number): number 
 
 function killTime(k: Kit, d: EnemyDef, level: number): Offense {
   const kind = d.brain as Exclude<Brain, 'boss'>;
-  const hp = hpOf(d, level);
+  const hp = hpOf(d, level, k);
   const g = gunRate(k, d, level) * ACCURACY[kind];
   return { melee: hp / (meleeRate(k, level) * UPTIME[kind]), gun: g > 0 ? hp / g : Infinity };
 }
@@ -530,7 +531,7 @@ interface BossResult {
 function bossResult(k: Kit, f: BossFight): BossResult {
   const d = getEnemy(f.id)!;
   const L = BOSS_LEVELS[f.id]!;
-  const hp = hpOf(d, L);
+  const hp = hpOf(d, L, k);
   const g = k.guns[0];
   const r: Range = { distance: f.gunAt, pelletHit: f.pelletHit, headshots: d.rig === 'humanoid' ? 0.12 : 0.04 };
   const gun = g ? (gunDps(g, k.stats, L, r) + skillDps(g, k.stats, L, r)) * f.accuracy : 0;
@@ -544,7 +545,7 @@ function bossResult(k: Kit, f: BossFight): BossResult {
   for (const p of f.phases) {
     const up = p.fighter.up;
     let addHp = 0;
-    for (const a of p.adds ?? []) addHp += hpOf(getEnemy(a.id)!, a.level) * a.n;
+    for (const a of p.adds ?? []) addHp += hpOf(getEnemy(a.id)!, a.level, k) * a.n;
     const part = hp * p.share;
     // the adds are cut down with the same hands, at their own pace
     const addM = addHp / (meleeRate(k, L) * UPTIME.melee);
@@ -683,7 +684,8 @@ const SIDE_TIER = 'fine';
 function kitWith(cls: WeaponClass, level: number): Kit {
   const k = wellGeared(level);
   const w = classAtTier(cls, SIDE_TIER, level);
-  return GUNS.includes(cls) ? { ...k, guns: [w] } : { ...k, melee: w };
+  // (and the other arm of the same tier: foes are as tough as the two of them ask)
+  return GUNS.includes(cls) ? { ...k, guns: [w], melee: classAtTier(k.melee.cls, SIDE_TIER, level) } : { ...k, melee: w, guns: k.guns.map((g) => classAtTier(g.cls, SIDE_TIER, level)) };
 }
 
 /** Median seconds to kill the commons at a level with one class at the side-by-side tier. */
@@ -746,8 +748,9 @@ function rowOfMen(w: WeaponDef, k: Kit, level: number, n: number, hp: number, fa
 const CROWD = 5;
 function classRow(cls: WeaponClass, level: number, n = CROWD, far = 8): number {
   const k = kitWith(cls, level);
-  const hp = median(commonsAt(level).map((c) => hpOf(c.def, c.level)));
-  return rowOfMen(k.guns[0]!, k, level, n, hp, far);
+  // (over every kind met there: whether a man wants a fourth ball or not is a whole ball, and one kind alone says too much)
+  const hps = commonsAt(level).map((c) => hpOf(c.def, c.level, k));
+  return hps.reduce((t, hp) => t + rowOfMen(k.guns[0]!, k, level, n, hp, far), 0) / hps.length;
 }
 
 const KEEP_AWAY = ['boss_deacon', 'boss_ma_hobb', 'boss_silver_queen'];

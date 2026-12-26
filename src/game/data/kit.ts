@@ -31,6 +31,7 @@ import type { GearDef, GearSlot, QuestDef, Rarity, WeaponClass, WeaponDef } from
 import { coneLands, emptied } from '../auto-fire';
 import { armorReduction, COMBO_CHAIN, falloffFactor, levelDiffDealt, reloadSeconds, TRIGGER_REPEAT, weaponLevelFactor } from '../rules/combat';
 import { MAX_LEVEL, playerBaseHp } from '../rules/leveling';
+import { armsOf, armStrength } from '../rules/toughness';
 import { getEnemy } from './enemies';
 import { getGear } from './gear';
 import { getItem } from './items';
@@ -303,6 +304,12 @@ export function bestKit(level: number, owned: Iterable<string>): Kit {
     tool: bestOf('tool'),
     stats: s,
   };
+}
+
+/** What its arms are worth, as PlayerState.arms has it (nothing fitted at the bench): what foes are as tough as (rules/toughness.ts). */
+export function kitArms(k: Kit): number {
+  const s = (w: WeaponDef) => armStrength(w, k.level, k.stats.power);
+  return armsOf(s(k.melee), Math.max(0, ...k.guns.map(s)));
 }
 
 /** What a kit is worth in a fight: the geometric mean of blade and gun damage per second, times effective HP. */

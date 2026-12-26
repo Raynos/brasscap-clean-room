@@ -34,8 +34,11 @@ try {
     void line;
     const pts = way === 'up' ? S.slice(k) : S.slice(0, k + 1).reverse();
     await P.eval(`(() => { window.__way = ${JSON.stringify(pts.map((p) => [p[0], p[1], p[2]]))}; window.__at = 0; return 1; })()`);
-    for (let i = 0; i < 120; i++) { await run(0.5, `const w = __way[Math.min(__at, __way.length - 1)]; if (Math.hypot(w[0] - p.x, w[2] - p.z) < 1.1) __at++; go(w[0], w[2]);`); const r = await say(i / 2 + ' way ' + await P.eval('__at')); if (i % 10 === 0) await P.shot(join(OUT, `${way}-${String(i).padStart(3, '0')}.jpg`)); if (i > 40 && r.at[1] > 335.9) break; }
+    for (let i = 0; i < 120; i++) { await run(0.5, `const w = __way[Math.min(__at, __way.length - 1)]; if (Math.hypot(w[0] - p.x, w[2] - p.z) < 1.1) __at++; go(w[0], w[2]);`); const r = await say(i / 2 + ' way ' + await P.eval('__at')); if (i % 10 === 0) await P.shot(join(OUT, `${way}-${String(i).padStart(3, '0')}.jpg`)); if (i > 24) break; }
+    // and from there he can be killed
+    for (let i = 0; i < 40; i++) { await run(0.5, HURT); const r = await say('shooting'); if (!r.boss || r.boss[3]) { console.log('dead'); break; } }
+    await run(4); await say('after');
   }
-  await P.shot(join(OUT, 'end.jpg'));
+  await P.shot(join(OUT, `${way}-end.jpg`));
   console.log(P.lines.slice(0, 8));
 } finally { await B.close(); }
