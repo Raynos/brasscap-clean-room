@@ -1,5 +1,6 @@
 // Damage maths. Pure functions; the callers own hit detection and feedback.
 
+import { coneLands, emptied, nthWorth, runCone } from '../auto-fire';
 import type { WeaponDef } from '../defs';
 import { armorK, enemyBaseDamage, GROWTH } from './leveling';
 
@@ -123,6 +124,12 @@ export function weaponDps(weapon: WeaponDef, level: number, power = 0): number {
     const t = weapon.swingTimes.reduce((a, b) => a + b, 0);
     const m = weapon.swingMults.reduce((a, b) => a + b, 0);
     return (hit * m * critAvg) / t;
+  }
+  if (weapon.auto) {
+    // (one that runs by itself is worth what gets there: its own spin-up, and the share of its cone a man fills at a dozen metres)
+    const mag = weapon.mag ?? 1;
+    const lands = (weapon.pellets ?? 1) > 1 ? 1 : coneLands(runCone(weapon), 12);
+    return (hit * critAvg * mag * lands * (1 + nthWorth(weapon))) / (emptied(weapon.auto, weapon.rpm ?? 120, mag) + (weapon.reload ?? 0));
   }
   if (weapon.rpm) {
     const interval = 60 / weapon.rpm;

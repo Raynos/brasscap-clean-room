@@ -26,7 +26,8 @@ import type { HitInfo } from './mobs/mobs';
 import type { Mob } from './mobs/mob';
 import { COMBO_CHAIN, playerHit, reloadSeconds, TRIGGER_REPEAT } from './rules';
 import { Trail } from './vfx';
-import { Climb, DRAW, planReload, reloadLength, roundsIn, type Reload } from './hands-logic';
+import { AutoFire } from './auto-fire';
+import { Climb, DRAW, DRUM_BEATS, planReload, reloadLength, roundsIn, type Reload } from './hands-logic';
 import { GunCycle } from './gun-cycle';
 import { Viewmodel } from './viewmodel';
 import { BodyDraw } from './body-draw';
@@ -45,7 +46,11 @@ const MELEE_CLIPS: Partial<Record<WeaponClass, string[]>> = {
 };
 /** The clip a held blow comes down with, and a finisher. */
 const HEAVY_CLIP: Partial<Record<WeaponClass, string>> = { knife: 'slash_3', hatchet: 'slash_3', sabre: 'slash_3', pick: 'heavy_1', maul: 'slam' };
-const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'blade', hatchet: 'blade', pick: 'heavy', maul: 'heavy', revolvers: 'pistol', lever: 'rifle', coachgun: 'rifle', buffalo: 'rifle' };
+const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'blade', hatchet: 'blade', pick: 'heavy', maul: 'heavy', revolvers: 'pistol', lever: 'rifle', coachgun: 'rifle', buffalo: 'rifle', crank: 'rifle' };
+/** Degrees a gun that goes on by itself can climb: by then it is leaning on its own weight. */
+const CLIMBS = 5;
+/** The turn a new drum gets, in rounds: once round with the crank. */
+const WIND = 4;
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -181,7 +186,14 @@ export class Combat implements System {
   private nextShot: { mult: number; pierce: number; crit: number; slug: boolean; walls: number; stagger?: number; push: number; reach: number } | null = null;
   private rapidT = 0;
   private steadyT = 0;
-  private burst: { n: number; t: number; interval: number; spread: number; mult: number } | null = null;
+  /** (`row`: who it is shared out between, left to right, and how many it began with; with nobody there it is swept across.) */
+  private burst: { n: number; t: number; interval: number; spread: number; mult: number; row?: { of: number; foes: Mob[]; arc: number; gun: WeaponDef } } | null = null;
+  /** The works of the gun in hand, if it goes on by itself, whose they are, and whether the feet are slowed for it. */
+  private works: AutoFire | null = null;
+  private worksOf = '';
+  private slowed = false;
+  /** Feet planted: seconds left. */
+  private digT = 0;
   private multi: { n: number; t: number; interval: number; radius: number; mult: number; clip: string; pierceArmor?: number; on?: (m: Mob, damage: number) => void } | null = null;
   private dash: { t: number; dur: number; speed: number; mult: number; stagger: number; hit: boolean; on?: (m: Mob, damage: number) => void } | null = null;
   private throwCd = 0;
@@ -316,6 +328,15 @@ export class Combat implements System {
     });
   }
 
+  /** Whatever was running is let go of, and the feet are free. */
+  private stopWorks(): void {
+    this.works?.stop();
+    this.digT = 0;
+    this.vm.swing = 0;
+    if (this.slowed) this.game.player.moveScale = 1;
+    this.slowed = false;
+  }
+
   /** Put the right model in the body's hand. */
   private refreshHands(force = false): void {
     const g = this.game;
@@ -324,6 +345,7 @@ export class Combat implements System {
     if (!force && id === this.heldId) return;
     this.heldId = id;
     const pl = g.player;
+    this.stopWorks();
     this.bodyDraw.finish();
     this.dropBlade();
     if (this.held) {
@@ -453,6 +475,7 @@ export class Combat implements System {
     this.counterT -= dt;
     this.rapidT -= dt;
     this.steadyT -= dt;
+    this.digT -= dt;
     this.bloom = Math.max(0, this.bloom - dt * (4 + this.bloom * 2.5));
     for (let i = this.soon.length - 1; i >= 0; i--) {
       const q = this.soon[i]!;
@@ -1021,8 +1044,17 @@ export class Combat implements System {
     // ---- reload: round by round. What is home is home: fire, roll or put it up and keep it
     if (this.loading) {
       const l = this.loading;
+      const was = l.t;
       l.t += dt;
       const n = roundsIn(l.plan, l.t);
+      if (w.cls === 'crank') {
+        // the old drum comes off and the new one is given its turn, each with its sound
+        const at = (t: number) => was < t && l.t >= t;
+        const shut = l.plan.open + l.plan.each;
+        if (at(l.plan.open + l.plan.each * DRUM_BEATS.loose)) bus.emit('sfx', { name: 'drum_off' });
+        if (at(shut)) bus.emit('sfx', { name: 'drum_wind' });
+        if (this.works && l.t > shut) this.works.turn += (Math.min(l.t, shut + l.plan.close) - Math.max(was, shut)) / l.plan.close * WIND;
+      }
       if (n > l.home) {
         l.home = n;
         clip = this.clips[w.id] = Math.min(mag, l.from + n);
@@ -1035,7 +1067,7 @@ export class Combat implements System {
         else this.vm.cancelReload();
       }
     } else if (!busy && this.vm.ready && !this.burst && clip < mag && (input.pressed('reload') || (clip <= 0 && (input.down('attack') || this.fireCd < -0.6)))) {
-      const plan = planReload(w.cls, mag - clip, mag, reloadSeconds(w, st.reloadSpeed));
+      const plan = planReload(w.cls, mag - clip, mag, reloadSeconds(w, st.reloadSpeed), w.loads);
       this.loading = { plan, t: 0, home: 0, from: clip };
       this.vm.reload(plan);
       bus.emit('sfx', { name: 'reload_open' });
@@ -1053,11 +1085,20 @@ export class Combat implements System {
     // ---- spread
     const pl = g.player;
     const ads = cam.ads;
+    if (w.auto && (!this.works || this.worksOf !== w.id)) {
+      this.works = new AutoFire(w.auto);
+      this.worksOf = w.id;
+    } else if (!w.auto) this.works = null;
+    const works = this.works;
+    if (busy) this.digT = 0;
+    const dig = this.digT > 0 ? SKILL.crank_dig_in!.params : null;
     let spread = THREE.MathUtils.lerp(w.spread ?? 2, w.spreadAimed ?? 0.5, ads) + this.bloom;
     if (this.steadyT > 0) spread = SKILL.buffalo_steady!.params.sway!;
     else {
       spread += Math.min(1, pl.speed / 5.4) * 1.5 * (1 - ads * 0.5);
       if (!pl.grounded) spread += 3;
+      if (works) spread += w.auto!.opens * works.heat * (1 - 0.4 * ads);
+      if (dig) spread *= dig.spreadMult!;
     }
     const cg = g.gfx.camera;
     hud.setSpread((Math.tan(spread * DEG) / Math.tan((cg.fov * DEG) / 2)) * (windowHeight() / 2));
@@ -1076,19 +1117,66 @@ export class Combat implements System {
     else if (!input.down('attack')) this.letGo = false;
     if (this.burst) {
       if (!cam.filmed) this.burst.t -= dt;
+      works?.drive(dt, 1 / this.burst.interval);
       while (this.burst && this.burst.t <= 0) {
         this.clips[w.id] = clip = Math.max(0, clip - 1);
-        this.shoot(w, spread * this.burst.spread, this.burst.mult, false);
+        const row = this.burst.row;
+        this.shoot(row?.gun ?? w, spread * this.burst.spread, this.burst.mult, false, 0, row && this.downTheRow(row, this.burst.n));
         this.burst.t += this.burst.interval;
         if (--this.burst.n <= 0) this.burst = null;
       }
+    } else if (works) {
+      const may = !busy && !this.letGo && !this.loading && !this.eye && this.vm.ready;
+      if (input.pressed('attack')) this.kept = BUFFER;
+      if (may && this.kept > 0 && clip > 0) {
+        this.kept = 0;
+        works.pull();
+      }
+      const rpm = (w.rpm ?? 500) * (dig?.rpmMult ?? 1);
+      for (let n = works.step(dt, { held: input.down('attack'), rounds: may ? clip : 0, mag, rpm }); n > 0; n--) {
+        this.clips[w.id] = --clip;
+        const nth = w.nth && (mag - clip) % w.nth.n === 0 ? w.nth : null;
+        if (nth) this.nextShot = { mult: nth.mult, pierce: nth.pierce, crit: 0, slug: false, walls: 0, push: 0, reach: 1 };
+        this.shoot(w, spread, 1, true);
+        if (nth) bus.emit('sfx', { name: 'gavel' });
+        this.fireCd = 60 / rpm;
+      }
+      if (clip <= 0 && !this.loading && input.pressed('attack')) bus.emit('sfx', { name: 'dry_fire' });
     } else if (want && !busy && !this.letGo && !this.loading && this.vm.ready && this.fireCd <= 0 && clip > 0) {
       this.fireCd = interval;
       this.clips[w.id] = --clip;
       this.shoot(w, spread, 1, true);
     } else if (want && clip <= 0 && !this.loading && input.pressed('attack')) bus.emit('sfx', { name: 'dry_fire' });
+    if (works) {
+      this.vm.turn(works.turn);
+      this.held?.action?.turn(works.turn);
+      // the weight of it going round is walked slower with; planted feet hardly at all
+      const pace = dig?.pace ?? 1 - (1 - (w.auto!.pace ?? 1)) * works.spin;
+      if (pace < 1 || this.slowed) pl.moveScale = pace;
+      this.slowed = pace < 1;
+    }
+    this.vm.swing = THREE.MathUtils.damp(this.vm.swing, this.burst?.row ? this.swingTo : 0, 14, dt);
 
     hud.setAmmo(clip, mag, clip <= Math.max(1, Math.floor(mag * 0.25)));
+  }
+
+  /** Where the gun is turned to while it goes down a row, radians to the left of the lens. */
+  private swingTo = 0;
+  /** The way the next round of it goes, with `left` still to go: at whoever's share this is, or on across if there is nobody. */
+  private downTheRow(row: { of: number; foes: Mob[]; arc: number }, left: number): THREE.Vector3 {
+    const u = (row.of - left + 0.5) / row.of;
+    const eye = this.aimFrom();
+    const dir = this.game.gfx.camera.getWorldDirection(new THREE.Vector3());
+    const yaw = Math.atan2(dir.x, dir.z);
+    const up = row.foes.filter((m) => m.targetable);
+    if (up.length) {
+      up[Math.min(up.length - 1, Math.floor(u * up.length))]!.center(dir).sub(eye).normalize();
+      this.swingTo = THREE.MathUtils.clamp(wrap(Math.atan2(dir.x, dir.z) - yaw), -0.34, 0.34);
+    } else {
+      this.swingTo = (0.5 - u) * row.arc * 0.5 * DEG;
+      dir.applyAxisAngle(UP, this.swingTo);
+    }
+    return dir;
   }
 
   /** One pull of the trigger: every pellet, every effect. */
@@ -1108,7 +1196,8 @@ export class Combat implements System {
     const maxDist = (w.falloff?.[1] ?? 80) * (special?.reach ?? 1);
     const shoved = new Set<Mob>();
     if (this.steadyT > 0) mult *= SKILL.buffalo_steady!.mult;
-    this.vm.fire(Math.min(2.2, 0.6 + (w.recoil ?? 2) * 0.16), cam.ads > 0.5 && !this.pair);
+    // (a stream of small ones pushes; each by itself hardly kicks)
+    this.vm.fire(w.cls === 'crank' ? 0.26 : Math.min(2.2, 0.6 + (w.recoil ?? 2) * 0.16), cam.ads > 0.5 && !this.pair);
     // (the side is already the next one's)
     const left = !!this.pair && this.vm.side === 0;
     g.player.anim.offFired = left;
@@ -1210,12 +1299,14 @@ export class Combat implements System {
       const rc = (w.recoil ?? 2) * DEG * (1 - cam.ads * 0.35) * (this.rapidT > 0 ? SKILL.lever_rapid!.params.recoilMult! : 1);
       cam.kick(rc * 0.3, (this.rng.next() - 0.5) * rc * 0.2);
       // the rest of it stays in the hands (hands-logic.ts): the same climb every string, there to be held down
-      const [up, side] = this.climb.shot(w.recoil ?? 2, cam.ads, (this.rapidT > 0 ? SKILL.lever_rapid!.params.recoilMult! : 1) * (touch ? 0.6 : 1));
+      const run = w.auto ? Math.max(0.1, 1 - this.climb.up / (CLIMBS * DEG)) * (this.digT > 0 ? SKILL.crank_dig_in!.params.recoilMult! : 1) : 1;
+      const [up, side] = this.climb.shot(w.recoil ?? 2, cam.ads, (this.rapidT > 0 ? SKILL.lever_rapid!.params.recoilMult! : 1) * (touch ? 0.6 : 1) * run);
       cam.pitch += up;
       cam.yaw += side;
       cam.fovPunch = Math.min(4, 0.6 + (w.recoil ?? 2) * 0.35);
       cam.shake(Math.min(0.35, (w.recoil ?? 2) * 0.035));
-      this.bloom = Math.min(6, this.bloom + (w.recoil ?? 2) * 0.32);
+      // (a gun that runs has its own way of opening: auto-fire.ts)
+      if (!w.auto) this.bloom = Math.min(6, this.bloom + (w.recoil ?? 2) * 0.32);
     }
     g.player.anim.fire(1);
   }
@@ -1262,6 +1353,10 @@ export class Combat implements System {
       if ((this.cds[id] ?? 0) > 0) continue;
       if (this.swinging || this.drawn >= 0 || this.dash || this.multi) continue;
       ks.t = 0;
+      if (id === 'crank_reap' && !(this.clips[w.id]! > 0)) {
+        bus.emit('sfx', { name: 'dry_fire' });
+        continue;
+      }
       if (!g.state.spendStamina(def.cost)) {
         bus.emit('toast', { text: 'Winded', kind: 'warn' });
         continue;
@@ -1395,6 +1490,24 @@ export class Combat implements System {
       case 'buffalo_steady':
         this.steadyT = p.seconds ?? 4;
         break;
+      case 'crank_dig_in':
+        this.digT = p.seconds ?? 5;
+        g.vfx.dust(pl.pos, 1.6);
+        break;
+      case 'crank_reap': {
+        // everybody ahead who can be seen, in the order the barrels come to them
+        const eye = this.aimFrom();
+        const yaw = g.cam.yaw;
+        const off = (m: Mob) => wrap(Math.atan2(m.wpos.x - eye.x, m.wpos.z - eye.z) - yaw);
+        const foes = g.mobs.list.filter((m) => m.targetable && m.center(_a).distanceTo(eye) - m.radius < (p.range ?? 16) && Math.abs(off(m)) < ((p.arc ?? 80) / 2) * DEG && g.physics.clearShot(eye, _a));
+        foes.sort((a, b) => off(b) - off(a));
+        const n = Math.min(p.shots ?? 24, this.clips[w.id] ?? w.mag ?? 48);
+        // (a drum half changed is slapped back on: it had rounds in it, or this would not have been asked for)
+        if (this.loading) this.vm.cancelReload();
+        this.loading = null;
+        this.burst = { n, t: 0, interval: p.interval ?? 0.07, spread: 0.5, mult: s.mult, row: { of: n, foes, arc: p.arc ?? 80, gun: { ...w, stagger: p.stagger ?? w.stagger } } };
+        break;
+      }
       default:
         break;
     }

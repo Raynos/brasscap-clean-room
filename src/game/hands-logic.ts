@@ -109,13 +109,12 @@ export interface Reload {
   open: number;
   each: number;
   close: number;
-  /** Rounds to go in, and how many go at a time (a pair of revolvers takes one each). */
+  /** Rounds to go in, and how many go at a time (a pair of revolvers takes one each, a drum brings them all). */
   rounds: number;
   at: number;
 }
 /** A reload of `missing` rounds, a full one taking `full` seconds: a man topping up two rounds is not as long as one filling fourteen. */
-export function planReload(cls: WeaponClass, missing: number, mag: number, full: number): Reload {
-  const at = cls === 'revolvers' ? 2 : 1;
+export function planReload(cls: WeaponClass, missing: number, mag: number, full: number, at = cls === 'revolvers' ? 2 : 1): Reload {
   const open = full * 0.2;
   const close = full * 0.16;
   return { open, close, at, rounds: missing, each: (full - open - close) / Math.ceil(mag / at) };
@@ -132,6 +131,45 @@ export function roundsIn(r: Reload, t: number): number {
 export function feedPhase(r: Reload, t: number): number {
   const u = (t - r.open) / r.each;
   return u < 0 || u >= Math.ceil(r.rounds / r.at) ? -1 : u - Math.floor(u);
+}
+
+/**
+ * A drum changed, beat by beat, as shares of the work between opening and
+ * closing: the hand on its rim, a turn to free it, up and off, gone from
+ * sight, a fresh one over the gun, home (at two thirds, where every round
+ * goes home: `roundsIn`), a turn to lock it, and back to the crank.
+ */
+export const DRUM_BEATS = { on: 0.1, loose: 0.18, clear: 0.29, gone: 0.43, over: 0.57, seat: 2 / 3, locked: 0.75, off: 0.88 } as const;
+export interface DrumPhase {
+  /** 0 out of the picture (down by the belt) to 1 at the drum's seat. */
+  hand: number;
+  /** 0 on the seat to 1 well clear above it. */
+  lift: number;
+  /** 0 locked to 1 turned free. */
+  twist: number;
+  /** It is in the hand. And: is there one to be seen at all (the old one is gone, the new one not here yet)? */
+  held: boolean;
+  /** The other place that hand can be: 1 on the crank, 0 off it. */
+  crank: number;
+  /** The turn it gets when it is shut, 0..1. */
+  wind: number;
+}
+const bump = (a: number, b: number, x: number): number => {
+  const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return u * u * (3 - 2 * u);
+};
+export function drumPhase(r: Reload, t: number, out: DrumPhase): DrumPhase {
+  const B = DRUM_BEATS;
+  const u = (t - r.open) / r.each;
+  const end = reloadLength(r);
+  const there = t < r.open + r.each * B.on ? bump(r.open * 0.45, r.open + r.each * B.on, t) : 1;
+  out.hand = u < B.gone ? Math.min(there, 1 - bump(B.clear * 0.94, B.gone, u)) : u < B.locked ? bump(B.gone, B.over, u) : 1 - bump(B.locked, B.off, u);
+  out.lift = u < B.gone ? bump(B.loose, B.clear, u) : 1 - bump(B.over * 0.97, B.seat, u);
+  out.twist = u < B.gone ? bump(B.on, B.loose, u) : 1 - bump(B.seat, B.locked, u);
+  out.held = u >= B.loose && u < B.seat;
+  out.crank = Math.max(1 - bump(0, r.open * 0.6, t), bump(B.off - 0.06, 1, u));
+  out.wind = bump(end - r.close, end, t);
+  return out;
 }
 
 // ------------------------------------------------------------------ recoil

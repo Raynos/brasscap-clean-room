@@ -2,7 +2,7 @@
 // turning, which frame a round leaves on, and how far its cone has opened.
 // Combat (combat.ts), the picture (iron-finish.ts) and the numbers
 // (data/kit.ts) all read this one, so they cannot tell different stories. Pure.
-import type { AutoWorks } from './defs';
+import type { AutoWorks, WeaponDef } from './defs';
 
 /** Share of a round already on its way when a rested gun is pulled: the first one is out in about a seventh of a second. */
 const HEAD = 0.45;
@@ -50,6 +50,15 @@ export class AutoFire {
     this.fed = this.head;
   }
 
+  /** Driven from outside for a while, `rate` rounds a second (a skill has the trigger). */
+  drive(dt: number, rate: number): void {
+    this.on = true;
+    this.owed = false;
+    this.spin = 1;
+    this.turn += rate * dt;
+    this.heat = Math.min(1, this.heat + (rate * dt) / this.works.run);
+  }
+
   /** `dt` seconds on. Returns the rounds that leave in them. */
   step(dt: number, t: Trigger): number {
     const { up, down, from, tired, run } = this.works;
@@ -94,6 +103,16 @@ export function emptied(works: AutoWorks, rpm: number, mag: number): number {
     spent.set(key, (s = n / 240));
   }
   return s;
+}
+
+/** How wide its cone stands over a whole magazine, degrees: half of it aimed, and most of the way open. */
+export function runCone(w: WeaponDef): number {
+  return ((w.spread ?? 2) + (w.spreadAimed ?? 0.5)) / 2 + (w.auto?.opens ?? 0) * 0.6;
+}
+/** What its every `nth` round adds to a magazine, as a share of it. */
+export function nthWorth(w: WeaponDef): number {
+  const mag = w.mag ?? 1;
+  return w.nth ? (Math.floor(mag / w.nth.n) * (w.nth.mult - 1)) / mag : 0;
 }
 
 /** Half the width and half the height of a standing man, m. */

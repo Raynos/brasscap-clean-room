@@ -154,6 +154,13 @@ export class Viewmodel {
     this.draw();
   }
 
+  /** Radians it is turned aside from the mark, to the left (the row Reap goes down: combat.ts). */
+  swing = 0;
+  /** Where the works of a gun that turns stand (auto-fire.ts), in rounds. */
+  turn(rounds: number): void {
+    this.gunR?.action?.turn(rounds);
+  }
+
   /** Back to the holster and out again (one gun put up for another). */
   draw(): void {
     this.drawS = 0;

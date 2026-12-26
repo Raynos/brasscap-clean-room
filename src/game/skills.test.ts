@@ -408,6 +408,67 @@ describe('guns', () => {
     for (const h of log) expect((h.m as Any).staggerT).toBeGreaterThan(1);
   });
 
+  card('crank_reap', 'its rounds are shared out down the row, each man stopped, and none thrown at anybody farther', () => {
+    hold('crank_paymaster', true);
+    const n = said('crank_reap', /: (\w+) rounds/);
+    const range = said('crank_reap', /within (\w+) metres/);
+    const men = [foe('tin_cutthroat', 5, 9), foe('tin_cutthroat', 0, 8), foe('tin_cutthroat', -4, 10)];
+    const far = foe('tin_cutthroat', 1, range + 4);
+    const behind = foe('tin_cutthroat', 0, -5);
+    a.run(0.1);
+    const was = (a.combat as Any).clips.crank_paymaster;
+    const log = harms(() => (use(1), a.run(2.2)));
+    expect(was - (a.combat as Any).clips.crank_paymaster).toBe(n);
+    for (const m of men) {
+      const his = log.filter((h) => h.m === m).length;
+      expect(his).toBeGreaterThanOrEqual(n / 3 - 2);
+      expect(his).toBeLessThanOrEqual(n / 3 + 2);
+      expect(log.some((h) => h.m === m && h.o.stagger === getSkill('crank_reap')!.params.stagger)).toBe(true);
+    }
+    // (left to right, one after another)
+    const order = log.filter((h) => men.includes(h.m)).map((h) => men.indexOf(h.m));
+    expect(order).toEqual([...order].sort((p, q) => p - q));
+    expect(log.filter((h) => h.m === behind || h.m === far)).toHaveLength(0);
+    // with an empty drum it is not spent
+    const c = a.combat as Any;
+    c.cds = {};
+    c.clips.crank_paymaster = 0;
+    const wind = a.state.stamina;
+    use(1);
+    a.run(1 / 30);
+    expect(c.cds.crank_reap ?? 0).toBeLessThanOrEqual(0);
+    expect(a.state.stamina).toBeGreaterThanOrEqual(wind);
+  });
+
+  card('crank_dig_in', 'a third faster and steady for five seconds, at a third of a walk', () => {
+    hold('crank_paymaster', true);
+    const secs = said('crank_dig_in', /For (\w+) seconds/);
+    const c = a.combat as Any;
+    const run = (s: number): { rate: number; wide: number } => {
+      const wide: number[] = [];
+      const was = c.shoot;
+      c.shoot = (w: unknown, sp: number, ...x: unknown[]) => (wide.push(sp), was.call(c, w, sp, ...x));
+      input.inject.hold('attack' as never, true);
+      a.run(0.8, () => (c.clips.crank_paymaster = 40));
+      wide.length = 0;
+      a.run(s, () => (c.clips.crank_paymaster = 40));
+      input.inject.hold('attack' as never, false);
+      c.shoot = was;
+      return { rate: wide.length / s, wide: wide.at(-1)! };
+    };
+    const plain = run(3);
+    a.run(1.5);
+    use(2);
+    const dug = run(secs - 1.2);
+    expect(a.player.moveScale).toBeCloseTo(getSkill('crank_dig_in')!.params.pace!, 2);
+    expect(dug.rate / plain.rate).toBeGreaterThan(1.25);
+    expect(dug.rate / plain.rate).toBeLessThan(1.42);
+    expect(dug.wide / plain.wide).toBeLessThan(0.6);
+    a.run(1.2);
+    expect(a.player.moveScale).toBe(1);
+    expect(run(2).rate / plain.rate).toBeCloseTo(1, 1);
+  });
+
   card('buffalo_steady', 'no sway at all for four seconds, a quarter harder', () => {
     hold('buffalo_creedmoor', true);
     const secs = said('buffalo_steady', /For (\w+) seconds/);

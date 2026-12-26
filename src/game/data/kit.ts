@@ -28,7 +28,7 @@
 // shops.
 
 import type { GearDef, GearSlot, QuestDef, Rarity, WeaponClass, WeaponDef } from '../defs';
-import { coneLands, emptied } from '../auto-fire';
+import { coneLands, emptied, nthWorth, runCone } from '../auto-fire';
 import { armorReduction, COMBO_CHAIN, falloffFactor, levelDiffDealt, reloadSeconds, TRIGGER_REPEAT, weaponLevelFactor } from '../rules/combat';
 import { MAX_LEVEL, playerBaseHp } from '../rules/leveling';
 import { armsOf, armStrength } from '../rules/toughness';
@@ -104,11 +104,11 @@ export interface Range {
 
 export const AT_RANGE: Range = { distance: 10, pelletHit: 0.6, headshots: 0.1 };
 
-/** Share of a running gun's rounds that its own cone lets land (the others are held to one good shot at a time, and the hand's part is the caller's): half of it aimed, the cone most of the way open. */
+/** Share of a running gun's rounds that its own cone lets land (the others are held to one good shot at a time, and the hand's part is the caller's). */
 export function steadyShare(w: WeaponDef, r: Range): number {
   if (!w.auto || (w.pellets ?? 1) > 1) return 1;
   // (what takes nearly every pellet of a coach gun is twice the size of a man)
-  return coneLands(((w.spread ?? 2) + (w.spreadAimed ?? 0.5)) / 2 + w.auto.opens * 0.6, r.distance * (r.pelletHit >= 0.85 ? 0.5 : 1));
+  return coneLands(runCone(w), r.distance * (r.pelletHit >= 0.85 ? 0.5 : 1));
 }
 
 /** Damage of one pull of the trigger (every pellet that lands). */
@@ -129,8 +129,7 @@ export function shotDamage(w: WeaponDef, s: Stats, targetLevel: number, r: Range
 export function gunDps(w: WeaponDef, s: Stats, targetLevel: number, r: Range = AT_RANGE): number {
   const mag = w.mag ?? 6;
   if (w.auto) {
-    const more = w.nth ? (Math.floor(mag / w.nth.n) * (w.nth.mult - 1)) / mag : 0;
-    return (shotDamage(w, s, targetLevel, r) * (1 + more) * mag) / (emptied(w.auto, w.rpm ?? 120, mag) + reloadSeconds(w, s.reloadSpeed));
+    return (shotDamage(w, s, targetLevel, r) * (1 + nthWorth(w)) * mag) / (emptied(w.auto, w.rpm ?? 120, mag) + reloadSeconds(w, s.reloadSpeed));
   }
   const auto = w.cls === 'revolvers';
   const interval = 60 / (w.rpm ?? 120) + (auto ? 0 : TRIGGER_REPEAT);
