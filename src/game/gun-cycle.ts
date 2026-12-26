@@ -6,6 +6,9 @@ import type { Viewmodel } from './viewmodel';
 
 const at = new THREE.Vector3(), side = new THREE.Vector3(), drift = new THREE.Vector3();
 
+/** Does it throw its cases as it fires? */
+const throws = (g: WeaponModel) => g.cls === 'crank' || !!g.mouth;
+
 /** Follows the combat clock. Spent cases and heat are visual only. */
 export class GunCycle {
   private gun: WeaponModel | null = null;
@@ -16,11 +19,13 @@ export class GunCycle {
   private thrown = 0;
   private empty = 0;
   private firedLeft = false;
+  /** Cases a gun that runs by itself has yet to throw: one for each shot, and none when it is loaded. */
+  private running = 0;
 
   equip(gun: WeaponModel | null) {
     if (gun === this.gun) return;
     this.gun = gun;
-    this.heat = this.smoke = this.thrown = this.empty = 0;
+    this.heat = this.smoke = this.thrown = this.empty = this.running = 0;
     this.plan = null;
     this.lever = -1;
     this.firedLeft = false;
@@ -29,6 +34,7 @@ export class GunCycle {
   fire(gun: WeaponModel | null, left: boolean) {
     gun?.action?.fire();
     if (gun?.cls === 'lever') this.lever = 0.204;
+    if (gun && throws(gun)) this.running++;
     this.heat = Math.min(4, this.heat + 1);
     this.firedLeft = left;
   }
@@ -51,13 +57,18 @@ export class GunCycle {
       // Top ejection sends the case above the receiver into the open view.
       fx.eject(at, drift.copy(side).multiplyScalar(-0.55), false);
     }
+    for (; this.running > 0; this.running--) {
+      if (third) gun.mesh.localToWorld(cls === 'crank' ? at.set(-0.045, 0.012, 0.16) : at.set(-0.03, 0.03, 0.09));
+      else vm.breech(camera, at, false);
+      fx.eject(at, drift.copy(side).multiplyScalar(0.8), cls === 'coachgun');
+    }
     if (p && p !== this.plan) {
       this.plan = p;
       // Interrupted reloads can leave empty chambers. Do not eject
       // their brass twice when the player returns to the same weapon.
       this.thrown = Math.min(this.empty, p.rounds);
     }
-    if (p && cls !== 'lever' && t >= p.open * 0.73) {
+    if (p && cls !== 'lever' && !throws(gun) && t >= p.open * 0.73) {
       const n = cls === 'revolvers' ? Math.min(p.rounds, 2 * (1 + Math.floor(Math.max(0, t - p.open) / p.each))) : p.rounds;
       const left = cls === 'revolvers' && this.thrown >= Math.ceil(p.rounds / 4) * 2;
       if (left) side.negate();

@@ -58,6 +58,7 @@ export class Loading {
     solveLimb(chest,b[B.armR],b[B.foreR],b[B.handR],p,elbowR,q,this.weight);
     b[B.armR].updateMatrixWorld(true);
     const gate = p.set(long ? .044 : .032,.037,long ? .092 : .046);
+    if (weapon.mouth) gate.copy(weapon.mouth).setY(weapon.mouth.y+.035);
     weapon.mesh.localToWorld(gate);
     offset.set(.248,-.31,.138).applyMatrix4(chest.matrixWorld);
     p.lerp(offset,1-this.feed);

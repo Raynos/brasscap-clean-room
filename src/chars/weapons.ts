@@ -12,7 +12,7 @@ import { ironLook, navy } from './iron';
 import { finish, mechanism, type Finish, type Works } from './iron-finish';
 import { ironFar } from './iron-far';
 import { edgeTool, charge, coil } from './edge';
-import { longGun } from './long-guns';
+import { HOPPER, longGun } from './long-guns';
 import { crankGun } from './crank-gun';
 import { CRANK, RING, SHAFT } from './crank-parts';
 import { addFittings } from './fittings';
@@ -29,6 +29,8 @@ export interface WeaponModel {
   tip: THREE.Vector3;
   /** Near end of the striking edge, for swing trails. */
   base: THREE.Vector3;
+  /** Where shells are poured into it from above, if they are. */
+  mouth?: THREE.Vector3;
   /** Where the off hand holds a long gun or a two-handed haft; on a crank it goes round with it. */
   support: THREE.Vector3;
   twoHanded: boolean;
@@ -129,7 +131,8 @@ export function buildWeapon(cls: WeaponClass, accent: number = BRASS, fittings =
     geo.setDrawRange(distant ? near : 0, distant ? far : near);
   };
   const action = ranged ? mechanism(mesh.geometry, works, support) : undefined;
-  return { cls, mesh, action, tip, base, support, twoHanded, ranged, fittings, item: item?.id, near: near / 3, far: far / 3 };
+  const mouth = item?.id === HOPPER.id ? new THREE.Vector3(HOPPER.x, HOPPER.y, HOPPER.z) : undefined;
+  return { cls, mesh, action, mouth, tip, base, support, twoHanded, ranged, fittings, item: item?.id, near: near / 3, far: far / 3 };
 }
 
 const _eye = new THREE.Vector3(), _at = new THREE.Vector3();

@@ -934,7 +934,7 @@ export class Vfx {
     // within an arm's length of the lens, so no puff ever blanks the view.
     // ('none': whoever fired it brings a smoke of their own)
     if (smoke === true) this.smoke(at, dir, Math.round(3 * power), 0.06 * power, 0.25 * power, 3.4, 0.36, 0.9);
-    else if (!smoke) this.smoke(_b.copy(at).addScaledVector(dir, 0.35), dir, Math.round(4 * power), 0.03 * power, 0.13 * power, 5, 0.34, 1.5);
+    else if (!smoke) this.smoke(_b.copy(at).addScaledVector(dir, 0.35), dir, gun === 'crank' ? 1 : Math.round(4 * power), 0.03 * power, 0.13 * power, 5, 0.34, 1.5);
     // (sparks from a barrel a hand from the eye are specks, not the lamps they would be at their size across the street)
     const near = THREE.MathUtils.clamp(dist / 6, 0.14, 1);
     this.burst(at, { n: Math.round(3 * power), speed: [3, 11], dir, cone: 0.7, life: [0.12, 0.3], size: [0.035 * near, 0.07 * near], color: [9, 5.2, 1.6], add: true, gravity: 16, drag: 1.2 });

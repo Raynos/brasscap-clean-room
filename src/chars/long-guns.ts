@@ -18,6 +18,22 @@ export function timber(m: MeshBuilder, wood: Col, stations: number[][]) {
   }
 }
 
+/** Crowe's works put a brass box over the breech of one coach gun, and the shells fall in as they are wanted: the middle of its mouth, a little to the right of the eye's line. */
+export const HOPPER = { id: 'coach_hopper', x: -0.009, y: 0.107, z: 0.077 } as const;
+function hopper(m: MeshBuilder, { trim, steel }: Stock) {
+  const brass = shade(trim, 0.7), edge = mixCol(brass, 0xf8edd4, 0.34);
+  const wall = (y: number, rx: number, rz: number, col: Col) => ({ p: [HOPPER.x * (y - 0.048) / 0.06, y, HOPPER.z] as [number, number, number], rx: rx * Math.SQRT2, rz: rz * Math.SQRT2, col, gloss: 0.62 });
+  m.loft([wall(0.048, 0.016, 0.022, shade(brass, 0.6)), wall(0.063, 0.017, 0.024, brass), wall(0.098, 0.029, 0.04, brass), wall(0.1, 0.031, 0.042, edge),
+    wall(0.106, 0.031, 0.042, edge), wall(0.106, 0.027, 0.038, edge), wall(0.084, 0.022, 0.031, black)], 4, true, true, Math.PI / 4);
+  // the next few lie in it crosswise, brass to the right
+  for (const [x, y, z] of [[0, 0.094, -0.018], [0.002, 0.0965, 0.004], [-0.002, 0.093, 0.022]] as const) {
+    m.rod([HOPPER.x + x + 0.016, y, HOPPER.z + z], [HOPPER.x + x - 0.012, y, HOPPER.z + z], 0.0095, 0.0095, 7, 0x9c2f22, 0.2);
+    m.rod([HOPPER.x + x - 0.012, y, HOPPER.z + z], [HOPPER.x + x - 0.018, y, HOPPER.z + z], 0.0102, 0.0102, 7, 0xd9a441, 0.7);
+  }
+  // a finger that shakes them down, worked by the hammers
+  m.rod([0.026, 0.05, 0.05], [0.024, 0.088, 0.044], 0.003, 0.003, 5, steel, 0.6);
+}
+
 export function longGun(m: MeshBuilder, cls: Gun, stock: Stock, work: Works, mask: number) {
   const { wood, steel, trim, grade } = stock;
   const lever = cls === 'lever', coach = cls === 'coachgun';
@@ -104,7 +120,9 @@ export function longGun(m: MeshBuilder, cls: Gun, stock: Stock, work: Works, mas
   lock(m, 0, coach ? 0.046 : lever ? 0.05 : 0.063, sight, 0.006, coach ? 0.008 : lever ? 0.014 : 0.026, 0.015, trim, edge);
   if (coach) {
     addFittings(m, cls, mask & 3);
-    work.hinge = [hinge, m.count, -0.01, end];
+    // (one fed from a hopper is never broken open)
+    if (stock.id === HOPPER.id) hopper(m, stock);
+    else work.hinge = [hinge, m.count, -0.01, end];
   }
   return { tip, support };
 }

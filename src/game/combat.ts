@@ -1206,7 +1206,7 @@ export class Combat implements System {
     const inHand = left ? this.pair : this.held;
     this.cycle.fire(inHand, w.cls === 'revolvers' && this.vm.side === 0);
     const muzzle = cam.third && inHand ? new THREE.Vector3().copy(inHand.tip).applyMatrix4(inHand.mesh.matrixWorld) : this.vm.muzzle(cg, new THREE.Vector3());
-    g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : 1, false, w.cls);
+    g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : w.cls === 'crank' ? 0.7 : 1, false, w.cls);
     const right = new THREE.Vector3().crossVectors(base, cg.up).normalize();
     const up = new THREE.Vector3().crossVectors(right, base);
     let hits = 0;

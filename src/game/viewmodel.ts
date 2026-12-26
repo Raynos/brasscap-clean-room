@@ -153,6 +153,11 @@ export class Viewmodel {
       const [r, l] = cls === 'coachgun' ? [0.011, 0.055] : cls === 'buffalo' ? [0.008, 0.07] : [0.0065, 0.036];
       m.rod([0, 0.004, 0.034], [0, 0.004, 0.034 + l * 0.7], r, r, 7, cls === 'coachgun' ? 0x9c2f22 : 0xd9a441, 0.9);
       m.rod([0, 0.004, 0.034 + l * 0.7], [0, 0.004, 0.034 + l], r * 0.85, r * 0.45, 7, cls === 'coachgun' ? 0x9c2f22 : 0x8a8580, 0.6);
+      if (this.gunR.mouth) for (const [x, y] of [[0.02, -0.012], [-0.012, -0.018]]) {
+        // (a handful)
+        m.rod([x!, y!, 0.03], [x!, y!, 0.03 + l], r, r, 7, 0x9c2f22, 0.3);
+        m.rod([x!, y!, 0.022], [x!, y!, 0.03], r * 1.1, r * 1.1, 7, 0xd9a441, 0.8);
+      }
       const round = new THREE.Mesh(m.geometry(), handMaterial());
       round.frustumCulled = false;
       this.round.push(round);
@@ -250,7 +255,8 @@ export class Viewmodel {
   breech(camera: THREE.Camera, out: THREE.Vector3, left: boolean): THREE.Vector3 {
     const gun = left && this.gunL ? this.gunL : this.gunR;
     if (!gun) return out.copy(camera.position);
-    out.set(left ? 0.023 : -0.023, 0.031, this.cls === 'revolvers' ? 0 : this.cls === 'coachgun' ? 0.14 : 0.09);
+    if (this.cls === 'crank') out.set(-0.045, 0.012, 0.16);
+    else out.set(left ? 0.023 : -0.023, 0.031, this.cls === 'revolvers' ? 0 : this.cls === 'coachgun' ? 0.14 : 0.09);
     gun.mesh.localToWorld(out);
     return out.sub(camera.position).multiplyScalar(1 / this.root.scale.x).add(camera.position);
   }
@@ -379,7 +385,9 @@ export class Viewmodel {
       gun.updateMatrix();
       const gap = (1 - insert) * 0.06;
       _gate.set(s * ((pair ? 0.016 : 0.026) + gap), pair ? 0.031 : 0.023, (pair ? 0.02 : -0.024) + gap);
-      if (this.cls === 'coachgun') {
+      const mouth = this.gunR!.mouth;
+      if (mouth) _gate.set(-mouth.x - gap * 0.5, mouth.y + gap * 0.7, -mouth.z + gap * 0.3);
+      else if (this.cls === 'coachgun') {
         const port = this.plan && Math.floor((this.reloadT - this.plan.open) / this.plan.each) % 2 === 1 ? 1 : -1;
         // Follow the breech as the barrel pair tips away from the locks.
         _gate.set(port * 0.014 + s * gap * 0.1, 0.025, -0.139 + gap * 0.35);
@@ -387,8 +395,12 @@ export class Viewmodel {
       _gate.applyMatrix4(gun.matrix);
       _gate.y += gap * 0.8;
       g.rotation.set(0.24, 0.66 * s, 0.18 * s);
-      g.quaternion.slerp(gun.quaternion, insert);
-      if (this.cls === 'coachgun') g.rotateX(-0.55 * insert * rl);
+      // (into a hopper they are tipped from the side, not pushed home)
+      if (mouth) g.rotateX(-0.8 * insert);
+      else {
+        g.quaternion.slerp(gun.quaternion, insert);
+        if (this.cls === 'coachgun') g.rotateX(-0.55 * insert * rl);
+      }
       const roundLength = this.cls === 'coachgun' ? 0.055 : this.cls === 'buffalo' ? 0.07 : 0.036;
       _tip.set(0, 0.004, -0.034 - roundLength * (1 - insert)).applyQuaternion(g.quaternion);
       g.position.set(s * 0.15, -halfH * 0.9 - 0.05, -0.34).lerp(_gate.sub(_tip), near);
