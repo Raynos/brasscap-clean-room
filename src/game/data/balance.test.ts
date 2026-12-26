@@ -77,10 +77,9 @@ interface Offense {
   gun: number;
 }
 
-/** (whoever is well armed is met by tougher ones: rules/toughness.ts) */
-function hpOf(d: EnemyDef, level: number, k: Kit): number {
-  return Math.max(1, Math.round(enemyBaseHp(level) * d.hpMult * toughness(d, level, kitArms(k))));
-}
+const ownHp = (d: EnemyDef, level: number): number => Math.max(1, Math.round(enemyBaseHp(level) * d.hpMult));
+/** (whoever is well armed is met by tougher ones: rules/toughness.ts; not by those a boss calls in) */
+const hpOf = (d: EnemyDef, level: number, k: Kit): number => Math.round(ownHp(d, level) * toughness(d, level, kitArms(k)));
 
 function meleeRate(k: Kit, level: number): number {
   return meleeDps(k.melee, k.stats, level) + skillDps(k.melee, k.stats, level);
@@ -545,7 +544,7 @@ function bossResult(k: Kit, f: BossFight): BossResult {
   for (const p of f.phases) {
     const up = p.fighter.up;
     let addHp = 0;
-    for (const a of p.adds ?? []) addHp += hpOf(getEnemy(a.id)!, a.level, k) * a.n;
+    for (const a of p.adds ?? []) addHp += ownHp(getEnemy(a.id)!, a.level) * a.n;
     const part = hp * p.share;
     // the adds are cut down with the same hands, at their own pace
     const addM = addHp / (meleeRate(k, L) * UPTIME.melee);

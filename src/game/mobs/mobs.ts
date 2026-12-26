@@ -292,7 +292,7 @@ export class Mobs implements System, MobHost {
   }
 
   /** Put one enemy in the world right now (quests, bosses, adds, the train). */
-  spawn(defId: string, x: number, y: number, z: number, yaw = 0, o: { camp?: string; frame?: MobFrame; level?: number; rare?: boolean; body?: Body } = {}): Mob | null {
+  spawn(defId: string, x: number, y: number, z: number, yaw = 0, o: { camp?: string; frame?: MobFrame; level?: number; rare?: boolean; body?: Body; forBoss?: boolean } = {}): Mob | null {
     let def: EnemyDef | undefined = getEnemy(defId);
     if (!def) return null;
     if (o.rare !== false && !def.boss && !def.elite && !def.rareOf) {
@@ -301,6 +301,7 @@ export class Mobs implements System, MobHost {
     }
     const level = o.level ?? rollEnemyLevel(def, this.rand, this.game.state.level);
     const m = new Mob(def, level, brainFor(def), this, Math.floor(this.rng.next() * 1e6) + 1, o.body);
+    m.forBoss = !!o.forBoss;
     m.toughen(toughness(def, level, this.game.state.arms));
     m.camp = o.camp ?? '';
     m.deck = isDeck(m.camp);
@@ -697,7 +698,7 @@ export class Mobs implements System, MobHost {
       x += (m.pos.x - x) * 0.3;
       z += (m.pos.z - z) * 0.3;
     }
-    const add = this.spawn(defId, x, m.pos.y, z, m.yaw, { camp: m.camp, frame: m.frame ?? undefined, level: Math.max(1, m.level - 1), rare: false });
+    const add = this.spawn(defId, x, m.pos.y, z, m.yaw, { camp: m.camp, frame: m.frame ?? undefined, level: Math.max(1, m.level - 1), rare: false, forBoss: !!m.def.boss });
     if (!add) return null;
     // called in under the day's rule, it fights under it
     if (m.rule) add.underRule({ id: m.rule, foeHp: m.hpScale, foeDamage: m.dmgScale });

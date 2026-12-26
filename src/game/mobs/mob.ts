@@ -197,6 +197,8 @@ export class Mob implements MobView {
   hpScale = 1;
   /** How many times its own health it has, for the arms the drifter carries (rules/toughness.ts). */
   tough = 1;
+  /** Called in by a boss: his fight has its length, and they are a part of it. */
+  forBoss = false;
   dmgScale = 1;
   /** Feet, in the mob's frame. */
   readonly pos = new THREE.Vector3();
@@ -358,7 +360,7 @@ export class Mob implements MobView {
 
   /** As much more to kill as the drifter's arms ask. Not once a fight has begun: nobody mends because a gun was changed. */
   toughen(k: number): void {
-    if (this.dead || this.aggro || this.hp < this.maxHp || Math.abs(k - this.tough) < 0.01) return;
+    if (this.forBoss || this.dead || this.aggro || this.hp < this.maxHp || Math.abs(k - this.tough) < 0.01) return;
     this.maxHp = this.hp = Math.max(1, Math.round((this.maxHp / this.tough) * k));
     this.tough = k;
   }

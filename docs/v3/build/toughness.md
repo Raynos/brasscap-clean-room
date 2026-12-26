@@ -16,6 +16,7 @@ carries. Nothing else changes: not its level, its blows, or what it pays.
   always worth having, and never makes a fight of nothing.
 - **Bosses** keep the length they were given (`BOSS_LEVELS`): only a drifter
   better armed than the story has them is met by a tougher one, to twice.
+  Whoever a boss calls in has its own health and no more.
 - **The most** is 4 times a foe's own health, for the best arms there are among
   the least of the foes.
 - **When.** At birth, and when arms change. Never once a fight has begun.
