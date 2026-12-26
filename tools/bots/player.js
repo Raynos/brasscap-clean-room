@@ -1436,6 +1436,12 @@
         await scenes();
         continue;
       }
+      // (the last blow is a button on the screen, wherever she and the lens are: it stood there once for nine minutes with nobody to press it)
+      if (g.bossStage?.run) {
+        still();
+        if (secs() - (P.staged ?? -9) > 0.6) (P.staged = secs()), hands.tap('interact');
+        continue;
+      }
       const v = g.train.riding;
       const line = document.querySelector('.main.task p')?.textContent ?? '';
       if (line !== was) (was = line), line && log(`her card: ${line}`);
