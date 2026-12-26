@@ -47,3 +47,59 @@ covers the lower wrist on the coach gun reload. Cases use the floor query
 and can pass through walls. Distant silhouettes stay still. The camera
 studies use fixed poses in the live viewmodel. Repeat them on port 5315
 with `node tools/media/iron-study.mjs field motion`.
+
+## The crank gun
+
+Asked for on 26 December 2026: "there needs to be more weapons, something
+automatic". Held down, it fires until its drum is empty: six barrels in a
+brass housing, a drum of 48 on top, and a crank the off hand turns.
+
+`src/game/auto-fire.ts` is the one clock. It says when a round leaves, how
+far the barrels and the crank have turned, and how wide the cone has opened.
+Combat, both models and the balance tests read it, so what is seen, heard
+and counted is one thing.
+
+- **Feel.** A third of a second to wind up, 500 rounds a minute, 0.6 s to run
+  down. The cone opens 2 degrees over 26 rounds and shuts in 0.7 s. Aim climbs
+  5 degrees at most. The feet go at 72 in 100 while it turns.
+- **Reload**, 2.6 s: the crank drops to hang, the old drum is turned loose and
+  carried off by its rim, a fresh one is seated and turned, and the crank goes
+  round once. The rounds count from the seat, at 1.63 s. Broken off before
+  that, the old drum is still on.
+- **Reap** shares 24 rounds between everybody ahead within 16 m and stops each
+  of them. **Dig In** plants the feet for 5 s: half the cone, a third faster.
+- **Strength.** Level with other guns of its tier on one man, ahead of them on
+  five, and far behind at 28 m (`BALANCE=1` prints it).
+
+| Weapon | Level, tier | Where |
+|---|---|---|
+| Organ Grinder | 6 common | Fitch, from level 7 |
+| Paymaster's Crank Gun | 10 fine | Fitch, from level 10 |
+| Safety Valve | 12 rare | Boiler Bess, 35 in 100 |
+| Threshing Machine | 15 epic | any epic drop |
+| Undertaker's Partner | 17 epic | Fitch, dear: $6,840 |
+| Twelve Good Men | 19 legendary | the Hanged Judge, 30 in 100 |
+
+Every twelfth round of Twelve Good Men does three times the damage and goes
+through two foes, with a gavel. Two more go on while held, on classes that were
+there (`auto` in `data/weapons.ts`): the **Watchmaker's Pair** (10 rare, Fitch)
+starts fast and slows as its spring runs down, and the **Hopper Gun** (16 epic,
+Crowe, 25 in 100) feeds itself eight shells from a box on top.
+
+### What it costs
+
+| | Near | With all fittings | Far |
+|---|---:|---:|---:|
+| Crank guns | 2,208-2,312 | 2,376-2,480 | 194 |
+| Hopper Gun | 1,548 | 1,852 | 192 |
+
+One draw each, as the others. The largest is 65,036 bytes of vertices and
+indices. No new download but one cell of `items.webp` (3.7 kB). A shot is over
+before the third after it: a whole drum into a crowd holds at most 8 of the
+engine's 24 voices. A rifle's shot at that rate would fill them.
+
+### Its limits
+
+No foe carries one. On the body the drum travels with the hand and is not
+swapped for a second model. Its bag picture is the model itself, not a
+painting.
