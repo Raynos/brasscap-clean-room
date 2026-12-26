@@ -138,6 +138,8 @@ export class Viewmodel {
       const arm = buildArm(this.file, this.sleeve, this.skin, cls, cls === 'crank' ? 'crank' : 'support', 1);
       arm.position.copy(this.gunR.support);
       if (cls !== 'crank') arm.position.y -= 0.01;
+      // (the fist rolled back round the handle, or its own sleeve hides it from the eye)
+      else arm.rotation.x = -0.68;
       turn.add(arm);
       this.support = arm;
     }

@@ -187,7 +187,7 @@ function pose(cls: WeaponClass, hold: Hold, s: number) {
   const wrist = base(new V(0.202 * s, 0.901, 0));
   const elbow = hold === 'support' ? new V(0.405, -0.71, -0.06)
     : hold === 'feed' ? plate ? new V(-0.2, -0.33, -0.3) : new V(0.2 * s, -0.34, -0.22)
-    : hold === 'crank' ? new V(0.13, -0.38, -0.3)
+    : hold === 'crank' ? new V(0.33, -0.44, -0.35)
     : new V(s * (pistol ? 0.035 : 0.13), -0.4, -0.34);
   const axis = elbow.sub(wrist);
   const length = axis.length();
