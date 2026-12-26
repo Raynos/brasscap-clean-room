@@ -163,7 +163,7 @@ const TEMPLATES: Record<WeaponClass, Template> = {
   crank: {
     slot: 'ranged',
     priceMult: 1.2,
-    damage: 5.2,
+    damage: 5.5,
     critChance: 0.05,
     critMult: 1.8,
     // (a stream that made a man flinch at every round would never let him up: only Reap does that)

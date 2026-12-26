@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { buildWeapon } from './weapons';
 
-it.each(['lever', 'revolvers', 'coachgun', 'buffalo'] as const)('merges each visible fit into the original %s draw', cls => {
+it.each(['lever', 'revolvers', 'coachgun', 'buffalo', 'crank'] as const)('merges each visible fit into the original %s draw', cls => {
   const base = buildWeapon(cls);
   for (const mask of [1, 2, 4, 7]) {
     const gun = buildWeapon(cls, undefined, mask);
@@ -15,7 +15,7 @@ it.each(['lever', 'revolvers', 'coachgun', 'buffalo'] as const)('merges each vis
   base.mesh.geometry.dispose();
 });
 
-it.each([['lever', 0.5], ['coachgun', 0.5], ['buffalo', 0.5], ['revolvers', 0]] as const)('%s: whoever holds it reads every letter of the name', (cls, up) => {
+it.each([['lever', 0.5], ['coachgun', 0.5], ['buffalo', 0.5], ['crank', 0.5], ['revolvers', 0]] as const)('%s: whoever holds it reads every letter of the name', (cls, up) => {
   const [plain, cut] = [buildWeapon(cls), buildWeapon(cls, undefined, 8 | (1 << 4))].map((w) => {
     w.mesh.updateMatrixWorld(true);
     return w.mesh;

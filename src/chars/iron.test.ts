@@ -57,7 +57,7 @@ it('uses one draw at either distance for every item, without moving a socket', (
     ref.mesh.geometry.dispose();
     g.dispose();
   }
-  expect(classes.size).toBe(11);
+  expect(classes.size).toBe(12);
   for (const [cls, variants] of classes) expect(variants.size, cls).toBeGreaterThanOrEqual(3);
 });
 
