@@ -848,7 +848,8 @@
   const talk = async (npc) => {
     const a = () => g.rpg.npcs.get(npc);
     for (let tries = 0; tries < 6; tries++) {
-      if (!(await goto(() => a()?.pos && { x: a().pos.x, y: a().pos.y, z: a().pos.z }, 2, { max: 420 }))) return false;
+      // (2.3: the nearest spot of its map to Sam on the platform is 2.03 m from him, and it stood there for good; the last of it is walked below)
+      if (!(await goto(() => a()?.pos && { x: a().pos.x, y: a().pos.y, z: a().pos.z }, 2.3, { max: 420 }))) return false;
       await fight(20);
       for (let t = 0; t < 40; t++) {
         await scenes();
