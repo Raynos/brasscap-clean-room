@@ -157,8 +157,8 @@ interface Plate {
   mob: Mob | null;
 }
 
-/** From this many times its own health on, a foe's name says that it is not what it was. */
-const HARDENED = 1.3;
+/** From this many times its own health on, a foe's name says that it is not what it was (no foe of the drifter's own level is). */
+const HARDENED = 1.6;
 /** An arm this much better than the best before it is talked about (a level alone gives 5 in a hundred); and the flag of the best. */
 const TALKED = 1.07;
 const ARMS = 'arms:best';

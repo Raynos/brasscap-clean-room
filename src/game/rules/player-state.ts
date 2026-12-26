@@ -10,7 +10,7 @@ import { poi } from '../../world/pois';
 import { TACK_FLAG, tackOf } from '../data/tack';
 import { BASE_BAG_SLOTS, type EquipResult, type EquipSlot, Inventory } from './inventory';
 import { MAX_LEVEL, playerBaseHp, playerBaseStamina, xpToNext } from './leveling';
-import { armStrength } from './toughness';
+import { armsOf, armStrength } from './toughness';
 
 /** The save's version (rules/save.ts): 2 is the enveloped save with its world stamp. */
 import { SAVE_VERSION } from './slot';
@@ -171,17 +171,15 @@ export class PlayerState {
   get power(): number {
     return this.gearSum('power') + this.buffSum('power');
   }
-  /** The strongest arm they carry, blade or gun, with what they wear for good (no tonic): foes are as tough as this asks (toughness.ts). */
+  /** What the blade and the better gun they carry are worth, with what they wear for good (no tonic): foes are as tough as this asks (toughness.ts). */
   get arms(): number {
     const power = this.gearSum('power');
-    let best = 0;
-    for (const slot of ['melee', 'ranged', 'ranged2'] as const) {
+    const worth = (slot: 'melee' | 'ranged' | 'ranged2'): number => {
       const w = this.weapon(slot);
-      if (!w) continue;
-      const fits = fittings(w);
-      best = Math.max(best, armStrength(w, this.save.level, power, (fits & 1) + ((fits >> 1) & 1) + ((fits >> 2) & 1)));
-    }
-    return best;
+      const fits = w ? fittings(w) : 0;
+      return w ? armStrength(w, this.save.level, power, (fits & 1) + ((fits >> 1) & 1) + ((fits >> 2) & 1)) : 0;
+    };
+    return armsOf(worth('melee'), Math.max(worth('ranged'), worth('ranged2')));
   }
   /** Added crit chance. */
   get crit(): number {
