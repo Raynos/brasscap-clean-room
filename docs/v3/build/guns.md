@@ -108,5 +108,6 @@ lay over each other above his head.
 ### Its limits
 
 No foe carries one. On the body the drum travels with the hand and is not
-swapped for a second model. Its bag picture is the model itself, not a
+swapped for a second model. Seen from outside (`?aim=third`), Reap's rounds
+sweep up to 35 degrees off the barrel: the body does not turn with them. Its bag picture is the model itself, not a
 painting.
