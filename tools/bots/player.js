@@ -834,7 +834,7 @@
       }
       const s = t.steps[t.i];
       if (s.k === 'line') hands.click(pn('.pn-dlg'));
-      else if (s.k === 'offer') hands.click(pn(s.q.kind === 'main' ? '[data-act="accept"]' : '[data-act="later"]'));
+      else if (s.k === 'offer') hands.click(pn(s.q.kind === 'main' || window.__plo?.also?.includes(s.q.id) ? '[data-act="accept"]' : '[data-act="later"]'));
       else {
         if (!t.choice && s.q.rewards.choice.length) {
           hands.click(pn('[data-act="choose"]'));
