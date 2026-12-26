@@ -121,7 +121,9 @@ describe('the crank gun in the hand', () => {
     a.run(3.2);
     const beats = ['reload_open', 'drum_off', 'load_round', 'drum_wind', 'reload_done'];
     expect(sounds.filter((s) => beats.includes(s))).toEqual(beats);
-    expect(c().works.turn - was).toBeCloseTo(4, 1);
+    // (and before it, down to where it hangs)
+    const hung = Math.ceil(was / 4 - 1e-6) * 4;
+    expect(c().works.turn).toBeCloseTo(hung + 4, 3);
   });
 
   it('is heard to wind up and to run down, once each, and each round has the gun\'s own shot', () => {

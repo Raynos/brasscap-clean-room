@@ -175,7 +175,7 @@ export class Combat implements System {
   private fireCd = 0;
   private bloom = 0;
   /** A reload under way: the plan of it, seconds into it, and rounds already home. */
-  private loading: { plan: Reload; t: number; home: number; from: number } | null = null;
+  private loading: { plan: Reload; t: number; home: number; from: number; hang?: [number, number] } | null = null;
   private change: DrumTime = { hand: 0, lift: 0, twist: 0, held: false, crank: 1, wind: 0 };
   private climb = new Climb();
   private adsOn = false;
@@ -1060,6 +1060,8 @@ export class Combat implements System {
         const shut = l.plan.open + l.plan.each;
         if (at(l.plan.open + l.plan.each * DRUM_BEATS.loose)) bus.emit('sfx', { name: 'drum_off' });
         if (at(shut)) bus.emit('sfx', { name: 'drum_wind' });
+        // (the crank swings down to hang as the gun is opened, clear of the hand that is about to pass it)
+        if (this.works && l.hang && was < l.plan.open) this.works.turn = l.hang[0] + (l.hang[1] - l.hang[0]) * (1 - (1 - Math.min(1, l.t / l.plan.open)) ** 2);
         if (this.works && l.t > shut) this.works.turn += (Math.min(l.t, shut + l.plan.close) - Math.max(was, shut)) / l.plan.close * WIND;
       }
       if (n > l.home) {
@@ -1076,6 +1078,11 @@ export class Combat implements System {
     } else if (!busy && this.vm.ready && !this.burst && clip < mag && (input.pressed('reload') || (clip <= 0 && (input.down('attack') || this.fireCd < -0.6)))) {
       const plan = planReload(w.cls, mag - clip, mag, reloadSeconds(w, st.reloadSpeed), w.loads);
       this.loading = { plan, t: 0, home: 0, from: clip };
+      if (w.cls === 'crank' && this.works) {
+        const { turn, spin } = this.works;
+        this.loading.hang = [turn, Math.ceil((turn + spin * 2) / WIND - 1e-6) * WIND];
+        this.works.spin = 0;
+      }
       this.vm.reload(plan);
       bus.emit('sfx', { name: 'reload_open' });
     }
@@ -1157,7 +1164,7 @@ export class Combat implements System {
     if (works) {
       // the crank gun is heard to wind up and to run down, by as much as it has to
       if (w.cls === 'crank' && works.on !== this.wound) {
-        const still = works.on ? 1 - this.spun : works.spin;
+        const still = works.on ? 1 - this.spun : this.spun;
         if (still > 0.25) bus.emit('sfx', { name: works.on ? 'crank_up' : 'crank_down', vol: 0.4 + 0.6 * still });
         this.wound = works.on;
       }

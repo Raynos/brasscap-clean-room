@@ -6,7 +6,7 @@ import { DRAW, DRAW_FIRE, DRAW_SECONDS, Climb, drawPose, planReload, reloadLengt
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const DEG = 180 / Math.PI;
-const GUNS = ['rev_schofield', 'lever_express', 'coach_messenger', 'buffalo_creedmoor'];
+const GUNS = ['rev_schofield', 'lever_express', 'coach_messenger', 'buffalo_creedmoor', 'crank_paymaster', 'coach_hopper', 'rev_watchmaker'];
 
 describe('the draw, by its keys', () => {
   it('has the grip by frame 8, comes 25 cm straight up the pouch, goes 4.2 degrees high and settles at 550 ms', () => {
