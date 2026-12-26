@@ -1292,7 +1292,7 @@ export class Combat implements System {
         if (r.damage > 0) {
           hits++;
           head ||= h.head;
-          if (g.mobs.damage(h.mob, r.damage, { crit: r.crit, stagger: special?.stagger ?? w.stagger, staggerMult: special ? 1.6 : 1, dir: dir.clone(), point: h.point.clone(), kind: 'bullet', head: h.head, flat: special?.slug, push: shoved.has(h.mob) ? 0 : (special?.push ?? push) })) kills++;
+          if (g.mobs.damage(h.mob, r.damage, { crit: r.crit, stagger: special?.stagger ?? w.stagger, staggerMult: special ? 1.6 : 1, dir: dir.clone(), point: h.point.clone(), kind: 'bullet', head: h.head, flat: special?.slug, stream: !!w.auto, push: shoved.has(h.mob) ? 0 : (special?.push ?? push) })) kills++;
           shoved.add(h.mob);
         }
         if (pierce-- <= 0) {

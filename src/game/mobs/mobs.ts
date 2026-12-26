@@ -885,7 +885,7 @@ export class Mobs implements System, MobHost {
    * Land a blow. `stagger` is the weapon's shove (0..1), `dir` the direction it
    * travels. Does the numbers, the sparks, the loot. Returns true on a kill.
    */
-  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean; finish?: boolean; blunt?: boolean }): boolean {
+  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean; finish?: boolean; blunt?: boolean; stream?: boolean }): boolean {
     if (m.dead) return false;
     const g = this.game;
     const point = o.point ?? m.center(_c);
@@ -920,7 +920,7 @@ export class Mobs implements System, MobHost {
     this.alert(m, 14);
     this.focus = m;
     this.focusT = 6;
-    g.hud.number(this.aboveHead(m), String(amount), o.crit ? 'crit' : '', true);
+    g.hud.number(this.aboveHead(m), String(amount), o.crit ? 'crit' : '', true, o.stream ? m : undefined);
     _n.copy(o.dir).multiplyScalar(-1);
     if (shut) {
       // (it is his plate that took it: sparks off the iron, and it rings)

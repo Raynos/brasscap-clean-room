@@ -84,3 +84,27 @@ export function clampLabel(x: number, w: number, sw: number, pad = 6): number {
   if (sw - 2 * pad < w) return x;
   return Math.max(pad + w / 2, Math.min(sw - pad - w / 2, x));
 }
+
+/** A stream's blows on one foe, told as one number that counts up. */
+export interface Tally {
+  of: object;
+  sum: number;
+  /** One of them was a critical: the number is gold from then on. */
+  gold: boolean;
+}
+
+/** A foe the stream has left this long gets a new number when it comes back (s). */
+export const TALLY_GAP = 0.6;
+
+/**
+ * The live number a stream's next blow on `of` belongs to, with the blow added;
+ * none if it needs a number of its own. Eight a second, each with its own, lay
+ * over each other above one man's head ("26" and "25" read "225").
+ */
+export function countUp<N extends { live: boolean; t: number; tally?: Tally }>(nums: readonly N[], of: object, amount: number, gold: boolean): N | null {
+  const n = nums.find((x) => x.live && x.tally?.of === of && x.t < TALLY_GAP);
+  if (!n) return null;
+  n.tally!.sum += amount;
+  n.tally!.gold ||= gold;
+  return n;
+}

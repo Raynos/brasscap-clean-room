@@ -8,7 +8,7 @@ import { getSkill } from '../game/data/skills';
 import { Messages, TOAST_HOLD, type Banner } from './messages-logic';
 import { clearDamage, fightBand } from './fight-labels';
 import { GunGuide, LegTurn, openingTurn, pointing } from './gun-guide';
-import { clampLabel, placeNumber } from './spread-logic';
+import { clampLabel, countUp, placeNumber, type Tally } from './spread-logic';
 import { input, type Action } from '../input';
 import type { Game } from '../game/game';
 import { icon } from './icons';
@@ -120,6 +120,8 @@ interface Num {
   oy: number;
   w: number;
   h: number;
+  /** A stream's number: what it has counted up to, and on whom. */
+  tally?: Tally;
   /** Where it was last drawn (its centre). */
   sx: number;
   sy: number;
@@ -585,8 +587,19 @@ export class Hud {
     else if (m.ended !== 'fade') this.clearFeed();
   }
 
-  /** A number that pops out of the world at `pos`. */
-  number(pos: THREE.Vector3, text: string, kind: '' | 'crit' | 'hurt' | 'heal' | 'xp' | 'miss' = '', follow = false): void {
+  /** A number that pops out of the world at `pos`. `of`: the foe a stream of shots is on; his number counts up. */
+  number(pos: THREE.Vector3, text: string, kind: '' | 'crit' | 'hurt' | 'heal' | 'xp' | 'miss' = '', follow = false, of?: object): void {
+    const on = of && countUp(this.nums, of, Number(text), kind === 'crit');
+    if (on) {
+      // (it stays where it was put and beats once: started over, it would hop about his head)
+      on.big = on.tally!.gold;
+      on.life = on.big ? 1.15 : 0.85;
+      on.t = 0.08 * on.life;
+      on.el.className = on.big ? 'crit' : '';
+      on.el.textContent = String(on.tally!.sum);
+      on.w = Math.max(on.w, on.el.offsetWidth * (on.big ? 1.5 : 1.2) + 4);
+      return;
+    }
     let n = this.nums.find((x) => !x.live);
     if (!n) {
       if (this.nums.length >= 28) return;
@@ -600,7 +613,9 @@ export class Hud {
     n.life = kind === 'crit' ? 1.15 : 0.85;
     n.pos.copy(pos);
     n.anchor = follow ? pos : undefined;
-    n.vy = -(120 + Math.random() * 50);
+    n.tally = of && { of, sum: Number(text), gold: kind === 'crit' };
+    // (a counting number hangs by the foe while the stream is on him)
+    n.vy = of ? -36 : -(120 + Math.random() * 50);
     if (kind === 'xp') {
       // the kill's pay rises straight up off the body, slower than a blow's number
       n.life = 1.3;
@@ -617,7 +632,8 @@ export class Hud {
     // on a fan about its point, and drifts on away from it (spread-logic.ts).
     const cam = this.game?.gfx.camera;
     const maxScale = n.big ? 1.5 : 1.2;
-    n.w = n.el.offsetWidth * maxScale + 4;
+    // (a counting number is given room for the digit it will grow)
+    n.w = n.el.offsetWidth * maxScale * (of ? 1.5 : 1) + 4;
     n.h = n.el.offsetHeight * maxScale + 4;
     n.ox = 0;
     n.oy = 0;
@@ -638,7 +654,7 @@ export class Hud {
       n.sy = at.y;
     }
     // (it drifts on the way it was put: out from the point, a little)
-    n.vx = kind === 'xp' ? 0 : Math.sign(n.ox || Math.random() - 0.5) * (14 + Math.random() * 22);
+    n.vx = kind === 'xp' || of ? 0 : Math.sign(n.ox || Math.random() - 0.5) * (14 + Math.random() * 22);
   }
 
   /** Flash an arc toward where the hurt came from (angle relative to view, radians, 0 = ahead). */
