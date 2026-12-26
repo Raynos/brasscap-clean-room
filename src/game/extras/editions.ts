@@ -31,7 +31,7 @@ export const BUGLE: readonly Edition[] = [
     left: 'The deputy brought the train home.', right: 'Work shirts are out on the line again.' },
 ];
 
-export const cutUrl = (edition: Edition): string => '/bugle/news-' + edition.cut + '.png';
+export const cutUrl = (edition: Edition): string => import.meta.env.BASE_URL + 'bugle/news-' + edition.cut + '.png';
 
 export function due(save: Pick<SaveData, 'quests'>, e: Edition): boolean {
   const q = save.quests[e.after];

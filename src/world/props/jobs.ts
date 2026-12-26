@@ -158,7 +158,7 @@ export async function loadCuts(): Promise<boolean> {
   if (ink) return true;
   const image = new Image();
   image.fetchPriority = 'low';
-  image.src = '/cuts.webp';
+  image.src = import.meta.env.BASE_URL + 'cuts.webp';
   try {
     await image.decode();
   } catch {
