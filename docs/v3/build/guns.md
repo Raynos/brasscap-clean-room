@@ -90,13 +90,20 @@ Crowe, 25 in 100) feeds itself eight shells from a box on top.
 
 | | Near | With all fittings | Far |
 |---|---:|---:|---:|
-| Crank guns | 2,208-2,312 | 2,376-2,480 | 194 |
+| Crank guns | 2,208-2,312 | 2,376-2,480 | 198 |
 | Hopper Gun | 1,548 | 1,852 | 192 |
 
 One draw each, as the others. The largest is 65,036 bytes of vertices and
 indices. No new download but one cell of `items.webp` (3.7 kB). A shot is over
-before the third after it: a whole drum into a crowd holds at most 8 of the
-engine's 24 voices. A rifle's shot at that rate would fill them.
+before the third after it: a whole drum holds at most 8 of the engine's 24
+voices, and 10 with six men shooting back. A rifle's shot at that rate would
+fill them. Six seconds of it into those six men (26 December, M-series Mac,
+phone screen, 60 a second): script 3.4 ms a frame against 3.5 with the trigger
+let go, and no frame lost.
+
+What an automatic does to one foe is told in one number that counts up
+(`countUp` in `src/ui/spread-logic.ts`). Eight a second, each with its own,
+lay over each other above his head.
 
 ### Its limits
 
