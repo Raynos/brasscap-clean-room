@@ -18,12 +18,28 @@ export interface Rec {
 
 const mech = (S: Fx, t: number, f: number, amp: number) => S.nz({ t, ft: 'bandpass', f, q: 1.4, a: 0.0003, d: 0.012, amp });
 
+/** The barrel that fired rings: thin, brass-collared, and each of the six a little off its neighbour (audiobridge.ts sets the pitch). */
+export function ring(S: Fx): void {
+  S.metal({ t: 0.004, f: 1720, r: [1, 1.83, 2.9], amp: 0.075, d: 0.1 });
+  mech(S, 0.05, 2700, 0.2);
+}
+/** And after each ball of the clockwork pair, the escapement lets the next one through. */
+export function ticktock(S: Fx): void {
+  for (const [t, f] of [[0.055, 3900], [0.085, 3100]] as const) {
+    mech(S, t, f, 0.26);
+    S.metal({ t, f: f * 0.7, r: [1, 1.5], amp: 0.03, d: 0.03 });
+  }
+}
+
 /** Each `amp` is set by `measure.py levels`: as loud as the code-made sound it stands in for, a little over it on a phone. */
 export const REC: Partial<Record<SfxName, Rec>> = {
   shot_revolver: { clip: 'revolver', amp: 0.45, low: [150, 50, 0.16, 0.65] },
   shot_lever: { clip: 'rifle', amp: 0.7, low: [130, 45, 0.18, 0.7] },
   shot_coachgun: { clip: 'shotgun', amp: 1.1, low: [110, 34, 0.3, 0.9] },
   shot_buffalo: { clip: 'buffalo', amp: 1.2, low: [100, 26, 0.5, 1] },
+  // (the first sixth of a second of a pistol, played high: the bark of it and none of the roll, or a drum of them is one long roar)
+  shot_crank: { clip: 'revolver', rate: 1.24, d: 0.2, out: 0.11, amp: 0.4, low: [175, 62, 0.075, 0.6], also: ring },
+  shot_watch: { clip: 'revolver', rate: 1.1, d: 0.42, out: 0.24, amp: 0.42, low: [158, 54, 0.12, 0.6], also: ticktock },
   lever_cycle: { clip: 'lever', amp: 0.35 },
   shell_drop: { clip: 'cartridge', amp: 1.1 },
   ricochet: { clip: 'ricochet', amp: 0.9 },

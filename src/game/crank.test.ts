@@ -124,6 +124,21 @@ describe('the crank gun in the hand', () => {
     expect(c().works.turn - was).toBeCloseTo(4, 1);
   });
 
+  it('is heard to wind up and to run down, once each, and each round has the gun\'s own shot', () => {
+    hold('crank_paymaster');
+    const n = held(1.2).length;
+    a.run(1);
+    const works = sounds.filter((x) => /^(crank_|shot_)/.test(x));
+    expect(works[0]).toBe('crank_up');
+    expect(works.at(-1)).toBe('crank_down');
+    expect(works.slice(1, -1)).toEqual(Array(n).fill('shot_crank'));
+    sounds = [];
+    hold('rev_watchmaker');
+    held(0.6);
+    expect(sounds).toContain('shot_watch');
+    expect(sounds.filter((x) => /^crank_|shot_rev/.test(x))).toEqual([]);
+  });
+
   it('opens as it runs and closes when it rests, and climbs no more than a hand can hold', () => {
     hold('crank_paymaster');
     const seen: number[] = [];

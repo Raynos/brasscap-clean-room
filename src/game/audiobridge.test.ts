@@ -8,8 +8,8 @@ import { ENEMIES } from './data/enemies';
 import type { WeaponClass } from './defs';
 
 const SFX = new Set<string>(SFX_NAMES);
-const CLASSES: WeaponClass[] = ['knife', 'sabre', 'pick', 'maul', 'hatchet', 'revolvers', 'lever', 'coachgun', 'buffalo', 'dynamite', 'lariat'];
-const GUNS: WeaponClass[] = ['revolvers', 'lever', 'coachgun', 'buffalo'];
+const CLASSES: WeaponClass[] = ['knife', 'sabre', 'pick', 'maul', 'hatchet', 'revolvers', 'lever', 'coachgun', 'buffalo', 'crank', 'dynamite', 'lariat'];
+const GUNS: WeaponClass[] = ['revolvers', 'lever', 'coachgun', 'buffalo', 'crank'];
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const f of readdirSync(dir)) {
@@ -86,6 +86,15 @@ describe('cue resolution', () => {
     expect(resolveCue('enemy_shot', 'buffalo')!.name).toBe('shot_buffalo');
     expect(resolveCue('shot_revolvers')!.name).toBe('shot_revolver');
     expect(resolveCue('shot_lever')!.name).toBe('shot_lever');
+  });
+
+  it('a drum changed is heard as a drum, and no other gun with it', () => {
+    const beats = ['reload_open', 'drum_off', 'load_round', 'drum_wind', 'reload_done'].map((c) => resolveCue(c, 'crank')!.name);
+    expect(beats).toEqual(['drum_catch', 'drum_off', 'drum_seat', 'drum_wind', 'drum_catch']);
+    expect(resolveCue('shot_crank', 'crank')!.name).toBe('shot_crank');
+    for (const cls of ['revolvers', 'lever', 'coachgun', 'buffalo', null] as const) {
+      for (const c of ['reload_open', 'load_round', 'reload_done']) expect(resolveCue(c, cls)!.name, `${c} ${cls}`).not.toMatch(/drum|crank/);
+    }
   });
 
   it('passes real sound names through and ignores unknown cues', () => {

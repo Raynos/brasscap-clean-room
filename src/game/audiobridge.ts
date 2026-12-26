@@ -78,12 +78,21 @@ export const CUES: Record<string, CueEntry> = {
   error: 'ui_error',
 };
 
-const GUN_SOUND: Partial<Record<WeaponClass, 'revolver' | 'lever' | 'coachgun' | 'buffalo'>> = {
+const GUN_SOUND: Partial<Record<WeaponClass, 'revolver' | 'lever' | 'coachgun' | 'buffalo' | 'crank'>> = {
   revolvers: 'revolver',
   lever: 'lever',
   coachgun: 'coachgun',
   buffalo: 'buffalo',
+  crank: 'crank',
 };
+/** The crank gun's reload is a drum changed, not rounds fed: what each of the common cues is with it in the hands. */
+const DRUM: Record<string, CueSpec> = {
+  reload_open: { name: 'drum_catch' },
+  load_round: { name: 'drum_seat' },
+  reload_done: { name: 'drum_catch', pitch: 1.3, vol: 0.5 },
+};
+/** Its six barrels, no two quite alike: a run of them turns over like the wheel it is, where one note would be a machine's. */
+const BARRELS = [1, 1.06, 0.97, 1.03, 0.94, 1.045];
 
 /** Cue names nothing maps; filled as they are met (tests read it). */
 export const missingCues = new Set<string>();
@@ -101,6 +110,7 @@ function pickEntry(e: CueEntry): Resolved {
  */
 export function resolveCue(cue: string, weapon?: WeaponClass | null): Resolved | null {
   const gun = weapon ? GUN_SOUND[weapon] : undefined;
+  if (gun === 'crank' && DRUM[cue]) return pickEntry(DRUM[cue]);
   switch (cue) {
     case 'reload':
       return { name: `reload_${gun ?? 'revolver'}`, vol: 1, pitch: 1 };
@@ -304,6 +314,8 @@ export class AudioBridge implements System {
   private readonly rider: TrainSound = { loco: { x: 0, y: 0, z: 0 }, car: { x: 0, y: 0, z: 0 }, speed: 0, riding: false, bore: 0, hid: 0, open: 1, rail: 99, trucks: 8 };
   private railPts: [number, number, number][] | null = null;
   private hooves = 0;
+  /** Which of the crank gun's barrels is next. */
+  private barrel = 0;
   /** Seconds left of the main theme over the ending, and how the last quest stood when last looked at. */
   private ending = 0;
   private lastQuest: string | null = null;
@@ -388,11 +400,13 @@ export class AudioBridge implements System {
     if (NOT_HERE[this.scene.id]?.has(name)) return;
     if (LOUD.test(name)) this.sinceShot = 0;
     let weapon: WeaponClass | null | undefined;
-    if (name === 'reload' || name === 'reload_done') weapon = g.combat?.current?.cls;
+    const held = g.combat?.current?.cls;
+    if (name === 'reload' || name === 'reload_done' || (held === 'crank' && name in DRUM)) weapon = held;
     else if (name === 'enemy_shot' && pos) weapon = this.shooterWeapon(pos);
     const r = resolveCue(name, weapon);
     if (!r) return;
     if (name === 'explosion' && pos && this.dist(pos) > 90) r.name = 'explosion_far';
+    if (name === 'shot_crank') r.pitch *= BARRELS[this.barrel++ % BARRELS.length]!;
     if (name === 'death' && !pos) r.pitch *= OWN_CRY[Number(g.state.getFlag('drifter') ?? 0)] ?? 1;
     // the bullet / blade landed: tin men clang instead of thud
     const tin = nowSec() - this.lastHit.at < 0.1 && this.lastHit.armored;

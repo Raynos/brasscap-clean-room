@@ -192,6 +192,9 @@ export class Combat implements System {
   /** The works of the gun in hand, if it goes on by itself, whose they are, and whether the feet are slowed for it. */
   private works: AutoFire | null = null;
   private worksOf = '';
+  /** Was it firing, and how fast was it turning, a frame ago? */
+  private wound = false;
+  private spun = 0;
   private slowed = false;
   /** Feet planted: seconds left. */
   private digT = 0;
@@ -334,6 +337,8 @@ export class Combat implements System {
     this.works?.stop();
     this.digT = 0;
     this.vm.swing = 0;
+    this.wound = false;
+    this.spun = 0;
     if (this.slowed) this.game.player.moveScale = 1;
     this.slowed = false;
   }
@@ -1150,6 +1155,13 @@ export class Combat implements System {
       this.shoot(w, spread, 1, true);
     } else if (want && clip <= 0 && !this.loading && input.pressed('attack')) bus.emit('sfx', { name: 'dry_fire' });
     if (works) {
+      // the crank gun is heard to wind up and to run down, by as much as it has to
+      if (w.cls === 'crank' && works.on !== this.wound) {
+        const still = works.on ? 1 - this.spun : works.spin;
+        if (still > 0.25) bus.emit('sfx', { name: works.on ? 'crank_up' : 'crank_down', vol: 0.4 + 0.6 * still });
+        this.wound = works.on;
+      }
+      this.spun = works.spin;
       this.vm.turn(works.turn);
       this.held?.action?.turn(works.turn);
       // the weight of it going round is walked slower with; planted feet hardly at all
@@ -1294,7 +1306,8 @@ export class Combat implements System {
     if (hits) g.hud.hitMarker(kills > 0);
     const hold = gunHold({ cls: w.cls, hits, head, kill: kills > 0 });
     if (hold) g.hitstop(hold);
-    bus.emit('sfx', { name: `shot_${w.cls}` });
+    // (the clockwork pair goes off too fast for a pistol's long tail: its own is cut, and ticks)
+    bus.emit('sfx', { name: `shot_${w.auto && w.cls === 'revolvers' ? 'watch' : w.cls}` });
     if (hits) bus.emit('sfx', { name: head ? 'hit_head' : 'hit_bullet' });
     if (kills) bus.emit('sfx', { name: 'kill_shot' });
     if (kick) {

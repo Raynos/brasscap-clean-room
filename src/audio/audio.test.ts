@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { audioErrors } from './core';
 import { Engine, LoopProxy } from './engine';
 import { STING_IDS } from './stings';
-import { LOOP_NAMES, MUSIC_STATES, SFX_NAMES, type TrainSound } from './types';
+import { LOOP_NAMES, MUSIC_STATES, SFX_NAMES, type SfxName, type TrainSound } from './types';
 
 let liveConnected = 0;
 
@@ -291,6 +291,35 @@ describe('audio engine', () => {
     expect(eng.stats()).toMatchObject({ voices: 0, loops: 0, music: 0 });
     // Everything short-lived has been disconnected again.
     expect(liveConnected).toBe(baseline);
+  });
+
+  it('a whole drum let go into a crowd leaves most of the voices to everyone else', () => {
+    // the shots of a gun that goes on by itself, each with its ball landing, and what was sounding at the most
+    const most = (shot: SfxName, rpm: number, n: number): number => {
+      const ctx = new MockCtx();
+      const eng = new Engine(ctx as unknown as AudioContext);
+      eng.setListener({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 });
+      run(ctx, eng, 0.1);
+      const rest = liveConnected;
+      let top = 0;
+      for (let i = 0; i < n; i++) {
+        eng.play(shot);
+        eng.play('impact_flesh', { delay: 0.06 });
+        for (let t = 0; t < 60 / rpm; t += 1 / 60) {
+          run(ctx, eng, 1 / 60);
+          top = Math.max(top, eng.stats().voices);
+        }
+      }
+      run(ctx, eng, 4);
+      expect(eng.stats().voices, shot).toBe(0);
+      expect(liveConnected, shot).toBe(rest);
+      return top;
+    };
+    expect(most('shot_crank', 500, 48)).toBeLessThanOrEqual(8);
+    expect(most('shot_watch', 380, 12)).toBeLessThanOrEqual(8);
+    // (the pistol's and the rifle's own shot at that rate fills the engine: why they have a shorter one)
+    expect(most('shot_lever', 500, 48)).toBeGreaterThan(16);
+    expect(audioErrors).toEqual([]);
   });
 
   it('says small talk one at a time, within earshot, never over a line of the story, and stops for one', () => {

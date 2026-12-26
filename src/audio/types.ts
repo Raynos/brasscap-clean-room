@@ -9,6 +9,8 @@ export const SFX_NAMES = [
   'shot_revolver', 'shot_lever', 'shot_coachgun', 'shot_buffalo',
   'dry_fire', 'hammer_cock', 'lever_cycle',
   'reload_revolver', 'reload_lever', 'reload_coachgun', 'reload_buffalo',
+  // the guns that go on by themselves: the crank gun's works and its drum, and the clockwork pair
+  'shot_crank', 'crank_up', 'crank_down', 'drum_catch', 'drum_off', 'drum_seat', 'drum_wind', 'reload_crank', 'gavel', 'shot_watch',
   'shell_drop', 'bullet_whiz', 'ricochet',
   'impact_flesh', 'impact_tin', 'impact_rock', 'impact_wood',
   // melee

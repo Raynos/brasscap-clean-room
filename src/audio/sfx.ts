@@ -1,7 +1,7 @@
 // One-shot sound recipes. Each recipe writes into `S.out`; frequencies given
 // to the composite helpers are scaled by the per-play pitch automatically.
 import { Fx } from './core';
-import { REC, recorded } from './recorded';
+import { REC, recorded, ring, ticktock } from './recorded';
 import type { SfxName } from './types';
 import {
   brass, churchBell, cymbalCrash, heart, mtof, piano, pluck, strum, timpani, timpRoll, tom, tubular, whistle, choir,
@@ -294,6 +294,31 @@ function rollingEchoes(S: Fx, times: readonly number[], amp: number, f: number, 
 
 // ---------------------------------------------------------------- recipes
 
+/** One tooth of the crank gun's ratchet going by under its pawl. */
+function pawl(S: Fx, t: number, amp: number, k = 1): void {
+  click(S, t, 2700 * k, amp, 0.008);
+  S.metal({ t, f: 1500 * k, r: [1, 2.35], amp: amp * 0.16, d: 0.035 });
+}
+/** Brass going round on its bearing, from one speed to another: what is heard of the works when they are not firing. */
+function whirr(S: Fx, d: number, f0: number, f1: number, amp: number, rise: boolean): void {
+  const g = S.env(0, rise ? d * 0.8 : 0.02, amp, rise ? 0.09 : d);
+  const o = S.osc('triangle', f0 * S.p, 0, d + 0.12);
+  const o2 = S.osc('sawtooth', f0 * 2.02 * S.p, 0, d + 0.12);
+  for (const [x, k] of [[o, 1], [o2, 2.02]] as const) {
+    x.frequency.setValueAtTime(f0 * k * S.p, S.at(0));
+    x.frequency.exponentialRampToValueAtTime(f1 * k * S.p, S.at(d));
+  }
+  const lp = S.filter('lowpass', 1700, 0.8);
+  S.con(o, S.gain(0.5), lp);
+  S.con(o2, S.gain(0.22), lp);
+  S.con(lp, g, S.out);
+}
+/** The drum's own voice: a thin round tin with the rounds shifting in it (`full`), or without. */
+function drum(S: Fx, t: number, amp: number, full: boolean): void {
+  S.metal({ t, f: S.r(610, 660), r: [1, 1.62, 2.41, 3.3], amp: amp * 0.32, d: full ? 0.1 : 0.24 });
+  if (full) for (let i = 0; i < 5; i++) S.metal({ t: t + 0.012 + i * S.r(0.012, 0.022), f: S.r(3300, 4700), r: [1, 1.5], amp: amp * 0.05, d: 0.05 });
+}
+
 /** G, B flat and E flat: her three pipes, in the key of the main theme, which plays while she blows. */
 const WHISTLE = [392, 466, 622] as const;
 /** The train's own tune, on its top pipe: C, E flat, F, G, and under each two more of C minor, the key of the main theme. */
@@ -337,6 +362,70 @@ const R: Record<SfxName, Recipe> = {
     gun(S, { click: 1.0, th: [150, 27, 0.42, 1.3], crack: [5200, 0.06, 1.1], boom: [720, 0.85, 1.15], tail: [3.4, 0.6], drive: 5 });
     S.tone({ f: 48, f1: 24, sw: 0.8, a: 0.003, d: 1.1, amp: 0.6 });
     S.nz({ t: 0.3, k: 'brown', ft: 'lowpass', f: 300, a: 0.4, d: 2.5, amp: 0.3 });
+  },
+  // (eight or nine of these a second: each is over before the third after it, and what is left of the air is the canyon's)
+  shot_crank: (S) => {
+    gun(S, { click: 0.6, th: [188, 64, 0.075, 0.9], crack: [3400, 0.05, 0.85], boom: [1250, 0.11, 0.62], tail: [0.2, 0.14], drive: 2.6 });
+    ring(S);
+  },
+  crank_up: (S) => {
+    whirr(S, 0.33, 70, 255, 0.16, true);
+    // (the teeth come quicker as it does)
+    for (const [i, t] of [0, 0.095, 0.17, 0.232, 0.285, 0.33].entries()) pawl(S, t, 0.16 + i * 0.02, 0.9 + i * 0.03);
+  },
+  crank_down: (S) => {
+    whirr(S, 0.62, 250, 58, 0.15, false);
+    for (const [i, t] of [0.03, 0.09, 0.16, 0.245, 0.35, 0.485, 0.66].entries()) pawl(S, t, 0.2 - i * 0.016, 1.05 - i * 0.03);
+    thud(S, 0.67, 240, 150, 0.05, 0.12);
+  },
+  drum_catch: (S) => {
+    click(S, 0, 2100, 0.42);
+    S.metal({ f: 1950, r: [1, 1.7, 2.6], amp: 0.09, d: 0.09 });
+    S.tone({ t: 0.012, f: 880, f1: 1240, sw: 0.05, d: 0.07, amp: 0.035 });
+    click(S, 0.055, 3100, 0.22);
+  },
+  // the empty one: off its post with a scrape, and it rings, having nothing in it
+  drum_off: (S) => {
+    S.nz({ ft: 'bandpass', f: 1500, f1: 2500, q: 2.2, a: 0.05, d: 0.09, amp: 0.2 });
+    click(S, 0.1, 1700, 0.3);
+    drum(S, 0.1, 0.5, false);
+  },
+  // the full one: weight first, then the catch, then the rounds settling
+  drum_seat: (S) => {
+    S.nz({ ft: 'bandpass', f: 2300, f1: 1400, q: 2, a: 0.02, d: 0.04, amp: 0.12 });
+    thud(S, 0.045, 260, 110, 0.1, 0.55);
+    body(S, 640, 0.05, 0.5, 0.045);
+    drum(S, 0.045, 0.6, true);
+    click(S, 0.13, 2300, 0.5);
+    S.metal({ t: 0.13, f: 1650, r: [1, 2.2, 3.1], amp: 0.1, d: 0.12 });
+  },
+  // a turn to bring the first round up: four barrels' worth of teeth, and the last one stops
+  drum_wind: (S) => {
+    whirr(S, 0.36, 90, 150, 0.08, true);
+    for (const [i, t] of [0.02, 0.12, 0.21, 0.31].entries()) pawl(S, t, 0.3 + i * 0.05, 0.86 + i * 0.05);
+    click(S, 0.36, 1500, 0.35);
+    thud(S, 0.36, 300, 170, 0.05, 0.2);
+  },
+  // all of it at once, for whoever is heard doing it and not seen
+  reload_crank: (S) => {
+    click(S, 0, 2100, 0.4);
+    S.metal({ f: 1950, r: [1, 1.7, 2.6], amp: 0.09, d: 0.09 });
+    drum(S, 0.3, 0.5, false);
+    thud(S, 1.1, 260, 110, 0.1, 0.5);
+    drum(S, 1.1, 0.6, true);
+    click(S, 1.19, 2300, 0.5);
+    for (const [i, t] of [1.6, 1.7, 1.79, 1.89].entries()) pawl(S, t, 0.3 + i * 0.05, 0.86 + i * 0.05);
+  },
+  // a mallet on a block, in a court with a high ceiling: over the guns, so short and hard
+  gavel: (S) => {
+    S.tone({ type: 'triangle', f: 940, f1: 860, sw: 0.02, a: 0.0006, d: 0.075, amp: 0.55 });
+    S.tone({ f: 2210, a: 0.0006, d: 0.035, amp: 0.22 });
+    body(S, 1050, 0.04, 0.9);
+    thud(S, 0, 330, 170, 0.09, 0.4);
+  },
+  shot_watch: (S) => {
+    gun(S, { click: 0.65, th: [205, 60, 0.11, 0.95], crack: [3200, 0.07, 0.85], boom: [1150, 0.2, 0.7], tail: [0.35, 0.22], drive: 2.5 });
+    ticktock(S);
   },
   dry_fire: (S) => {
     click(S, 0, 3200, 0.5, 0.01);
@@ -1397,6 +1486,11 @@ const META: Partial<Record<SfxName, Meta>> = {
   shot_lever: { ...GUN, send: 0.65 },
   shot_coachgun: { ...GUN, send: 0.7, duck: 0.35 },
   shot_buffalo: { ...GUN, prio: 10, send: 0.85, duck: 0.45, ref: 16 },
+  // (a stream: it holds the tune down gently and steadily, and does not make it duck nine times a second)
+  shot_crank: { ...GUN, send: 0.5, duck: 0.14, vol: 0.85 }, shot_watch: { ...GUN, send: 0.55, duck: 0.2 },
+  crank_up: { ...MECH, prio: 7, range: 40, vol: 0.9 }, crank_down: { ...MECH, prio: 7, range: 40, vol: 0.9 },
+  drum_catch: MECH, drum_off: MECH, drum_seat: { ...MECH, prio: 7 }, drum_wind: MECH, reload_crank: MECH,
+  gavel: { prio: 9, range: 120, ref: 8, send: 0.6, pv: 0.01, loose: 0.2 },
   dry_fire: MECH, hammer_cock: MECH, lever_cycle: MECH,
   reload_revolver: MECH, reload_lever: MECH, reload_coachgun: MECH, reload_buffalo: MECH,
   shell_drop: { ...MECH, prio: 3, pv: 0.1, vol: 0.6 },
