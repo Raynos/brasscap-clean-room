@@ -7,7 +7,7 @@ import { buildArm } from './arms';
 import { planReload, reloadLength } from './hands-logic';
 import { Viewmodel } from './viewmodel';
 
-const guns = ['revolvers', 'lever', 'coachgun', 'buffalo'] as const;
+const guns = ['revolvers', 'lever', 'coachgun', 'buffalo', 'crank'] as const;
 let file: FolkFile;
 beforeAll(async () => {
   const b = readFileSync('public/people/drifter-h.bin');
@@ -47,7 +47,7 @@ describe('the hands at the eye', () => {
         let tris = 0, arms = 0, draws = 0;
         vm.root.traverseVisible(node => {
           if (!(node instanceof THREE.Mesh)) return;
-          if (!['grip', 'support', 'feed', 'sleeve'].includes(node.name)) return;
+          if (!['grip', 'support', 'crank', 'feed', 'sleeve'].includes(node.name)) return;
           draws++;
           if (node.name !== 'sleeve') arms++;
           if (node.name === 'feed') fed.add(node);
@@ -66,12 +66,13 @@ describe('the hands at the eye', () => {
         inspect();
         vm.fire(1.17, !!ads);
         for (let i = 0; i < 22; i++) {
+          if (cls === 'crank') vm.turn(i * 0.4);
           vm.update(1 / 60, { ...opts, ads });
           inspect();
         }
       }
-      const n = cls === 'revolvers' ? 12 : cls === 'coachgun' ? 2 : cls === 'lever' ? 10 : 1;
-      const plan = planReload(cls, n, n, 2.4);
+      const n = cls === 'revolvers' ? 12 : cls === 'coachgun' ? 2 : cls === 'lever' ? 10 : cls === 'crank' ? 48 : 1;
+      const plan = planReload(cls, n, n, 2.4, cls === 'crank' ? n : undefined);
       vm.reload(plan);
       for (let t = 0; t < reloadLength(plan) + 0.1; t += 1 / 60) {
         vm.update(1 / 60, opts);

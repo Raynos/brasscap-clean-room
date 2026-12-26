@@ -27,7 +27,7 @@ import type { Mob } from './mobs/mob';
 import { COMBO_CHAIN, playerHit, reloadSeconds, TRIGGER_REPEAT } from './rules';
 import { Trail } from './vfx';
 import { AutoFire } from './auto-fire';
-import { Climb, DRAW, DRUM_BEATS, planReload, reloadLength, roundsIn, type Reload } from './hands-logic';
+import { Climb, DRAW, DRUM_BEATS, drumPhase, planReload, reloadLength, roundsIn, type DrumTime, type Reload } from './hands-logic';
 import { GunCycle } from './gun-cycle';
 import { Viewmodel } from './viewmodel';
 import { BodyDraw } from './body-draw';
@@ -176,6 +176,7 @@ export class Combat implements System {
   private bloom = 0;
   /** A reload under way: the plan of it, seconds into it, and rounds already home. */
   private loading: { plan: Reload; t: number; home: number; from: number } | null = null;
+  private change: DrumTime = { hand: 0, lift: 0, twist: 0, held: false, crank: 1, wind: 0 };
   private climb = new Climb();
   private adsOn = false;
   private aimNext = false;
@@ -542,6 +543,7 @@ export class Combat implements System {
       if (this.loading) {
         const {t,plan} = this.loading;
         pl.anim.loading.set(t,plan.open,plan.each,reloadLength(plan),plan.close);
+        pl.anim.loading.drum = w.cls === 'crank' ? drumPhase(plan, t, this.change) : null;
       }
       pl.anim.aim = 1;
       pl.anim.aimPitch = cam.pitch;
@@ -1308,7 +1310,7 @@ export class Combat implements System {
       // (a gun that runs has its own way of opening: auto-fire.ts)
       if (!w.auto) this.bloom = Math.min(6, this.bloom + (w.recoil ?? 2) * 0.32);
     }
-    g.player.anim.fire(1);
+    g.player.anim.fire(w.cls === 'crank' ? 0.3 : 1);
   }
 
   // ================================================================ skills

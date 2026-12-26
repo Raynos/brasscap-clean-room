@@ -173,11 +173,12 @@ function skinMaterial(map: THREE.Texture) {
 // the frame until the shot, or oppose it to the thumb for a single round.
 function pose(cls: WeaponClass, hold: Hold, s: number) {
   const pistol = cls === 'revolvers';
+  const plate = cls === 'crank';
   const triggerZ = pistol ? 0.04 : cls === 'lever' ? 0.13 : cls === 'coachgun' ? 0.09 : 0.105;
   const base = (p: THREE.Vector3) => {
     const v = new V(p.x - s * 0.173, p.z - 0.044, 0.841 - p.y);
     if (hold === 'support') return v.set(-v.z, -v.x + 0.014, v.y + 0.044);
-    if (hold === 'feed') return v;
+    if (hold === 'feed') return plate ? v.set(v.y + 0.042, -s * v.x - 0.008, v.z) : v;
     // over the handle of a crank as over a handlebar: knuckles up and ahead, the thumb toward the gun
     if (hold === 'crank') return v.set(FIST[1] - v.y, v.x - s * FIST[0], v.z - FIST[2]);
     if (pistol) return v.set(v.x * 0.81, v.y * 0.8, v.z * 0.8).applyAxisAngle(across, 0.29).add(new V(0, -0.012, -0.012));
@@ -185,8 +186,8 @@ function pose(cls: WeaponClass, hold: Hold, s: number) {
   };
   const wrist = base(new V(0.202 * s, 0.901, 0));
   const elbow = hold === 'support' ? new V(0.405, -0.71, -0.06)
-    : hold === 'feed' ? new V(0.2 * s, -0.34, -0.22)
-    : hold === 'crank' ? new V(0.17, -0.3, -0.36)
+    : hold === 'feed' ? plate ? new V(-0.2, -0.33, -0.3) : new V(0.2 * s, -0.34, -0.22)
+    : hold === 'crank' ? new V(0.13, -0.38, -0.3)
     : new V(s * (pistol ? 0.035 : 0.13), -0.4, -0.34);
   const axis = elbow.sub(wrist);
   const length = axis.length();
@@ -215,6 +216,7 @@ function pose(cls: WeaponClass, hold: Hold, s: number) {
     // articulated fingertips. The cartridge must show through the pinch.
     if (hold === 'feed') {
       const reach = smooth(0.88 - p.y, 0, 0.06);
+      if (plate) return v.lerp(new V(p.z * 0.85, -0.026 - (p.x * s - 0.185) * 0.5, -0.026 + (0.838 - p.y) * 0.3), reach);
       return v.lerp(new V(s * (0.019 + (p.x * s - 0.185) * 0.48),
         -0.05 + p.z * 0.35, -0.018 + (0.838 - p.y) * 0.35), reach);
     }
@@ -245,12 +247,28 @@ function pose(cls: WeaponClass, hold: Hold, s: number) {
 
 // Earlier bodies have no packed skin. Give their gloves separate jointed
 // fingers in the same grip, with the colours of that drifter's clothes.
-function glove(m: MeshBuilder, col: Col, s: number, hold: Hold, z: number, pull: number, wrist: THREE.Vector3) {
+function glove(m: MeshBuilder, col: Col, s: number, hold: Hold, z: number, pull: number, wrist: THREE.Vector3, plate: boolean) {
   const support = hold === 'support', feed = hold === 'feed';
   const joint = (a: Point, b: Point, r: number) => {
     m.rod(a, b, r, r * 0.92, 7, col, 0.06);
     m.blob(...b, r, r, r, 7, 4, shade(col, 1.08), 0.08);
   };
+  if (hold === 'crank' || (feed && plate)) {
+    // round a handle, or under a rim with the thumb over it
+    const heel: Point = plate && feed ? [0.002, -0.03, -0.036] : [0, 0.012, -0.045];
+    m.blob(...heel, 0.038, 0.02, 0.036, 9, 6, col, 0.05);
+    m.rod(heel, wrist.toArray(), 0.036, 0.032, 9, col, 0.05);
+    for (let i = 0; i < 4; i++) {
+      const x = 0.032 - i * 0.021;
+      const at: Point[] = feed ? [[x, -0.024, -0.01], [x, -0.0215, 0.025], [x, -0.0195, 0.05]] : [[x, 0.023, -0.012], [x, 0.013, 0.022], [x, -0.019, 0.012]];
+      joint(at[0]!, at[1]!, 0.0105);
+      joint(at[1]!, at[2]!, 0.0098);
+    }
+    const knuckle: Point = feed ? [0.042, 0.006, 0] : [-0.035, -0.02, -0.018];
+    joint(heel, knuckle, 0.015);
+    joint(knuckle, feed ? [0.022, 0.0285, 0.05] : [-0.028, -0.02, 0.018], 0.0115);
+    return;
+  }
   const palm: Point = support ? [0.032, -0.016, 0] : [s * 0.024, -0.037, z - 0.066];
   m.blob(...palm, 0.025, 0.042, 0.046, 9, 6, col, 0.05);
   m.rod(palm, wrist.toArray(), 0.036, 0.032, 9, col, 0.05);
@@ -361,7 +379,8 @@ function sleeve(coat: Cut | undefined, cloth: Col, length: number, s: number, ho
 // At reading distance the packed hand has only two cross-sections per
 // fingertip. Give its pads enough volume to meet the curved walnut cheek.
 // The rings ride in the same grip frame and take the same strip of skin.
-function closeGrip(m: MeshBuilder, uv: number[], s: number, hold: Hold, shell: boolean) {
+function closeGrip(m: MeshBuilder, uv: number[], s: number, hold: Hold, cls: WeaponClass) {
+  const shell = cls === 'coachgun', plate = cls === 'crank';
   const feed = hold === 'feed';
   const first = m.count;
   const skin = m.color;
@@ -390,6 +409,16 @@ function closeGrip(m: MeshBuilder, uv: number[], s: number, hold: Hold, shell: b
     }
     digit([[-0.018, -0.002, -0.052, 0.014], [-0.032, -0.012, -0.036, 0.0145], [-0.036, -0.021, -0.018, 0.0125],
       [-0.034, -0.0245, 0.002, 0.0115], [-0.03, -0.022, 0.016, 0.0105], [-0.027, -0.018, 0.024, 0.001]], up);
+  } else if (feed && plate) {
+    m.blob(0.002, -0.031, -0.036, 0.037, 0.0165, 0.034, 9, 5, skin, 0.04);
+    m.blob(0.026, -0.024, -0.045, 0.02, 0.018, 0.026, 8, 5, skin, 0.04);
+    for (let i = 0; i < 4; i++) {
+      const x = 0.034 - i * 0.0215, r = 0.0106 - 0.0006 * Math.abs(i - 1), out = [0, 0.006, 0.003, -0.008][i]!;
+      digit([[x * 0.92, -0.026, -0.034, r * 1.25], [x * 0.96, -0.025, -0.008, r * 1.15], [x, -0.0225, 0.02, r * 1.02],
+        [x, -0.021, 0.036 + out, r], [x, -0.0195, 0.05 + out, r * 0.9], [x, -0.017, 0.058 + out, 0.001]], across);
+    }
+    digit([[0.03, -0.024, -0.046, 0.018], [0.04, -0.012, -0.024, 0.0185], [0.042, 0.006, 0, 0.0155],
+      [0.036, 0.021, 0.02, 0.0125], [0.026, 0.0285, 0.041, 0.011], [0.019, 0.0285, 0.058, 0.0095], [0.015, 0.026, 0.066, 0.001]], across);
   } else if (feed) {
     const r = shell ? 0.02 : 0.016;
     // Thumb on the inside, two separated fingertips supporting the
@@ -448,8 +477,8 @@ export function buildArm(file: FolkFile | undefined, cloth: Col, skin: Col, cls:
       uv.length = 0;
       uv.push(...arm.skin.uv);
       soften(m, uv);
-      if (hold === 'feed' || hold === 'crank' || (cls === 'revolvers' && hold === 'grip')) closeGrip(m, uv, s, hold, cls === 'coachgun');
-    } else glove(m, skin, s, hold, hold === 'feed' ? 0.04 : triggerZ, pull, wrist);
+      if (hold === 'feed' || hold === 'crank' || (cls === 'revolvers' && hold === 'grip')) closeGrip(m, uv, s, hold, cls);
+    } else glove(m, skin, s, hold, hold === 'feed' ? 0.04 : triggerZ, pull, wrist, cls === 'crank');
     return m;
   };
   const rest = shape(0);

@@ -1,6 +1,6 @@
 import type { MeshBuilder } from './build';
 import { GUN_NAMES } from '../game/data/wants';
-import { collar, SHAFT, SIGHT } from './crank-gun';
+import { collar, SHAFT, SIGHT } from './crank-parts';
 import { write } from './strokes';
 import type { WeaponClass } from '../game/defs';
 
@@ -11,7 +11,7 @@ const points = {
   lever: [0.034, 0.8, 0.057, 0.017, 0.106],
   coachgun: [0.03, 0.59, 0.05, 0.026, 0.072],
   buffalo: [0.036, 0.975, 0.076, 0.02, 0.087],
-  crank: [SHAFT, SIGHT.z, SIGHT.y, 0.045, 0.1],
+  crank: [SHAFT, SIGHT.z, SIGHT.y, 0.042, 0.1],
 } as const;
 
 type Point = readonly [z: number, y: number, out: number];
@@ -71,10 +71,10 @@ export function addFittings(m: MeshBuilder, cls: WeaponClass, mask: number): voi
       m.rod([SIGHT.x, y, z - 0.007], [SIGHT.x, y, z + 0.007], 0.006, 0.005, 6, 0xffecba, 0.8);
       m.box(SIGHT.x, y - 0.008, z, 0.012, 0.005, 0.015, ebony, 0.6);
     }
-    if (mask & 2) collar(m, 0.456, 0.479, 0.0385, 0.0475, 12, brass, brass);
+    if (mask & 2) collar(m, 0.456, 0.479, 0.0415, 0.0505, 12, brass, brass);
     if (mask & 4) {
-      m.box(0, 0.088, 0.05, 0.026, 0.012, 0.022, steel, 0.85);
-      m.rod([-0.02, 0.097, 0.044], [0.02, 0.097, 0.044], 0.004, 0.004, 6, brass, 0.8);
+      m.box(0, 0.083, 0.143, 0.026, 0.012, 0.022, steel, 0.85);
+      m.rod([-0.02, 0.091, 0.137], [0.02, 0.091, 0.137], 0.004, 0.004, 6, brass, 0.8);
       for (const s of [-1, 1]) m.box(s * (lock + 0.0005), 0.036, 0.13, 0.004, 0.026, 0.034, steel, 0.85);
     }
     return;

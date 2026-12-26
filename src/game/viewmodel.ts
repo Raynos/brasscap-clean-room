@@ -4,12 +4,13 @@ import { disposeTree } from '../render/dispose';
 import { MeshBuilder, type Col } from '../chars/build';
 import { buildWeapon, type WeaponModel } from '../chars/weapons';
 import { makeLit } from '../render/lit';
+import { plateHand, plateMoved } from '../chars/crank-hand';
 import { buildArm } from './arms';
 import type { FolkFile } from '../chars/folk/file';
 import type { Humanoid } from '../chars/humanoid';
 import type { Finish } from '../chars/iron-finish';
 import type { WeaponClass } from './defs';
-import { aimAt, DRAW_FIRE, drawPose, feedPhase, reloadLength, type Reload } from './hands-logic';
+import { aimAt, DRAW_FIRE, drawPose, drumPhase, feedPhase, reloadLength, type DrumTime, type Reload } from './hands-logic';
 
 // ====================================================================== view model
 
@@ -43,7 +44,10 @@ const VM: Record<string, { hip: Pose; ads: Pose }> = {
   lever: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
   coachgun: { hip: pose(0.16, -0.2, -0.56, 0.02, 0.07, -0.06), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
   buffalo: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
+  // (lower than the others: its drum stands up where they have only a sight)
+  crank: { hip: pose(0.18, -0.25, -0.56, 0.02, 0.06, -0.2), ads: pose(0.11, -0.2, -0.52, 0.02, 0.07, -0.2) },
 };
+const FACE = new THREE.Matrix4().makeRotationY(Math.PI);
 
 export class Viewmodel {
   readonly root = new THREE.Group();
@@ -59,6 +63,7 @@ export class Viewmodel {
   private feedL = new THREE.Group();
   private round: THREE.Mesh[] = [];
   private support: THREE.Mesh | null = null;
+  private drum: DrumTime = { hand: 0, lift: 0, twist: 0, held: false, crank: 1, wind: 0 };
   private key: number[] = [];
   private aim: [number, number] = [0, 0];
   private kick = [0, 0];
@@ -130,9 +135,9 @@ export class Viewmodel {
     else {
       // the off hand under the fore-end
       const turn = this.right.children[0]!;
-      const arm = buildArm(this.file, this.sleeve, this.skin, cls, 'support', 1);
+      const arm = buildArm(this.file, this.sleeve, this.skin, cls, cls === 'crank' ? 'crank' : 'support', 1);
       arm.position.copy(this.gunR.support);
-      arm.position.y -= 0.01;
+      if (cls !== 'crank') arm.position.y -= 0.01;
       turn.add(arm);
       this.support = arm;
     }
@@ -141,6 +146,9 @@ export class Viewmodel {
       const turn = new THREE.Group();
       turn.rotation.y = Math.PI;
       turn.add(buildArm(this.file, this.sleeve, this.skin, cls, 'feed', s));
+      g.add(turn);
+      // (what it brings to a crank gun is the gun's own drum)
+      if (cls === 'crank') continue;
       const m = new MeshBuilder();
       const [r, l] = cls === 'coachgun' ? [0.011, 0.055] : cls === 'buffalo' ? [0.008, 0.07] : [0.0065, 0.036];
       m.rod([0, 0.004, 0.034], [0, 0.004, 0.034 + l * 0.7], r, r, 7, cls === 'coachgun' ? 0x9c2f22 : 0xd9a441, 0.9);
@@ -149,7 +157,6 @@ export class Viewmodel {
       round.frustumCulled = false;
       this.round.push(round);
       turn.add(round);
-      g.add(turn);
     }
     this.draw();
   }
@@ -209,6 +216,36 @@ export class Viewmodel {
     this.reloadT = -1;
   }
 
+  /** The off hand of a crank gun: round with the crank, or off it to the drum, away with the old one and back with a fresh one (drumPhase). */
+  private changeDrum(halfH: number): void {
+    const p = this.drum;
+    const gun = this.gunR!;
+    if (this.support) {
+      this.support.position.copy(gun.support);
+      const off = 1 - p.crank;
+      this.support.position.x += off * 0.2;
+      this.support.position.y -= off * 0.5;
+      this.support.position.z -= off * 0.2;
+    }
+    const g = this.feedL;
+    g.visible = p.hand > 0.001;
+    if (!g.visible) return gun.action!.drum(null);
+    // (the hands hang in groups that face the other way: viewmodel `turn`)
+    this.right.updateMatrix();
+    _by.copy(this.right.matrix).multiply(FACE).multiply(plateHand(p.lift, p.twist, _at)).multiply(FACE);
+    _by.decompose(g.position, g.quaternion, _tip);
+    // from the belt and back to it, the plate tipping as the arm swings down
+    const away = 1 - p.hand;
+    g.position.x -= away * 0.16;
+    g.position.y += away * (-halfH * 1.05 - 0.16 - g.position.y);
+    g.position.z += away * 0.1;
+    g.quaternion.multiply(_q.setFromEuler(_tilt.set(-0.5 * away, 0, 0.55 * away)));
+    if (!p.held && !p.twist) return gun.action!.drum(null);
+    // what moves the hand from its place at the seat moves the drum
+    _at.compose(g.position, g.quaternion, _one).premultiply(_by.copy(this.right.matrix).multiply(FACE).invert()).multiply(FACE);
+    gun.action!.drum(plateMoved(_at, _by));
+  }
+
   /** Ejection point at arm's length, in the same space as muzzle(). */
   breech(camera: THREE.Camera, out: THREE.Vector3, left: boolean): THREE.Vector3 {
     const gun = left && this.gunL ? this.gunL : this.gunR;
@@ -248,6 +285,8 @@ export class Viewmodel {
     const by = Math.abs(Math.sin(this.bob)) * 0.014 * mv;
     const breathe = Math.sin(this.bob * 0.4) * 0.0025;
     const down = 1 - this.up;
+    const crank = this.cls === 'crank';
+    Object.assign(this.drum, { hand: 0, lift: 0, twist: 0, held: false, crank: 1, wind: 0 });
     // reload: the gun comes in where the eye can see the work, the other hand brings the rounds up
     // from the belt one at a time and pushes each home, and it goes back out on the mark
     let rl = 0;
@@ -263,13 +302,16 @@ export class Viewmodel {
         const a = Math.min(1, this.reloadT / p.open) * Math.min(1, (len - this.reloadT) / p.close);
         rl = a * a * (3 - 2 * a);
         feed = feedPhase(p, this.reloadT);
+        if (crank) drumPhase(p, this.reloadT, this.drum);
         if (this.cls === 'revolvers' && (this.reloadT - p.open) / p.each >= Math.ceil(p.rounds / p.at / 2)) filling = -1;
       }
     }
     this.gunR?.action?.advance(dt, rl, o.ads);
     this.gunL?.action?.advance(dt, rl, o.ads);
     // pushed home, the gun gives to it
-    const push = feed >= 0 ? Math.max(0, 1 - Math.abs(feed - 0.67) / 0.12) : 0;
+    let push = feed >= 0 ? Math.max(0, 1 - Math.abs(feed - 0.67) / 0.12) : 0;
+    // (a drum is a weight: the gun dips under it, and jumps a little as the old one comes free)
+    if (crank) push = push * 2.2 - (feed >= 0 ? Math.max(0, 1 - Math.abs(feed - 0.2) / 0.06) * 0.9 : 0);
     let lever = 0;
     if (this.leverT >= 0) {
       this.leverT += dt;
@@ -301,14 +343,14 @@ export class Viewmodel {
       const mine = !pair || filling === side ? rl : 0;
       const wait = pair && filling !== side ? rl : 0;
       g.position.set(
-        x0 + d[0]! * side + bx * side + this.swayX * 0.5 + mine * ((pair ? 0.05 * side : 0.02) - x0) * 0.8,
-        y0 + d[1]! + by + breathe - down * 0.4 + this.swayY * 0.5 + mine * (pair ? 0.05 : 0.02) - wait * 0.45 - push * mine * 0.012,
+        x0 + d[0]! * side + bx * side + this.swayX * 0.5 + mine * ((pair ? 0.05 * side : crank ? 0.06 : 0.02) - x0) * 0.8,
+        y0 + d[1]! + by + breathe - down * 0.4 + this.swayY * 0.5 + mine * (pair ? 0.05 : crank ? -0.06 : 0.02) - wait * 0.45 - push * mine * 0.012,
         z0 + d[2]! + kick * 0.05 + lever * 0.03 + mine * 0.08,
       );
       g.rotation.set(
-        rx + d[3]! + kick * 0.26 - down * 0.9 + this.swayY - lever * 0.22 + mine * (pair ? 0.75 : 0.3) - wait * 0.7 - push * mine * 0.05,
-        ry + this.swayX + mine * (pair ? 0.35 * side : 0.42),
-        roll + d[4]! * side + lever * 0.25 + mine * (pair ? 0.4 * side : 0.5),
+        rx + d[3]! + kick * 0.26 - down * 0.9 + this.swayY - lever * 0.22 + mine * (pair ? 0.75 : crank ? 0.2 : 0.3) - wait * 0.7 - push * mine * 0.05,
+        ry + this.swayX + this.swing + mine * (pair ? 0.35 * side : crank ? 0.2 : 0.42),
+        roll + d[4]! * side + lever * 0.25 + mine * (pair ? 0.4 * side : crank ? 0.16 : 0.5),
       );
     };
     place(this.right, 1, this.kick[0]!, false);
@@ -316,13 +358,14 @@ export class Viewmodel {
 
     // ---- the feeding hand: from the belt, up to the gate, in, and away for the next
     // (a long gun comes over the shoulder in one hand, and the other meets it as it levels)
-    if (this.support) this.support.visible = rl < 0.35 && this.drawS > 0.32;
+    if (this.support) this.support.visible = (crank ? this.drum.crank > 0.02 : rl < 0.35) && this.drawS > 0.32;
     const from = pair && filling < 0 ? this.right : this.left;
     const g = pair && filling < 0 ? this.feedR : this.feedL;
     this.feedR.visible = this.feedL.visible = false;
     this.right.visible = true;
     this.left.visible = k < 0.99 || rl > 0;
-    if (rl > 0.35 && (feed >= 0 || !pair)) {
+    if (crank) this.changeDrum(halfH);
+    else if (rl > 0.35 && (feed >= 0 || !pair)) {
       g.visible = true;
       if (pair) from.visible = false;
       const s = pair && filling < 0 ? 1 : -1;
@@ -356,3 +399,4 @@ export class Viewmodel {
 }
 
 const _gate = new THREE.Vector3(), _tip = new THREE.Vector3();
+const _at = new THREE.Matrix4(), _by = new THREE.Matrix4(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1), _tilt = new THREE.Euler();

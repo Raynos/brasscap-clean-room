@@ -55,7 +55,7 @@ export function mechanism(geo: THREE.BufferGeometry, parts: Works, handle?: THRE
   const hinge = make(parts.hinge), cylinder = make(parts.cylinder, true);
   const sight = make(parts.sight);
   const barrels = make(parts.barrels, true), crank = make(parts.crank);
-  // The drum lies on its back and turns about the upright; off its seat it goes wherever the hand that has it goes.
+  // The drum lies on its back and turns about the upright through its middle (its span says where: across, along); off its seat it goes wherever the hand that has it goes.
   const pan = parts.drum;
   const lies = pan && pos.array.slice(pan[0] * 3, pan[1] * 3);
   let turned = 0;
@@ -66,8 +66,8 @@ export function mechanism(geo: THREE.BufferGeometry, parts: Works, handle?: THRE
     lastDrum = turned;
     const a = -(turned / PER_DRUM) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
     for (let i = 0, j = pan[0] * 3; i < lies.length; i += 3, j += 3) {
-      const x = lies[i]!, z = lies[i + 2]! - pan[3];
-      _p.set(x * c + z * s, lies[i + 1]!, pan[3] + z * c - x * s);
+      const x = lies[i]! - pan[2], z = lies[i + 2]! - pan[3];
+      _p.set(pan[2] + x * c + z * s, lies[i + 1]!, pan[3] + z * c - x * s);
       if (at) _p.applyMatrix4(at);
       pos.array[j] = _p.x;
       pos.array[j + 1] = _p.y;

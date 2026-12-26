@@ -4,6 +4,7 @@ import { Euler, Quaternion, Vector3 } from 'three';
 import { B, type Humanoid } from './humanoid';
 import { solveLimb } from './rig';
 import type { WeaponModel } from './weapons';
+import { crankHand, type DrumPhase } from './crank-hand';
 
 const p = new Vector3(), q = new Quaternion(), r = new Quaternion(), offset = new Vector3();
 const elbowR = new Vector3(-.8,-1,-.25), elbowL = new Vector3(.84,-1,-.28);
@@ -13,6 +14,8 @@ export function ease(t: number) { return t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t); 
 export class Loading {
   weight = 0;
   feed = 0;
+  /** A drum changed, not rounds fed: where that hand is instead. */
+  drum: DrumPhase | null = null;
 
   set(seconds: number, open: number, every: number, end: number, close: number) {
     this.weight = ease(seconds/open)*ease((end-seconds)/close);
@@ -35,6 +38,17 @@ export class Loading {
     const b = h.rig.bones, chest = b[B.chest];
     chest.updateWorldMatrix(true,false);
     const long = weapon.twoHanded;
+    if (weapon.cls === 'crank') {
+      // level before the belt, its drum up and in reach of the other hand
+      p.set(-.1,-.2,.27).applyMatrix4(chest.matrixWorld);
+      chest.getWorldQuaternion(r);
+      q.setFromEuler(e.set(-.12,.62,-.16,'YXZ')).premultiply(r);
+      q.multiply(r.copy(h.sockets.handR.quaternion).invert());
+      p.sub(offset.copy(h.sockets.handR.position).multiplyScalar(h.root.scale.y).applyQuaternion(q));
+      solveLimb(chest,b[B.armR],b[B.foreR],b[B.handR],p,elbowR,q,this.weight);
+      b[B.armR].updateMatrixWorld(true);
+      return crankHand(h,weapon,this.drum,1);
+    }
     // Keep the breech over the belt, canted out toward the feeding thumb.
     p.set(-.085,-.17+.034*this.feed,long ? .287 : .353).applyMatrix4(chest.matrixWorld);
     chest.getWorldQuaternion(r);

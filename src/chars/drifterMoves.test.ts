@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { arena } from '../game/arena.node';
-import { planReload, reloadLength, roundsIn } from '../game/hands-logic';
+import { drumPhase, planReload, reloadLength, roundsIn } from '../game/hands-logic';
+import { DRUM } from './crank-parts';
 import { B, buildHumanoid } from './humanoid';
 import { HumanAnim } from './humanAnim';
 import { lookFor } from './looks';
@@ -45,6 +46,50 @@ it('puts the off hand at the gate on the round tick while the feet keep moving',
   }
   if (process.env.MOTION) console.log('gate worst',worst);
   expect(worst).toBeLessThan(.02);
+});
+
+it('goes round with the crank, and has the drum by its rim from its seat to the belt and back', () => {
+  const {h,a} = body();
+  const gun = a.weapon = buildWeapon('crank');
+  h.sockets.handR.add(gun.mesh);
+  a.carry = 'rifle';
+  a.aim = 1;
+  for (let i=0;i<60;i++) a.update(1/60);
+  const fist = () => h.sockets.handL.localToWorld(new Vector3(0,-.045,0));
+  let worst = 0, high = -9, low = 9;
+  for (let i=0;i<48;i++) {
+    gun.action!.turn(i*.14);
+    if (i%8===0) a.fire(.3);
+    a.update(1/60);
+    const at = fist();
+    worst = Math.max(worst,at.distanceTo(gun.mesh.localToWorld(gun.support.clone())));
+    const y = gun.mesh.worldToLocal(at).y;
+    high = Math.max(high,y); low = Math.min(low,y);
+  }
+  expect(worst).toBeLessThan(.02);
+  expect(high-low).toBeGreaterThan(.075);
+  // the drum, read off the mesh: the middle of what lies above the housing at rest
+  const pos = gun.mesh.geometry.getAttribute('position'), rest: number[] = [];
+  gun.action!.turn(0);
+  for (let i=0;i<pos.count;i++) if (pos.getY(i)>DRUM.y-.001 && Math.hypot(pos.getX(i)-DRUM.x,pos.getZ(i)-DRUM.z)<DRUM.r+.001) rest.push(i);
+  const drum = () => rest.reduce((v,i) => v.add(new Vector3().fromBufferAttribute(pos,i)),new Vector3()).divideScalar(rest.length);
+  const seat = drum();
+  const plan = planReload('crank',48,48,2.6,48), end = reloadLength(plan);
+  const phase = {hand:0,lift:0,twist:0,held:false,crank:1,wind:0};
+  let far = 0, gap = 0;
+  for (let t=0;t<=end;t+=1/60) {
+    a.loading.set(t,plan.open,plan.each,end,plan.close);
+    a.loading.drum = drumPhase(plan,t,phase);
+    a.update(1/60);
+    const d = drum();
+    far = Math.max(far,d.distanceTo(seat));
+    if (phase.held) gap = Math.max(gap,Math.abs(h.sockets.handL.getWorldPosition(new Vector3()).distanceTo(gun.mesh.localToWorld(d))-.1));
+    else expect(d.distanceTo(seat)).toBeLessThan(.004);
+    if (t > plan.open + plan.each*.7) expect(roundsIn(plan,t)).toBe(48);
+  }
+  if (process.env.MOTION) console.log('drum',far,gap);
+  expect(far).toBeGreaterThan(.25);
+  expect(gap).toBeLessThan(.03);
 });
 
 it('plants the lead boot before the sabre crosses and leaves the back foot down', () => {

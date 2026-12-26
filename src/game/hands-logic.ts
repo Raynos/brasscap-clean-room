@@ -1,6 +1,7 @@
 // The hands on a gun, as numbers: the draw by hand keys (the draw test's
 // pattern, docs/v3/art/draw-test), where a barrel must point to be on the
 // mark, a reload round by round, and a kick the player rides. Pure.
+import type { DrumPhase } from '../chars/crank-hand';
 import type { WeaponClass } from './defs';
 
 /** Keys at 60 a second: frame, then any number of channels. */
@@ -139,35 +140,26 @@ export function feedPhase(r: Reload, t: number): number {
  * sight, a fresh one over the gun, home (at two thirds, where every round
  * goes home: `roundsIn`), a turn to lock it, and back to the crank.
  */
-export const DRUM_BEATS = { on: 0.1, loose: 0.18, clear: 0.29, gone: 0.43, over: 0.57, seat: 2 / 3, locked: 0.75, off: 0.88 } as const;
-export interface DrumPhase {
-  /** 0 out of the picture (down by the belt) to 1 at the drum's seat. */
-  hand: number;
-  /** 0 on the seat to 1 well clear above it. */
-  lift: number;
-  /** 0 locked to 1 turned free. */
-  twist: number;
-  /** It is in the hand. And: is there one to be seen at all (the old one is gone, the new one not here yet)? */
-  held: boolean;
-  /** The other place that hand can be: 1 on the crank, 0 off it. */
-  crank: number;
-  /** The turn it gets when it is shut, 0..1. */
+export const DRUM_BEATS = { on: 0.1, loose: 0.18, clear: 0.29, gone: 0.43, over: 0.57, seat: 2 / 3, locked: 0.74, off: 0.83 } as const;
+/** The hand and the drum at a moment of it, and the turn it is given once it is shut (0..1). */
+export interface DrumTime extends DrumPhase {
   wind: number;
 }
 const bump = (a: number, b: number, x: number): number => {
   const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return u * u * (3 - 2 * u);
 };
-export function drumPhase(r: Reload, t: number, out: DrumPhase): DrumPhase {
+export function drumPhase(r: Reload, t: number, out: DrumTime): DrumTime {
   const B = DRUM_BEATS;
   const u = (t - r.open) / r.each;
   const end = reloadLength(r);
-  const there = t < r.open + r.each * B.on ? bump(r.open * 0.45, r.open + r.each * B.on, t) : 1;
-  out.hand = u < B.gone ? Math.min(there, 1 - bump(B.clear * 0.94, B.gone, u)) : u < B.locked ? bump(B.gone, B.over, u) : 1 - bump(B.locked, B.off, u);
+  // (one hand does both: it is off the crank before it comes up to the drum, and the other way about)
+  const free = r.open / 2;
+  out.hand = u < B.gone ? Math.min(bump(free, r.open + r.each * B.on, t), 1 - bump(B.clear * 0.94, B.gone, u)) : u < B.locked ? bump(B.gone, B.over, u) : 1 - bump(B.locked, B.off, u);
   out.lift = u < B.gone ? bump(B.loose, B.clear, u) : 1 - bump(B.over * 0.97, B.seat, u);
   out.twist = u < B.gone ? bump(B.on, B.loose, u) : 1 - bump(B.seat, B.locked, u);
   out.held = u >= B.loose && u < B.seat;
-  out.crank = Math.max(1 - bump(0, r.open * 0.6, t), bump(B.off - 0.06, 1, u));
+  out.crank = Math.max(1 - bump(0, free, t), bump(B.off, 0.97, u));
   out.wind = bump(end - r.close, end, t);
   return out;
 }

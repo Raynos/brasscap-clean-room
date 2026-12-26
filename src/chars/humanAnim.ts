@@ -17,6 +17,7 @@ import type { GangPose } from './gangPose';
 import type { StreetAlarm } from './shelter';
 import type { ShutterRun } from './shutters';
 import { Pet, type Dog } from './pet';
+import { crankHand } from './crank-hand';
 import { Loading } from './loading';
 import type { FightPose } from './fightPose';
 import { Acting, ACTING_CLIPS } from './acting';
@@ -2177,11 +2178,14 @@ export class HumanAnim {
     const support = this.supportW * (1 - (this.fight?.release ?? this.gang?.free ?? 0));
     if (support >= 0.002) {
       _g.copy(w.support);
+      // (a crank is for firing: walked with, it is carried by the rail under its barrels)
+      if (w.cls === 'crank') _g.set(0.02, -0.015, 0.2);
       w.mesh.localToWorld(_g);
       bones[B.armL]!.getWorldPosition(_o);
       _o.sub(_g).normalize();
       _g.addScaledVector(_o, 0.07 * sc);
       solveLimb(chest, bones[B.armL]!, bones[B.foreL]!, bones[B.handL]!, _g, POLE_L, null, support);
+      if (w.cls === 'crank' && aimW >= 0.002) crankHand(human, w, null, support * aimW);
     }
   }
 }

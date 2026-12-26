@@ -13,7 +13,8 @@ import { finish, mechanism, type Finish, type Works } from './iron-finish';
 import { ironFar } from './iron-far';
 import { edgeTool, charge, coil } from './edge';
 import { longGun } from './long-guns';
-import { CRANK, crankGun, RING, SHAFT } from './crank-gun';
+import { crankGun } from './crank-gun';
+import { CRANK, RING, SHAFT } from './crank-parts';
 import { addFittings } from './fittings';
 
 export interface WeaponModel {
