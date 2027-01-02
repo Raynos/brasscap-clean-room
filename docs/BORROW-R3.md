@@ -1,8 +1,8 @@
 # Round 3: Brasscap Mesa
 
-Scored 7.21/10 (evidence in `docs/REVIEW-R3.md`); aim for every category
-at 7 or more. Weakest: polish 6.50, UI 6.80. Keep the story, roll call,
-train roofs, Main Street and the still gold light.
+Scored 7.21/10 (`docs/REVIEW-R3.md`); aim for 7+ everywhere.
+Weakest: polish 6.50, UI 6.80. Keep story, roll call, train roofs, Main
+Street, still gold light.
 
 ## Fix first (confirm each is still broken)
 
@@ -31,20 +31,21 @@ train roofs, Main Street and the still gold light.
 2. **One voice in a gunfight.** One line: dodge beats boss rule beats
    job, then returns. One bar, red only at the rim, clear middle, loot
    waits. Done: four big fights filmed, never two instructions.
-3. **The way goes by the door.** The mark shows the next turn you can
-   walk, indoors too; counter bells, signed forks, no snags, train
-   within 30 s. Done: lift to Ada, then Ada to Fitch, 60 s each.
-4. **Eighteen true rumours.** Six per layer, for existing chests:
-   spoken, journalled, never pinned, a sign within 25 m, a keepsake
-   inside. Every chest pays a third of a local bounty. Done: a newcomer
-   finds three, six minutes each.
+3. **The way goes by the door.** The mark shows the next turn, indoors
+   too, and names climbs; one press stamps hoofprints for four seconds.
+   Counter bells, signed forks, no snags, train within 30 s. Done: lift
+   to Ada, Ada to Fitch, 60 s each; sixteen presses, no walls.
+4. **Eighteen true rumours.** Six per layer, existing chests: spoken,
+   journalled by layer, never pinned, sign within 25 m, keepsake inside;
+   six lead to another chest. Every chest pays a third of local
+   bounties. Done: a newcomer finds three, six minutes each.
 5. **The storm glass.** A visible 20-minute clock: clear, dust, dry
    lightning. Dust uncovers three buried places; lightning makes silver
    glint. Story never waits. Done: two rounds on time, nobody trapped.
 
 ## Not this round
 
-Switched-off boss moments, a moving sun, the Queen's tunnel, levelling,
+Switched-off boss moments, moving sun, Queen's tunnel, levelling,
 sell-all, loading art.
 
 ## Projected
